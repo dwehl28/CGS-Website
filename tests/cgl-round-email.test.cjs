@@ -24,7 +24,7 @@ const delivery = compile("lib/cgl-round-email-delivery.ts", {
   "@/lib/supabase-admin":{ getSupabaseAdmin: () => { throw new Error("Test must not connect to a database"); } },
 });
 
-test("reminder uses Brisbane dates, real event links and no GSPro UID", () => {
+test("reminder displays only the explicit setup ID, with Brisbane times and real event links", () => {
   const qualifier = { ...template.CGL_ROUND_EMAIL_EXAMPLE, round_name: "Qualification 1",
     display_name: "<img src=x>", event_ids:["54321","https://example.com"], sgt_id:"9876543212345" };
   const { subject, text, html } = template.renderCglRoundEmail(qualifier);
@@ -34,6 +34,9 @@ test("reminder uses Brisbane dates, real event links and no GSPro UID", () => {
   assert.match(text,/Holes 1-18/);
   assert.match(text,/Gimmies: 6 ft/);
   assert.match(text,/SGT username: ExampleSGT/);
+  assert.match(text,/SGT ID: 00000000000000000/);
+  assert.match(html,/Sim booth setup[\s\S]*00000000000000000/);
+  assert.match(text,/do not forward this email/);
   assert.match(text,/Handicap: 8.4 \(verified SGT handicap\)/);
   assert.match(text,/simulatorgolftour\.com\/tournament\/54321/);
   assert.doesNotMatch(text,/9876543212345|example\.com|cgl\/leaderboard|cgl\/rounds\//);
@@ -48,6 +51,11 @@ test("reminder uses Brisbane dates, real event links and no GSPro UID", () => {
   assert.match(championship.text,/Second Club: Back 9/);
   assert.match(championship.text,/cgl\/leaderboard/);
   assert.match(championship.text,/SGT event 2: .*\/222/);
+  for (const id of [null,"<script>bad</script>"]) {
+    const guest = template.renderCglRoundEmail({ ...qualifier, sgt_setup_id:id });
+    assert.doesNotMatch(guest.text,/^SGT ID:|00000000000000000|9876543212345/m);
+    assert.match(guest.html,/Sign in to get your SGT ID[\s\S]*Your course/);
+  }
 });
 
 test("only a configured production job can send, with private recipients and a stable idempotency key", async () => {
@@ -78,9 +86,49 @@ test("only a configured production job can send, with private recipients and a s
     return Response.json({id:"test-send"});
   };
   assert.equal((await delivery.deliverCglRoundEmail(entry,live,call)).state,"sent");
+  await delivery.deliverCglRoundEmail(entry,live,async (_url,input) => {
+    const payload = JSON.parse(input.body);
+    assert.doesNotMatch(payload.text,/SGT ID: 00000000000000000/);
+    assert.match(payload.html,/Sign in to get your SGT ID/);
+    return Response.json({ id:"test-send" });
+  });
+  await delivery.deliverCglRoundEmail(entry,live,async (_url,input) => {
+    const payload = JSON.parse(input.body);
+    assert.match(payload.text,/SGT ID: 99999999999999999/);
+    assert.doesNotMatch(payload.subject,/99999999999999999/);
+    return Response.json({ id:"test-send" });
+  },"99999999999999999");
   const rateLimit = async () => new Response(null,{status:429});
   assert.equal((await delivery.deliverCglRoundEmail(entry,live,rateLimit)).state,"retry");
   assert.equal((await delivery.deliverCglRoundEmail({...entry,attempts:3},live,rateLimit)).state,"failed");
+});
+
+test("setup ID needs exactly one linked candidate and the same confirmed account email", async () => {
+  const entry = { week_id:"week", member_id:"member", claim_id:"claim", email:"golfer@club.example.au" };
+  const candidate = { account_id:"account", sgt_setup_id:"98765432123456789" };
+  const match = { id:"account", email:"Golfer@club.example.au", email_confirmed_at:"2026-11-20T10:00Z" };
+  async function check(data, user, authError = null) {
+    const db = {
+      rpc: (name, params) => {
+        assert.equal(name,"cgl_round_email_setup_candidate");
+        assert.equal(params.p_claim_id,entry.claim_id);
+        assert.equal(params.p_email,entry.email);
+        return { abortSignal:async () => ({data,error:null}) };
+      },
+      auth: { admin: { getUserById:async (id) => {
+        assert.equal(id,candidate.account_id);
+        return { data:{user},error:authError };
+      } } },
+    };
+    return delivery.getVerifiedCglSetupId(db,entry);
+  }
+  assert.equal(await check([candidate],match),candidate.sgt_setup_id);
+  assert.equal(await check([candidate],{...match,email_confirmed_at:null}),null);
+  assert.equal(await check([candidate],{...match,email:"unmatched@club.example.au"}),null);
+  assert.equal(await check([candidate],{...match,id:"different-account"}),null);
+  assert.equal(await check([candidate],match,new Error("Unavailable")),null);
+  assert.equal(await check([],match),null);
+  assert.equal(await check([candidate,candidate],match),null);
 });
 
 test("scheduled endpoint rejects unauthorised calls and never starts a disabled worker", async () => {
@@ -132,6 +180,7 @@ test("Sunday claim selects only upcoming published, confirmed entrants and honou
   assert.equal(request.url,"https://crossodoggolf.com/api/cgl/round-email");
   assert.equal(request.headers.Authorization,"Bearer "+"a".repeat(32));
   await db.exec("alter table cgl_members drop constraint cgl_members_id_fkey; alter table cgl_members add column account_id uuid;");
+  await db.exec(readFileSync(resolve(__dirname,"../supabase/migrations/20261203065126_cgl_round_email_verified_setup_id.sql"),"utf8"));
   const seasonId = randomUUID();
   await db.query(`insert into cgl_seasons(id,slug,name,year,season_number,format,status,config)
     values($1,'test-season','Email competition',2027,1,'aggregate','published','{"schedule_approved":true}')`,[seasonId]);
@@ -171,16 +220,34 @@ test("Sunday claim selects only upcoming published, confirmed entrants and honou
   assert.equal(first[0].sgt_username,"golfer-1");
   assert.equal(first[0].sgt_player_id,undefined);
   assert.equal(first[0].courses[0].name,"Test course");
+  const lookup = async (claim = first[0].claim_id, email = first[0].email) =>
+    (await db.query("select * from cgl_round_email_setup_candidate($1,$2,$3,$4)",[weekId,player,claim,email])).rows;
+  await db.query("update cgl_round_email_deliveries set next_attempt_at=now()+interval '1 minute' where claim_id=$1",[first[0].claim_id]);
+  assert.deepEqual(await lookup(),[]);
+  const accountId = randomUUID();
+  await db.query("update cgl_members set account_id=$1 where id=$2",[accountId,player]);
+  assert.deepEqual(await lookup(),[]);
+  await db.query(`insert into cgl_sgt_link_requests(member_id,sgt_username,sgt_id,state)
+    values($1,'golfer-1','10000001','verified')`,[player]);
+  assert.deepEqual(await lookup(),[{account_id:accountId,sgt_setup_id:"10000001"}]);
+  assert.deepEqual(await lookup(randomUUID()),[]);
+  assert.deepEqual(await lookup(first[0].claim_id,"different@testing.fixture.au"),[]);
+  await db.query("update cgl_round_email_deliveries set next_attempt_at=now()-interval '1 minute' where claim_id=$1",[first[0].claim_id]);
+  assert.deepEqual(await lookup(),[]);
+  await db.query("update cgl_round_email_deliveries set next_attempt_at='2027-02-07T08:03Z' where claim_id=$1",[first[0].claim_id]);
   assert.deepEqual(await claim("2027-02-07T08:02Z"),[]);
   const retry = await claim("2027-02-07T08:05Z");
   assert.equal(retry[0].attempts,2);
   assert.notEqual(first[0].claim_id,retry[0].claim_id);
   await db.query("update cgl_round_email_deliveries set state='sent', sent_at='2027-02-07T08:05Z',provider_id='test' where claim_id=$1",[retry[0].claim_id]);
+  assert.deepEqual(await lookup(retry[0].claim_id),[]);
   assert.deepEqual(await claim("2027-02-07T08:10Z"),[]);
   assert.deepEqual(await claim("2027-02-07T10:00Z"),[]);
-  const [{ table_access, claim_access }] = (await db.query(`select
+  const [{ table_access, claim_access, setup_access }] = (await db.query(`select
     has_table_privilege('anon','cgl_round_email_deliveries','select') as table_access,
-    has_function_privilege('authenticated','cgl_claim_round_emails(integer,timestamptz)','execute') as claim_access`)).rows;
+    has_function_privilege('authenticated','cgl_claim_round_emails(integer,timestamptz)','execute') as claim_access,
+    has_function_privilege('authenticated','cgl_round_email_setup_candidate(uuid,uuid,uuid,text)','execute') as setup_access`)).rows;
   assert.equal(table_access,false);
   assert.equal(claim_access,false);
+  assert.equal(setup_access,false);
 });

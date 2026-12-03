@@ -9,11 +9,15 @@ suspended players, sandbox records and reserved test addresses are excluded.
 The email includes the approved courses and settings, the opening and closing
 times in Brisbane, the SGT username, and the verified or locked season handicap
 when available. It links to the real SGT event(s), the CGL calendar, the setup
-guide and, for championship rounds, the CGL standings. It never contains a
-GSPro UID, SGT credentials or another entrant's contact details.
+guide and, for championship rounds, the CGL standings. A sim booth setup card
+contains the exact linked SGT ID only when the entrant submitted and verified
+that ID and the recipient matches the confirmed email of their CGL account.
+Guests and entrants who cannot be matched get a link to sign in to SGT and
+retrieve their own number. The full ID is private: treat those emails as
+confidential and do not forward them. No SGT password is ever included.
 
-Preview the sample in **Clubhouse Admin > CGL > Communications**. It uses
-fictional data and sends nothing. The same panel shows provider acceptance
+Preview the verified-player and guest versions in **Clubhouse Admin > CGL >
+Communications**. The samples use fictional data and send nothing. The same panel shows provider acceptance
 and any recent attempts that need review. Acceptance is not inbox delivery.
 
 ## Activation
@@ -22,7 +26,7 @@ and any recent attempts that need review. Acceptance is not inbox delivery.
    `updates.crossodoggolf.com` using the [verified-domain guide](https://resend.com/docs/dashboard/domains/introduction).
    Leave existing email, auth and payment settings in place. Create a
    domain-scoped sending key. Do not share it in chat or logs.
-2. Apply the round email migration to the intended Supabase project after
+2. Apply both round email migrations to the intended Supabase project after
    review. It adds a private delivery ledger and uses the existing
    Supabase Cron and Vault installation. Confirm the new job
    `cgl-round-email-sunday-aest` is present and the scheduler is in UTC.

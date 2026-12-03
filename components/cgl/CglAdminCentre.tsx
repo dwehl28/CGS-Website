@@ -892,13 +892,15 @@ function Finance({
 
 function RoundEmailPanel({ status }: { status: CglRow }) {
   const example = renderCglRoundEmail(CGL_ROUND_EMAIL_EXAMPLE);
+  const guestExample = renderCglRoundEmail({ ...CGL_ROUND_EMAIL_EXAMPLE, sgt_setup_id: null });
   return (
     <section className={s.notice} aria-label="Automatic round emails">
       <h3>Automatic round emails</h3>
       <p>
         <strong>{CGL_ROUND_EMAIL_SCHEDULE}.</strong> One private reminder per
         upcoming published round, for players with confirmed SGT entries.
-        Guest entrants are included. No GSPro UIDs are emailed.
+        The setup card includes the SGT ID only when the verified account email
+        and linked ID match. Guests can look up their ID directly in SGT.
       </p>
       <p>{!status.installed
         ? "Email delivery is not available in this environment."
@@ -912,9 +914,13 @@ function RoundEmailPanel({ status }: { status: CglRow }) {
         ))}
       </ul>}
       <details>
-        <summary>Preview a sample email (nothing is sent)</summary>
+        <summary>Preview a verified player email (sample data only)</summary>
         <p><strong>Subject:</strong> {example.subject}</p>
         <iframe title="Preview of a CGL round reminder" srcDoc={example.html} sandbox="" width="100%" height="460" />
+      </details>
+      <details>
+        <summary>Preview a guest email (sample data only)</summary>
+        <iframe title="Preview of a guest CGL round reminder" srcDoc={guestExample.html} sandbox="" width="100%" height="460" />
       </details>
     </section>
   );

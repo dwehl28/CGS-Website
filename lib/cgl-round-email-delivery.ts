@@ -1,9 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { isCglReminderAddress, renderCglRoundEmail, type CglRoundEmail } from "@/lib/cgl-round-email";
+import { isCglReminderAddress, isCglSetupId, renderCglRoundEmail, type CglRoundEmail } from "@/lib/cgl-round-email";
 
-type ClaimedEmail = CglRoundEmail & {
+type ClaimedEmail = Omit<CglRoundEmail, "sgt_setup_id"> & {
   member_id: string;
   claim_id: string;
   attempts: number;
@@ -36,6 +36,7 @@ export async function deliverCglRoundEmail(
   entry: ClaimedEmail,
   config: ReturnType<typeof getCglRoundEmailConfig>,
   send: typeof fetch = fetch,
+  setupId: string | null = null,
 ): Promise<Outcome> {
   const failure = (code: string, retryable: boolean): Outcome => ({
     state: retryable && entry.attempts < 3 ? "retry" : "failed",
@@ -43,7 +44,7 @@ export async function deliverCglRoundEmail(
   });
   if (!config.enabled) return failure("disabled", false);
   if (!isCglReminderAddress(entry.email)) return failure("invalid_recipient", false);
-  const message = renderCglRoundEmail({ ...entry, settings: entry.settings ?? {} });
+  const message = renderCglRoundEmail({ ...entry, settings: entry.settings ?? {}, sgt_setup_id: setupId });
   try {
     const response = await send("https://api.resend.com/emails", {
       method: "POST",
@@ -72,6 +73,30 @@ export async function deliverCglRoundEmail(
   }
 }
 
+export async function getVerifiedCglSetupId(
+  db: ReturnType<typeof getSupabaseAdmin>,
+  entry: Pick<ClaimedEmail, "week_id" | "member_id" | "claim_id" | "email">,
+): Promise<string | null> {
+  try {
+    const { data, error } = await db.rpc("cgl_round_email_setup_candidate", {
+      p_week_id: entry.week_id, p_member_id: entry.member_id, p_claim_id: entry.claim_id, p_email: entry.email,
+    }).abortSignal(AbortSignal.timeout(4000));
+    const candidate = Array.isArray(data) && data.length === 1 ? data[0] : null;
+    if (error || typeof candidate?.account_id !== "string" || !isCglSetupId(candidate.sgt_setup_id)) return null;
+    const auth = await Promise.race([
+      db.auth.admin.getUserById(candidate.account_id),
+      wait(4000, null, { ref: false }),
+    ]);
+    if (!auth) return null;
+    const user = auth.data?.user;
+    if (auth.error || !user || user.id !== candidate.account_id || !user.email_confirmed_at
+      || user.email?.trim().toLowerCase() !== entry.email.trim().toLowerCase()) return null;
+    return candidate.sgt_setup_id;
+  } catch {
+    return null;
+  }
+}
+
 export async function runCglRoundEmailDelivery(config: ReturnType<typeof getCglRoundEmailConfig>) {
   const summary = { sent: 0, retry: 0, failed: 0 };
   if (!config.enabled) return summary;
@@ -82,9 +107,10 @@ export async function runCglRoundEmailDelivery(config: ReturnType<typeof getCglR
     if (error) throw new Error("Could not claim the scheduled round email batch.");
     const batch = (data ?? []) as ClaimedEmail[];
     if (!batch.length) break;
+    const setupIds = await Promise.all(batch.map((entry) => getVerifiedCglSetupId(db, entry)));
     await Promise.all(batch.map(async (entry, index) => {
       if (index) await wait(index * 600);
-      const outcome = await deliverCglRoundEmail(entry, config);
+      const outcome = await deliverCglRoundEmail(entry, config, fetch, setupIds[index]);
       const result = await db.from("cgl_round_email_deliveries").update(outcome)
         .eq("week_id", entry.week_id).eq("member_id", entry.member_id)
         .eq("claim_id", entry.claim_id).eq("state", "sending");
