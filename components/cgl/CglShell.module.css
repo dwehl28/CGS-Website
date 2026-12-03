@@ -261,6 +261,12 @@
   box-shadow: 0 0 0 5px rgba(90, 154, 0, 0.12);
 }
 
+.summerLaunch {
+  background: linear-gradient(95deg,#fae5a2,#fff1c8 78%,#f7dea2);
+  border-bottom-color: #d1af59;
+  color: #12392a;
+}
+
 .launch strong {
   font-size: 0.79rem;
 }

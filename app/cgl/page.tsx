@@ -1,12 +1,8 @@
 import CglPublicExperience from "@/components/cgl/CglPublicExperience";
-import { connection } from "next/server";
-
-async function getRequestClock() {
-  await connection();
-  return Date.now();
-}
+import CglSummerSwing from "@/components/cgl/CglSummerSwing";
+import { getCglSummerSwingContext } from "@/lib/cgl-summer-swing-server";
 
 export default async function CglHomePage() {
-  const initialClock = await getRequestClock();
-  return <CglPublicExperience initialClock={initialClock} />;
+  const { now, schedule, featured } = await getCglSummerSwingContext();
+  return featured ? <CglSummerSwing schedule={schedule} now={now} /> : <CglPublicExperience initialClock={now} />;
 }

@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { CGL_SUMMER_SWING_PATH, CGL_SUMMER_SWING_STANDINGS } from "@/lib/cgl-summer-swing";
 
 import styles from "./CglShell.module.css";
 
@@ -23,6 +24,12 @@ const primaryLinks = [
   { href: "/cgl/leaderboard", label: "Leaderboards" },
   { href: "/cgl/players", label: "Players" },
   { href: "/cgl/prizes", label: "Prizes" },
+];
+const summerLinks = [
+  { href: "/cgl", label: "Summer Swing" },
+  { href: "/cgl/live", label: "Leaderboards" },
+  { href: "/cgl/season-1", label: "Season 1" },
+  ...primaryLinks.filter((link) => !["/cgl", "/cgl/leaderboard", "/cgl/competition"].includes(link.href)),
 ];
 
 const supportLinks = [
@@ -40,13 +47,16 @@ function isActive(pathname: string, href: string) {
 export default function CglShell({
   children,
   oneOffSalesOpen = false,
+  featuredSummerSwing = false,
 }: {
   children: ReactNode;
   oneOffSalesOpen?: boolean;
+  featuredSummerSwing?: boolean;
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const seasonOnePreview = pathname.startsWith("/cgl/preview/season-1");
+  const summerPage = pathname === CGL_SUMMER_SWING_PATH || (featuredSummerSwing && ["/cgl", "/cgl/competition", "/cgl/live"].includes(pathname));
   const legacyPreview =
     pathname.startsWith("/cgl/preview") ||
     pathname.startsWith("/cgl/rounds/") ||
@@ -88,7 +98,7 @@ export default function CglShell({
             </span>
             <span className={styles.brandName}>
               <strong>Crossodog Golf League</strong>
-              <small>Season 1 · 2027</small>
+              <small>{summerPage ? "Summer Swing Series" : "Season 1 · 2027"}</small>
             </span>
           </Link>
 
@@ -119,8 +129,8 @@ export default function CglShell({
         >
           <div className={styles.navInner}>
             <nav aria-label="CGL navigation" className={styles.navigation}>
-              {primaryLinks.map((link) => {
-                const active = isActive(pathname, link.href);
+              {(featuredSummerSwing ? summerLinks : primaryLinks).map((link) => {
+                const active = isActive(pathname, link.href) || (featuredSummerSwing && link.href === "/cgl" && [CGL_SUMMER_SWING_PATH,"/cgl/competition"].includes(pathname));
                 return (
                   <Link
                     key={link.href}
@@ -160,6 +170,14 @@ export default function CglShell({
             </span>
           </div>
         </div>
+      ) : summerPage ? (
+        <div className={`${styles.launch} ${styles.summerLaunch}`}>
+          <strong>Summer Swing Series</strong>
+          <span>Tee Lounge x CGS</span>
+          <Link href={pathname === "/cgl/live" ? CGL_SUMMER_SWING_PATH : CGL_SUMMER_SWING_STANDINGS}>
+            {pathname === "/cgl/live" ? "Series hub" : "Series leaderboards"}
+          </Link>
+        </div>
       ) : (
         <div className={styles.launch}>
           <span className={styles.launchStatus} aria-hidden="true" />
@@ -195,7 +213,7 @@ export default function CglShell({
           <div>
             <strong>Compete</strong>
             <Link href="/cgl/competition">Current competition</Link>
-            <Link href="/cgl/leaderboard">Leaderboards</Link>
+            <Link href={featuredSummerSwing ? CGL_SUMMER_SWING_STANDINGS : "/cgl/leaderboard"}>Leaderboards</Link>
             <Link href="/cgl/calendar">Season calendar</Link>
             <Link href="/cgl/players">Players</Link>
           </div>

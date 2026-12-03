@@ -18,6 +18,25 @@
   min-width: 0;
 }
 
+.summerPage {
+  --live-navy: #0b3529;
+  --live-navy-2: #1d4f3a;
+  --live-lime: #ffd350;
+  --live-lime-deep: #376248;
+  --live-blue: #bde9c9;
+  --live-line: #d9e2cf;
+}
+
+.summerPage .hero {
+  border-color: #284a38;
+  background: radial-gradient(circle at 86% 7%,#c5893290,transparent 40%),
+    linear-gradient(116deg,#0a3025 0 63%,#1a4c33 63% 100%);
+}
+.summerPage .heroActions a.primary { color: #182b1d; }
+.summerPage .heroScore { box-shadow: 13px 13px 0 #f8ca4140; }
+.summerPage .heroActions a.summerHubLink { color: #fff; }
+.summerPage .heroActions a.summerHubLink:hover { color: var(--live-navy); }
+
 .hero {
   position: relative;
   min-height: 456px;

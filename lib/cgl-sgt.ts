@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { cglBrisbaneDay, cglSgtEventIsCurrent, prioritiseCglSummerSwing } from "@/lib/cgl-summer-swing";
 
 type JsonRecord = Record<string, unknown>;
 type SyncTrigger = "connect" | "manual" | "schedule" | "recovery" | "live";
@@ -685,14 +686,6 @@ async function performSync(
   };
 }
 
-function tournamentIsCurrent(tournament: JsonRecord, today: string) {
-  const status = textValue(tournament, ["status"]).toLowerCase();
-  if (/in progress|active|live|open/.test(status)) return true;
-  const starts = textValue(tournament, ["start_date"]);
-  const ends = textValue(tournament, ["end_date"]);
-  return Boolean(starts && ends && starts <= today && ends >= today);
-}
-
 async function performLiveSync(
   clubSlug: string,
   apiKey: string,
@@ -702,7 +695,7 @@ async function performLiveSync(
     await Promise.all([
       database()
         .from("cgl_sgt_tours")
-        .select("sgt_tour_id,active,start_date")
+        .select("sgt_tour_id,active,start_date,end_date")
         .eq("club_slug", clubSlug)
         .order("active", { ascending: false })
         .order("start_date", { ascending: false }),
@@ -719,26 +712,30 @@ async function performLiveSync(
       "sgt_snapshot_read_failed",
     );
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = Date.now();
+  const today = cglBrisbaneDay(now);
   const tournaments = ((storedTournaments ?? []) as JsonRecord[]).filter(
-    (tournament) => tournamentIsCurrent(tournament, today),
+    (tournament) => cglSgtEventIsCurrent(tournament, today),
   );
-  const liveTournaments = (tournaments.length
-    ? tournaments
-    : ((storedTournaments ?? []) as JsonRecord[]).slice(0, 1)
+  const liveTournaments = prioritiseCglSummerSwing(
+    tournaments.length ? tournaments : ((storedTournaments ?? []) as JsonRecord[]).slice(0, 1),
+    (storedTours ?? []) as JsonRecord[],
+    now,
   ).slice(0, 6);
   const currentTourIds = new Set(
     liveTournaments
       .map((tournament) => integerValue(tournament, ["sgt_tour_id"]))
       .filter((value): value is number => value !== null),
   );
-  const liveTours = ((storedTours ?? []) as JsonRecord[])
-    .filter(
+  const liveTours = prioritiseCglSummerSwing(
+    ((storedTours ?? []) as JsonRecord[]).filter(
       (tour) =>
         booleanValue(tour, ["active"]) ||
         currentTourIds.has(integerValue(tour, ["sgt_tour_id"]) ?? -1),
-    )
-    .slice(0, 6);
+    ),
+    (storedTours ?? []) as JsonRecord[],
+    now,
+  ).slice(0, 6);
 
   let toursUpdated = 0;
   let tournamentsUpdated = 0;

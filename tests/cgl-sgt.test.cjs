@@ -25,8 +25,10 @@ function compileModule(relative, overrides = {}) {
   return loaded.exports;
 }
 
+const summerSwing = compileModule("lib/cgl-summer-swing.ts");
 const sgt = compileModule("lib/cgl-sgt.ts", {
   "server-only": {},
+  "@/lib/cgl-summer-swing": summerSwing,
   "@/lib/supabase-admin": {
     getSupabaseAdmin: () => {
       throw new Error("Database access is not expected in this unit test");
@@ -35,6 +37,39 @@ const sgt = compileModule("lib/cgl-sgt.ts", {
 });
 
 const live = compileModule("lib/cgl-sgt-live.ts");
+
+test("Summer Swing follows the official Brisbane playing window and expires before Season 1", () => {
+  const tour = { sgt_tour_id:4357, start_date:"2026-12-07", end_date:"2027-01-24" };
+  const clock = (time) => Date.parse(time);
+  assert.equal(summerSwing.cglBrisbaneDay(clock("2026-12-06T14:00:00Z")),"2026-12-07");
+  assert.equal(summerSwing.shouldFeatureCglSummerSwing(clock("2026-12-02T13:59:59Z"),tour),false);
+  assert.equal(summerSwing.shouldFeatureCglSummerSwing(clock("2026-12-03T05:00:00Z"),tour),true);
+  assert.equal(summerSwing.cglSummerSwingPhase(clock("2026-12-06T13:59:59Z"),tour),"upcoming");
+  assert.equal(summerSwing.cglSummerSwingPhase(clock("2026-12-06T14:00:00Z"),tour),"open");
+  assert.equal(summerSwing.shouldFeatureCglSummerSwing(clock("2027-01-24T13:59:59Z"),tour),true);
+  assert.equal(summerSwing.shouldFeatureCglSummerSwing(clock("2027-01-24T14:00:00Z"),tour),false);
+  assert.equal(summerSwing.shouldFeatureCglSummerSwing(clock("2027-01-24T14:00:00Z"),{...tour,end_date:"2027-01-26"}),true);
+  assert.equal(summerSwing.shouldFeatureCglSummerSwing(clock("2027-02-07T14:00:00Z"),{...tour,end_date:"2027-03-01"}),false);
+  assert.equal(summerSwing.cglSummerSwingRoundLink(86500),"/cgl/live?tour=4357&tournament=86500#live-board");
+});
+
+test("Summer Swing live refresh prioritises all six rounds without treating a future SGT round as live", () => {
+  const tour = { sgt_tour_id:4357, start_date:"2026-12-07", end_date:"2027-01-24" };
+  const rounds = [
+    { sgt_tour_id:3982, sgt_tournament_id:80736 },
+    { sgt_tour_id:4152, sgt_tournament_id:85260 },
+    ...[86496,86497,86499,86500,86501,86502].map((sgt_tournament_id) => ({
+      ...tour, sgt_tournament_id, status:"In Progress",
+    })),
+  ];
+  assert.equal(summerSwing.cglSgtEventIsCurrent(rounds[2],"2026-12-06"),false);
+  assert.equal(summerSwing.cglSgtEventIsCurrent(rounds[2],"2026-12-07"),true);
+  assert.equal(summerSwing.cglSgtEventIsCurrent(rounds[2],"2027-01-25"),false);
+  assert.equal(summerSwing.cglSgtEventIsCurrent({...rounds[2],status:"Completed"},"2026-12-07"),false);
+  const sorted = summerSwing.prioritiseCglSummerSwing(rounds,[tour],Date.parse("2026-12-15T02:00Z"));
+  assert.deepEqual(sorted.slice(0,6).map(r=>r.sgt_tournament_id),[86496,86497,86499,86500,86501,86502]);
+  assert.deepEqual(summerSwing.prioritiseCglSummerSwing(rounds,[tour],Date.parse("2027-01-27T02:00Z")),rounds);
+});
 
 test("public SGT snapshots remove credentials, contact details and provider IDs recursively", () => {
   const safe = sgt.sanitizeSgtPublic({

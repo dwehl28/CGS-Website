@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import CglPublicExperience from "@/components/cgl/CglPublicExperience";
+import CglSummerSwing from "@/components/cgl/CglSummerSwing";
+import { getCglSummerSwingContext } from "@/lib/cgl-summer-swing-server";
 
 const sections = [
   "memberships",
@@ -19,5 +21,9 @@ export default async function CglInformationPage({
 }) {
   const { section } = await params;
   if (!sections.includes(section)) notFound();
+  if (section === "competition") {
+    const { now, schedule, featured } = await getCglSummerSwingContext();
+    if (featured) return <CglSummerSwing now={now} schedule={schedule} />;
+  }
   return <CglPublicExperience section={section} />;
 }
