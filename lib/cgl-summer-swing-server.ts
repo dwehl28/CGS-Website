@@ -17,7 +17,7 @@ const loadSummerSwing = cache(async (): Promise<SummerSwingSchedule> => {
     const db = getSupabaseAdmin();
     const tourId = Number(CGL_SUMMER_SWING_TOUR_ID);
     const [tour, rounds] = await Promise.all([
-      db.from("cgl_sgt_tours").select("start_date,end_date,synced_at")
+      db.from("cgl_sgt_tours").select("start_date,end_date,synced_at,standings_net")
         .eq("club_slug", CGL_SUMMER_SWING_CLUB).eq("sgt_tour_id", tourId)
         .abortSignal(AbortSignal.timeout(3000)).maybeSingle(),
       db.from("cgl_sgt_tournaments").select("sgt_tournament_id,sgt_tour_id,name,course_name,start_date,end_date")

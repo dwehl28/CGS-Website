@@ -324,12 +324,12 @@ export default function CglSgtLive({
 
   if (data.status === "loading")
     return (
-      <div className={s.loading}>
-        <div className={s.loadingMark}>CGL</div>
-        <RefreshCw aria-hidden="true" />
-        <strong>{feedMessage ? "SGT results are temporarily unavailable." : "Opening the live tournament centre…"}</strong>
-        <span>{feedMessage || "Loading official SGT results"}</span>
-      </div>
+      <section className={`${s.loading} ${summer ? s.summerPage : ""}`}>
+        <p className={s.overline}>CGL live centre &middot; Official SGT results</p>
+        <h1>{summer ? "Summer Swing leaderboards" : "Live tournament centre"}</h1>
+        <p role="status"><RefreshCw size={18} aria-hidden="true" />{feedMessage ? "SGT results are temporarily unavailable. Retrying automatically." : "Loading official SGT results…"}</p>
+        {summer ? <Link href={CGL_SUMMER_SWING_PATH}>Back to Summer Swing <ArrowUpRight size={15} aria-hidden="true" /></Link> : null}
+      </section>
     );
 
   return (

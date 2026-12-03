@@ -1,0 +1,24 @@
+.wide {
+  width: min(100% - var(--site-gutter, clamp(20px, 4vw, 72px)) * 2, 1520px);
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.reading {
+  max-width: 70ch;
+  text-wrap: pretty;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(250px, .6fr);
+  align-items: end;
+  gap: clamp(16px, 4vw, 72px);
+  margin-bottom: clamp(24px, 4vw, 54px);
+}
+
+.intro > p { margin: 0; }
+
+@media (max-width: 760px) {
+  .intro { grid-template-columns: 1fr; }
+}

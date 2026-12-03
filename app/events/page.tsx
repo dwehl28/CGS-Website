@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import EventCountdown from "@/components/EventCountdown";
 import PageIntro from "@/components/PageIntro";
+import editorial from "@/components/CgsEditorial.module.css";
 import { buildMetadata } from "@/lib/seo";
 import {
   competitionArchive,
@@ -19,7 +20,7 @@ export const metadata: Metadata = buildMetadata({
 
 export default function EventsPage() {
   return (
-    <main className="min-h-screen text-white">
+    <main className={`min-h-screen text-white ${editorial.page}`}>
       <section className="page-shell">
         <PageIntro
           eyebrow="Built like a season"

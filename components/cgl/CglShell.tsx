@@ -11,7 +11,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CGL_SUMMER_SWING_PATH, CGL_SUMMER_SWING_STANDINGS } from "@/lib/cgl-summer-swing";
 
 import styles from "./CglShell.module.css";
@@ -27,7 +27,7 @@ const primaryLinks = [
 ];
 const summerLinks = [
   { href: "/cgl", label: "Summer Swing" },
-  { href: "/cgl/live", label: "Leaderboards" },
+  { href: CGL_SUMMER_SWING_STANDINGS, match: "/cgl/live", label: "Leaderboards" },
   { href: "/cgl/season-1", label: "Season 1" },
   ...primaryLinks.filter((link) => !["/cgl", "/cgl/leaderboard", "/cgl/competition"].includes(link.href)),
 ];
@@ -55,6 +55,8 @@ export default function CglShell({
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const hash = window.location.hash;
     if (pathname === "/cgl" && ["#register", "#live", "#watch", "#format"].includes(hash)) {
@@ -63,6 +65,7 @@ export default function CglShell({
   }, [pathname]);
   const seasonOnePreview = pathname.startsWith("/cgl/preview/season-1");
   const summerPage = pathname === CGL_SUMMER_SWING_PATH || (featuredSummerSwing && ["/cgl", "/cgl/competition", "/cgl/live"].includes(pathname));
+  const showMembershipNotice = !summerPage && !["/cgl/season-1", "/cgl/memberships", "/cgl/join"].includes(pathname);
   const legacyPreview =
     pathname.startsWith("/cgl/preview") ||
     pathname.startsWith("/cgl/rounds/") ||
@@ -85,7 +88,12 @@ export default function CglShell({
         Skip to content
       </a>
 
-      <header className={styles.header}>
+      <header className={styles.header} onKeyDown={(event) => {
+        if (menuOpen && event.key === "Escape") {
+          closeMenu();
+          menuButton.current?.focus();
+        }
+      }}>
         <div className={styles.headerInner}>
           <Link
             href="/cgl"
@@ -99,44 +107,21 @@ export default function CglShell({
                 width={1914}
                 height={816}
                 alt="Crossodog Golf League"
-                priority
+                sizes="(max-width: 1060px) 109px, 126px"
               />
-            </span>
-            <span className={styles.brandName}>
-              <strong>Crossodog Golf League</strong>
-              <small>{summerPage ? "Summer Swing Series" : "Season 1 · 2027"}</small>
             </span>
           </Link>
 
-          <div className={styles.headerActions}>
-            <Link href="/cgl/live" className={styles.liveLink}>
-              <Radio size={16} aria-hidden="true" /> Live
-            </Link>
-            <Link href="/cgl/dashboard" className={styles.account}>
-              <UserRound size={17} aria-hidden="true" />
-              <span>My clubhouse</span>
-            </Link>
-            <button
-              type="button"
-              className={styles.menuButton}
-              aria-expanded={menuOpen}
-              aria-controls="cgl-navigation"
-              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {menuOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
-          </div>
-        </div>
-
         <div
           id="cgl-navigation"
+          ref={navigation}
           className={`${styles.navWrap} ${menuOpen ? styles.navOpen : ""}`}
         >
           <div className={styles.navInner}>
             <nav aria-label="CGL navigation" className={styles.navigation}>
               {(featuredSummerSwing ? summerLinks : primaryLinks).map((link) => {
-                const active = isActive(pathname, link.href) || (featuredSummerSwing && link.href === "/cgl" && [CGL_SUMMER_SWING_PATH,"/cgl/competition"].includes(pathname));
+                const match = "match" in link && typeof link.match === "string" ? link.match : link.href;
+                const active = isActive(pathname, match) || (featuredSummerSwing && link.href === "/cgl" && [CGL_SUMMER_SWING_PATH,"/cgl/competition"].includes(pathname));
                 return (
                   <Link
                     key={link.href}
@@ -162,6 +147,30 @@ export default function CglShell({
             </div>
           </div>
         </div>
+          <div className={styles.headerActions}>
+            <Link href={featuredSummerSwing ? CGL_SUMMER_SWING_STANDINGS : "/cgl/live"} aria-label="Live scores" className={`${styles.liveLink} ${featuredSummerSwing ? styles.mobileLive : ""}`} onClick={closeMenu}>
+              <Radio size={16} aria-hidden="true" /> Live
+            </Link>
+            <Link href="/cgl/dashboard" className={styles.account} onClick={closeMenu}>
+              <UserRound size={17} aria-hidden="true" />
+              <span>My clubhouse</span>
+            </Link>
+            <button
+              ref={menuButton}
+              type="button"
+              className={styles.menuButton}
+              aria-expanded={menuOpen}
+              aria-controls="cgl-navigation"
+              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+              onClick={() => {
+                setMenuOpen(!menuOpen);
+                if (!menuOpen) requestAnimationFrame(() => navigation.current?.querySelector("a")?.focus());
+              }}
+            >
+              {menuOpen ? <X size={23} aria-hidden="true" /> : <Menu size={23} aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
       </header>
 
       {legacyPreview ? (
@@ -176,15 +185,7 @@ export default function CglShell({
             </span>
           </div>
         </div>
-      ) : summerPage ? (
-        <div className={`${styles.launch} ${styles.summerLaunch}`}>
-          <strong>Summer Swing Series</strong>
-          <span>Tee Lounge x CGS</span>
-          <Link href={pathname === "/cgl/live" ? CGL_SUMMER_SWING_PATH : CGL_SUMMER_SWING_STANDINGS}>
-            {pathname === "/cgl/live" ? "Series hub" : "Series leaderboards"}
-          </Link>
-        </div>
-      ) : (
+      ) : showMembershipNotice ? (
         <div className={styles.launch}>
           <span className={styles.launchStatus} aria-hidden="true" />
           <strong>
@@ -195,7 +196,7 @@ export default function CglShell({
           <span>Play without creating an account.</span>
           <Link href="/cgl/memberships">View membership options</Link>
         </div>
-      )}
+      ) : null}
 
       <main id="cgl-main" className={styles.main} tabIndex={-1}>
         {children}
@@ -209,7 +210,6 @@ export default function CglShell({
               width={1914}
               height={816}
               alt="Crossodog Golf League"
-                priority
             />
           </Link>
           <p>Two courses. Eighteen holes. One national simulator league.</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import layout from "@/components/PublicLayout.module.css";
 import { CGL_CASH_PRIZE_CENTS, getCglCountdownParts, getCglSeasonCountdown } from "@/lib/cgl-season-one";
 import Link from "next/link";
 import {
@@ -1047,17 +1048,18 @@ function CglHome({ data, initialClock }: { data: CglSnapshot; initialClock?: num
   const hasSeasonResults = Boolean(season) && rows(data.results).some((result) => result.season_id === season?.id && !result.provisional);
   const hasSeasonStandings = Boolean(season) && rows(data.standings).some((standing) => standing.season_id === season?.id);
   return (
-    <div className={s.page}>
+    <div className={`${s.page} ${s.seasonPage}`} data-cgl-layout="editorial">
       <section className={s.seasonHero}>
         <Image
           src="/cgl/cgl-hidden-gems-hero.webp"
-          alt="Illustrative coastal golf course at sunrise"
+          alt=""
           fill
-          priority
-          sizes="(max-width: 860px) 100vw, 1480px"
+          preload
+          sizes="100vw"
           className={s.seasonHeroImage}
         />
         <div className={s.seasonHeroShade} />
+        <div className={`${layout.wide} ${s.seasonHeroInner}`}>
         <div className={s.seasonHeroContent}>
           <span className={s.heroKicker}>Crossodog Golf League / 2027</span>
           <h1>
@@ -1084,6 +1086,7 @@ function CglHome({ data, initialClock }: { data: CglSnapshot; initialClock?: num
         </div>
         <SeasonCountdown data={data} initialClock={initialClock} />
         <small className={s.heroImageNote}>Illustrative CGL course imagery</small>
+        </div>
       </section>
 
       <CglSeasonFacts />
@@ -1266,7 +1269,7 @@ export default function CglPublicExperience({
   };
   const [label, title, intro] = titles[section] ?? titles.rules;
   return (
-    <div className={s.page}>
+    <div className={`${s.page} ${s.publicPage}`}>
       <CglHeading label={label} title={title}>
         {intro}
       </CglHeading>

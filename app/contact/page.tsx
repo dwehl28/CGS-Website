@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import ContactForm from "@/components/ContactForm";
 import FAQSection from "@/components/FAQSection";
 import PageIntro from "@/components/PageIntro";
+import editorial from "@/components/CgsEditorial.module.css";
 import { buildMetadata } from "@/lib/seo";
 import {
   contactFaqs,
@@ -22,7 +23,7 @@ export const metadata: Metadata = buildMetadata({
 
 export default function ContactPage() {
   return (
-    <main className="min-h-screen text-white">
+    <main className={`min-h-screen text-white ${editorial.page}`}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={createJsonLd(buildFaqJsonLd(contactFaqs))}

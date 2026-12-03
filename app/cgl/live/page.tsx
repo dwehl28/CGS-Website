@@ -5,6 +5,7 @@ import { getCglSummerSwingContext } from "@/lib/cgl-summer-swing-server";
 
 export const metadata: Metadata = {
   title: "Live tournament centre",
+  alternates: { canonical: "/cgl/live" },
   description:
     "Follow live CGL positions, round progress, scorecards and player statistics from the official CGSBunker Simulator Golf Tour feed.",
 };

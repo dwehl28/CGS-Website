@@ -6,7 +6,7 @@ export const CGL_SUMMER_SWING_CLUB = "CGSBunker";
 
 const featureFrom = "2026-12-03";
 const seasonOneStart = "2027-02-08";
-const lastVerifiedWindow = { start_date: "2026-12-07", end_date: "2027-01-24" };
+export const CGL_SUMMER_SWING_VERIFIED_WINDOW = { start_date: "2026-12-07", end_date: "2027-01-24" };
 type Dates = { start_date?: unknown; end_date?: unknown };
 export type SummerSwingTournament = {
   sgt_tournament_id: number;
@@ -17,7 +17,7 @@ export type SummerSwingTournament = {
   end_date: string | null;
 };
 export type SummerSwingSchedule = {
-  tour: { start_date: string | null; end_date: string | null; synced_at: string | null } | null;
+  tour: { start_date: string | null; end_date: string | null; synced_at: string | null; standings_net?: unknown } | null;
   rounds: SummerSwingTournament[];
 };
 
@@ -36,8 +36,8 @@ function dateOnly(value: unknown) {
 
 export function cglSummerSwingPhase(timestamp: number, tour?: Dates | null) {
   const today = cglBrisbaneDay(timestamp);
-  const start = dateOnly(tour?.start_date) ?? lastVerifiedWindow.start_date;
-  const end = dateOnly(tour?.end_date) ?? lastVerifiedWindow.end_date;
+  const start = dateOnly(tour?.start_date) ?? CGL_SUMMER_SWING_VERIFIED_WINDOW.start_date;
+  const end = dateOnly(tour?.end_date) ?? CGL_SUMMER_SWING_VERIFIED_WINDOW.end_date;
   if (!today || today < start) return "upcoming";
   return today <= end ? "open" : "closed";
 }

@@ -1,0 +1,32 @@
+.page :global(.page-shell),
+.home > :global(section:not(.par3-v2-hero)) {
+  width: min(1520px, calc(100% - clamp(20px, 4vw, 72px) * 2));
+  padding-inline: 0;
+  margin-inline: auto;
+}
+
+.page :global(.page-intro) {
+  padding-block: clamp(12px, 4vw, 62px) clamp(34px, 5vw, 75px);
+}
+
+.page :global(.page-intro h1) {
+  font-size: clamp(2.65rem, 6vw, 5.5rem);
+  line-height: .98;
+  text-wrap: balance;
+}
+
+.page :global(.page-intro p) { max-width: 68ch; text-wrap: pretty; }
+.page :global(.page-intro.text-center p) { margin-inline: auto; }
+.page :global(.panel), .page :global(.subtle-grid-card) { box-shadow: none; border-radius: 0; }
+.page :global(.subtle-grid-card) { border-width: 0 0 1px; background: transparent; }
+.page :global(.page-intro):not(:global(.text-center)) { border-bottom: 1px solid #cddce2; margin-bottom: 28px; }
+
+.home :global(.par3-v2-hero) { border-bottom-width: 4px; }
+.home :global(.par3-v2-hero)::after { width: 4px; }
+.home :global(.par3-v2-hero-noise) { opacity: .12; }
+.home :global(.par3-v2-hero-inner) {
+  width: min(1520px, calc(100% - clamp(20px, 4vw, 72px) * 2));
+  gap: clamp(22px, 5vw, 86px);
+}
+.home :global(.par3-v2-eyebrow) { padding-inline: 0; background: none; border: none; }
+.home :global(.par3-v2-section-head > p) { max-width: 68ch; }

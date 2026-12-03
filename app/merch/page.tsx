@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import FAQSection from "@/components/FAQSection";
 import PageIntro from "@/components/PageIntro";
+import editorial from "@/components/CgsEditorial.module.css";
 import { buildMetadata } from "@/lib/seo";
 import {
   merchFaqs,
@@ -22,7 +23,7 @@ export const metadata: Metadata = buildMetadata({
 
 export default function MerchPage() {
   return (
-    <main className="min-h-screen text-white">
+    <main className={`min-h-screen text-white ${editorial.page}`}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={createJsonLd(buildFaqJsonLd(merchFaqs))}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import PageIntro from "@/components/PageIntro";
+import editorial from "@/components/CgsEditorial.module.css";
 import { buildMetadata } from "@/lib/seo";
 import {
   aboutCommitments,
@@ -19,7 +20,7 @@ export const metadata: Metadata = buildMetadata({
 
 export default function AboutPage() {
   return (
-    <main className="min-h-screen text-white">
+    <main className={`min-h-screen text-white ${editorial.page}`}>
       <section className="page-shell">
         <PageIntro
           eyebrow="What CGS is building"

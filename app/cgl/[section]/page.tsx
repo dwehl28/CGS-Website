@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import CglPublicExperience from "@/components/cgl/CglPublicExperience";
 import CglSummerSwing from "@/components/cgl/CglSummerSwing";
 import { getCglSummerSwingContext } from "@/lib/cgl-summer-swing-server";
@@ -14,6 +15,12 @@ const sections = [
   "faq",
   "how-it-works",
 ];
+export async function generateMetadata({ params }: { params: Promise<{ section: string }> }): Promise<Metadata> {
+  const { section } = await params;
+  if (!sections.includes(section)) return {};
+  return { title: section.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase()), alternates: { canonical: `/cgl/${section}` } };
+}
+
 export default async function CglInformationPage({
   params,
 }: {

@@ -16,6 +16,7 @@ function load(relative, overrides = {}) {
   loaded.paths = module.paths;
   loaded.require = (name) => {
     if (name in overrides) return overrides[name];
+    if (name.endsWith(".module.css")) return {};
     if (name === "next/image") return { __esModule: true, default: ({ src, alt }) => React.createElement("img", { src, alt }) };
     if (name === "next/link") return { __esModule: true, default: ({ children, ...props }) => React.createElement("a", props, children) };
     if (name === "@/lib/supabase-browser") return { getSupabaseBrowserClient: () => null };

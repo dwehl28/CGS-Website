@@ -1112,17 +1112,32 @@
 .seasonHero {
   --season-lime: #b5ef32;
   position: relative;
-  min-height: clamp(460px, 45vw, 560px);
+  overflow: hidden;
+  color: white;
+  background: #061a38;
+}
+
+.seasonHeroInner {
+  min-height: clamp(480px, 72svh, 815px);
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(310px, 0.8fr);
   align-items: center;
   gap: clamp(22px, 4vw, 58px);
-  overflow: hidden;
-  padding: clamp(32px, 5vw, 72px);
-  color: white;
-  background: #061a38;
-  border-bottom: 8px solid #9ce600;
-  box-shadow: 0 28px 70px rgba(6, 26, 56, 0.2);
+  padding-block: clamp(36px, 6vw, 90px);
+}
+
+.seasonPage > :not(.seasonHero) {
+  width: min(1520px, calc(100% - var(--site-gutter) * 2));
+  margin-inline: auto;
+}
+
+.seasonPage { padding-bottom: clamp(48px, 7vw, 100px); }
+.seasonPage .section { margin-top: clamp(44px, 6vw, 90px); }
+.seasonHero .seasonCountdown {
+  box-shadow: none;
+  border: 0;
+  border-top: 2px solid var(--season-lime);
+  background: #061a38e8;
 }
 
 .seasonHeroImage {
@@ -2048,10 +2063,10 @@
 }
 
 @media (max-width: 760px) {
-  .seasonHero {
+  .seasonHeroInner {
     min-height: 0;
     grid-template-columns: 1fr;
-    padding: 28px 20px 38px;
+    padding: 36px 0 42px;
   }
 
   .seasonHeroShade {
@@ -2125,3 +2140,15 @@
     min-height: 108px;
   }
 }
+
+.publicPage .heading { padding-block: clamp(12px, 2.8vw, 42px); margin-bottom: 12px; }
+.publicPage .heading h1 { font-size: clamp(2.5rem, 5.5vw, 5rem); max-width: 19ch; text-wrap: balance; }
+.publicPage .heading p { font-size: clamp(1rem, 1.4vw, 1.23rem); max-width: 65ch; line-height: 1.6; }
+.publicPage .section { margin-top: clamp(35px, 5vw, 72px); }
+.publicPage .sectionHead h2, .seasonPage .sectionHead h2 { font-size: clamp(1.85rem, 3.35vw, 3.25rem); }
+.publicPage .sectionHead p, .seasonPage .sectionHead p { font-size: 1rem; max-width: 65ch; line-height: 1.58; }
+.publicPage .table, .publicPage .membershipCompare { font-variant-numeric: tabular-nums; }
+.publicPage .table tbody tr:hover, .publicPage .membershipCompare tbody tr:hover { background: #f1f6eb; }
+.publicPage .playerDirectory > a, .publicPage .prizeSchedule article { box-shadow: none; }
+.publicPage .playerDirectory > a { border-width: 0 0 1px; }
+.publicPage .prizeSchedule article { border-width: 1px 0 0; }

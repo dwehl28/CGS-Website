@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import editorial from "@/components/CgsEditorial.module.css";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -112,7 +113,7 @@ export default async function CgsHome() {
   const poolSizeLabel = smallestPool === largestPool ? `${smallestPool}` : `${smallestPool}–${largestPool}`;
 
   return (
-    <main className="par3-home par3-v2-home">
+    <main className={`par3-home par3-v2-home ${editorial.home}`}>
       <section className="par3-v2-hero">
         <div className="par3-v2-hero-noise" aria-hidden="true" />
         <div className="par3-v2-hero-inner">
