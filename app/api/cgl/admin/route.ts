@@ -11,6 +11,7 @@ import {
   type CglData,
 } from "@/lib/cgl-platform";
 import { getCglSquareOperationalReadiness } from "@/lib/cgl-square";
+import { getCglRoundEmailStatus } from "@/lib/cgl-round-email-delivery";
 
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
@@ -49,10 +50,14 @@ export async function GET(request: Request) {
       return Response.json(snapshot, {
         headers: { "Cache-Control": "no-store" },
       });
-    const readiness = await getCglSquareOperationalReadiness();
+    const [readiness, roundEmail] = await Promise.all([
+      getCglSquareOperationalReadiness(),
+      getCglRoundEmailStatus(),
+    ]);
     const environment = readiness.environment;
     return Response.json({
       ...snapshot,
+      round_email: roundEmail,
       billing: {
         ...snapshot.billing,
         environment,

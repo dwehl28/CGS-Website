@@ -1,0 +1,53 @@
+# CGL weekly round emails
+
+CGL sends an individual entry reminder on Sundays at **6:00 pm Brisbane time**
+(08:00 UTC). Only a released, approved round that opens in the coming week
+qualifies. The current SGT event IDs and verified player identity must match a
+confirmed entry. This includes guests with no website login. Draft rounds,
+suspended players, sandbox records and reserved test addresses are excluded.
+
+The email includes the approved courses and settings, the opening and closing
+times in Brisbane, the SGT username, and the verified or locked season handicap
+when available. It links to the real SGT event(s), the CGL calendar, the setup
+guide and, for championship rounds, the CGL standings. It never contains a
+GSPro UID, SGT credentials or another entrant's contact details.
+
+Preview the sample in **Clubhouse Admin > CGL > Communications**. It uses
+fictional data and sends nothing. The same panel shows provider acceptance
+and any recent attempts that need review. Acceptance is not inbox delivery.
+
+## Activation
+
+1. In Resend, verify a dedicated sending domain such as
+   `updates.crossodoggolf.com` using the [verified-domain guide](https://resend.com/docs/dashboard/domains/introduction).
+   Leave existing email, auth and payment settings in place. Create a
+   domain-scoped sending key. Do not share it in chat or logs.
+2. Apply the round email migration to the intended Supabase project after
+   review. It adds a private delivery ledger and uses the existing
+   Supabase Cron and Vault installation. Confirm the new job
+   `cgl-round-email-sunday-aest` is present and the scheduler is in UTC.
+3. In Vercel production, set `CGL_ROUND_EMAIL_RESEND_KEY`,
+   `CGL_ROUND_EMAIL_FROM` (plain email on the verified domain),
+   optionally `CGL_ROUND_EMAIL_REPLY_TO` (a monitored mailbox), and a new
+   random `CGL_ROUND_EMAIL_JOB_SECRET` of at least 32 characters. Add that same
+   dedicated secret to Supabase Vault as `cgl_round_email_job_secret`.
+   Keep `CGL_ROUND_EMAIL_ENABLED=false` while preparing the release.
+4. Verify the sender with a single test email to a controlled inbox from the
+   email provider. Check the CGL template in Communications and confirm the
+   first published round, its SGT entrants and timing. When ready, set
+   `CGL_ROUND_EMAIL_ENABLED=true` in Vercel production and redeploy. No purchase,
+   payment, or confirmation-email setting is changed.
+
+## Operations
+
+- The production endpoint requires the dedicated Vault secret. Previews and
+  disabled releases cannot send to players, even if invoked manually.
+- Supabase Cron starts at 6 pm AEST and checks every five minutes until
+  8 pm for remaining batches and temporary failures, always before opening.
+  A missed Sunday window is not silently replayed later.
+- A database key and provider idempotency key protect each player/round pair
+  from duplicates. Temporary failures get up to three attempts within the
+  window. Do not delete delivery rows to retry. Review any failures in
+  Communications and check the provider's delivery log first.
+- To pause, disable the feature in production and redeploy, or pause the
+  named job in Supabase Cron. Existing in-app notices are unaffected.

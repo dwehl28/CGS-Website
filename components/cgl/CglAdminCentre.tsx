@@ -17,6 +17,7 @@ import {
 } from "react";
 import ClubhouseAdminLogin from "@/components/ClubhouseAdminLogin";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { CGL_ROUND_EMAIL_EXAMPLE, CGL_ROUND_EMAIL_SCHEDULE, renderCglRoundEmail } from "@/lib/cgl-round-email";
 import { financialScenario, CGL_DEFAULT_PLANS } from "@/lib/cgl-engine";
 import { CGL_CASH_PRIZE_CENTS, CGL_QUALIFIER_SGT_EVENTS, CGL_QUALIFIER_SGT_LISTED_SETTINGS, CGL_SEASON_ONE_RULES } from "@/lib/cgl-season-one";
 import { CglHeading, CglEmpty } from "./CglPublicExperience";
@@ -886,6 +887,36 @@ function Finance({
         <RecordList items={rows(testBilling.events).filter(event => !["reconciled", "ignored"].includes(str(event.state)))} columns={["event_id", "event_type", "state", "attempts", "next_attempt_at", "review_reason"]} />
       </article>
     </div>
+  );
+}
+
+function RoundEmailPanel({ status }: { status: CglRow }) {
+  const example = renderCglRoundEmail(CGL_ROUND_EMAIL_EXAMPLE);
+  return (
+    <section className={s.notice} aria-label="Automatic round emails">
+      <h3>Automatic round emails</h3>
+      <p>
+        <strong>{CGL_ROUND_EMAIL_SCHEDULE}.</strong> One private reminder per
+        upcoming published round, for players with confirmed SGT entries.
+        Guest entrants are included. No GSPro UIDs are emailed.
+      </p>
+      <p>{!status.installed
+        ? "Email delivery is not available in this environment."
+        : status.enabled ? "Live sending is on."
+          : status.configured ? "Sender configured; live sending is off."
+            : "Live sending is off. Connect a verified sender to activate it."}</p>
+      {rows(status.rounds).length > 0 && <ul>
+        {rows(status.rounds).map((item) => (
+          <li key={str(item.week_id)}>{str(item.round_name)}: {num(item.sent)} accepted by sender,{" "}
+            {num(item.pending)} pending, {num(item.needs_attention)} need review.</li>
+        ))}
+      </ul>}
+      <details>
+        <summary>Preview a sample email (nothing is sent)</summary>
+        <p><strong>Subject:</strong> {example.subject}</p>
+        <iframe title="Preview of a CGL round reminder" srcDoc={example.html} sandbox="" width="100%" height="460" />
+      </details>
+    </section>
   );
 }
 
@@ -1866,11 +1897,7 @@ export default function CglAdminCentre() {
           ) : null}
           {tab === "Communications" ? (
             <div className={s.vertical}>
-              <div className={s.notice}>
-                In-app notices are supported. Outgoing email is not connected to
-                a transactional provider for CGL; no email is sent from this
-                screen.
-              </div>
+              <RoundEmailPanel status={row(data.round_email)} />
               <OperationForm
                 title="Publish a member notification"
                 description="Preview the text here before adding it to a player's private clubhouse."

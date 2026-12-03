@@ -174,10 +174,12 @@ test('member and admin production billing views exclude Sandbox and unrelated ma
   const square={getCglSquareOperationalReadiness:async()=>({environment:'production',livePaymentsEnabled:true,recurringEnabled:false,ready:true})};
   const records={cgl_square_checkout_intents:[sandbox,production],cgl_square_season_entitlements:[sandbox,production]};
   const database={getSupabaseAdmin:()=>({from(table){const filters=[];const builder={select(){return builder;},eq(key,value){filters.push([key,value]);return builder;},order(){return builder;},limit(){return builder;},then(resolve,reject){const data=(records[table]??[]).filter(row=>filters.every(([key,value])=>row[key]===value));return Promise.resolve({data,error:null}).then(resolve,reject);}};return builder;}})};
-  const mocks={'@/lib/cgl-platform':platform,'@/lib/cgl-square':square,'@/lib/supabase-admin':database};
+  const mocks={'@/lib/cgl-platform':platform,'@/lib/cgl-square':square,'@/lib/supabase-admin':database,
+    '@/lib/cgl-round-email-delivery':{getCglRoundEmailStatus:async()=>({configured:false,enabled:false,installed:false,rounds:[]})}};
   const admin=compile('app/api/cgl/admin/route.ts',mocks);
   const member=compile('app/api/cgl/member/route.ts',mocks);
   const adminBody=await (await admin.GET(new Request('https://example.test/api/cgl/admin'))).json();
+  assert.equal(adminBody.round_email.enabled,false);
   const memberBody=await (await member.GET(new Request('https://example.test/api/cgl/member'))).json();
   for(const body of [adminBody,memberBody]){
     assert.deepEqual(body.billing.memberships.map(row=>row.id),['production']);
