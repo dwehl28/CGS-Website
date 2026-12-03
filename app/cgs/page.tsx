@@ -40,6 +40,9 @@ import {
   par3Ordinal,
 } from "@/lib/par3-display";
 import { absoluteUrl } from "@/lib/seo";
+import CglSeasonLaunchPromo from "@/components/cgl/CglSeasonLaunchPromo";
+import promoStyles from "@/components/cgl/CglSeasonLaunchPromo.module.css";
+import { getCglRequestTime } from "@/lib/cgl-summer-swing-server";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +50,12 @@ export const metadata: Metadata = {
   title: "CGS Par 3 Championship II | 7 November 2026",
   description:
     "Enter the CGS Par 3 Championship II at The Tee Lounge. Follow the current pools, live draw, results and knockout finals.",
-  alternates: { canonical: absoluteUrl("/") },
+  alternates: { canonical: absoluteUrl("/cgs") },
   openGraph: {
     title: "CGS Par 3 Championship II",
     description:
       "Saturday 7 November, 5:00pm at The Tee Lounge. Register, follow the draw, and watch every live result.",
-    url: absoluteUrl("/"),
+    url: absoluteUrl("/cgs"),
     type: "website",
     images: [
       {
@@ -80,8 +83,8 @@ function getYouTubeEmbedUrl(url: string) {
   return match ? `https://www.youtube.com/embed/${match[1]}?autoplay=1&mute=1` : null;
 }
 
-export default async function Home() {
-  const snapshot = await getPublicPar3Snapshot();
+export default async function CgsHome() {
+  const [snapshot, now] = await Promise.all([getPublicPar3Snapshot(), getCglRequestTime()]);
   const { event } = snapshot;
   const confirmedPlayers = snapshot.players.filter(
     (player) => !player.isWithdrawn
@@ -160,15 +163,18 @@ export default async function Home() {
             <Par3Countdown startsAt={event.startsAt} />
           </div>
 
-          <div className="par3-v2-poster-wrap">
-            <span>Official course draw</span>
-            <Image
-              src={PAR3_COURSE_POSTER_URL}
-              alt="CGS Par 3 course draw: Gailes, Royal Canberra, Royal Hobart, Augusta, Royal Adelaide, New South Wales, The Australian and National Old Course"
-              width={1122}
-              height={1402}
-              priority
-            />
+          <div className={promoStyles.rail}>
+            <CglSeasonLaunchPromo now={now} />
+            <div className="par3-v2-poster-wrap">
+              <span>Official course draw</span>
+              <Image
+                src={PAR3_COURSE_POSTER_URL}
+                alt="CGS Par 3 course draw: Gailes, Royal Canberra, Royal Hobart, Augusta, Royal Adelaide, New South Wales, The Australian and National Old Course"
+                width={1122}
+                height={1402}
+                priority
+              />
+            </div>
           </div>
         </div>
         <div className="par3-v2-scroll-cue">

@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [{ source: "/", destination: "/cgl", permanent: false }];
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "6mb",

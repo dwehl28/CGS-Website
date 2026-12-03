@@ -34,6 +34,7 @@
     linear-gradient(0deg, #061c14be, transparent 70%);
 }
 .heroContent { align-self: center; min-width: 0; animation: reveal .52s ease-out both; }
+.heroRail { display: grid; min-width: 0; gap: 17px; }
 @keyframes reveal { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .eyebrow {
   margin: 0 0 13px;

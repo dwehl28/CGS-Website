@@ -127,7 +127,7 @@ test("valid format fields reach the backend as nominated numeric capacities and 
   }), "pool-format-saved", "entrants");
   assert.deepEqual(h.mutations, [{ name: "updatePar3TournamentFormat", args: [7, { poolSizes: [2, 5, 8], finalsSize: 8 }] }]);
   assert.equal(h.authChecks(), 1);
-  assert.ok(h.revalidations.includes("/"));
+  assert.ok(h.revalidations.includes("/cgs"));
 });
 
 test("unreadable or fractional format inputs never reach a backend mutation", async () => {

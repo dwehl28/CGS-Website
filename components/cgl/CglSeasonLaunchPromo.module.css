@@ -1,0 +1,47 @@
+.promo {
+  --promo-lime: #bcf653;
+  position: relative;
+  min-width: 0;
+  padding: clamp(14px, 2vw, 23px);
+  border: 1px solid #9cce56;
+  border-left: 4px solid var(--promo-lime);
+  color: #f4fff2;
+  background:
+    repeating-linear-gradient(129deg, transparent 0 32px, #bdec5410 32px 33px, transparent 33px 66px),
+    linear-gradient(118deg, #071931, #123a34);
+  box-shadow: 5px 5px 0 #a3e53b24;
+}
+.masthead { display: flex; align-items: center; gap: 11px; }
+.masthead img { width: 85px; height: auto; display: block; }
+.masthead span {
+  color: var(--promo-lime);
+  font-size: .7rem;
+  font-weight: 850;
+  line-height: 1.23;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.promo h2 {
+  margin: 11px 0 3px;
+  color: #fff;
+  font-size: clamp(1.35rem, 2.4vw, 2rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -.04em;
+}
+.promo p { margin: 0; font-size: .86rem; line-height: 1.45; color: #e1eddb; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 13px; align-items: center; margin-top: 10px; }
+.promo .membership {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  color: #0b1d29;
+  background: var(--promo-lime);
+  font-size: .81rem;
+  font-weight: 850;
+}
+.promo .membership:hover { background: #d8ff91; }
+.promo .calendar { color: #f0fee9; font-size: .81rem; text-decoration: underline; text-underline-offset: 3px; }
+.rail { display: grid; align-self: start; gap: 21px; min-width: 0; }

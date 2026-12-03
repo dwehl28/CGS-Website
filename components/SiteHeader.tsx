@@ -6,10 +6,10 @@ import { Menu, X } from "lucide-react";
 import { useState } from "react";
 
 const eventLinks = [
-  { href: "/#register", label: "Register" },
-  { href: "/#live", label: "Live" },
-  { href: "/#watch", label: "Watch" },
-  { href: "/#format", label: "Format" },
+  { href: "/cgs#register", label: "Register" },
+  { href: "/cgs#live", label: "Live" },
+  { href: "/cgs#watch", label: "Watch" },
+  { href: "/cgs#format", label: "Format" },
   { href: "/scorecard", label: "Scorecard Tool" },
   { href: "/cgl", label: "CGL League" },
 ];
@@ -25,7 +25,7 @@ export default function SiteHeader() {
         <span>The Tee Lounge / Underwood</span>
       </div>
       <div className="par3-header-inner">
-        <Link href="/" className="par3-header-brand" onClick={() => setIsOpen(false)}>
+        <Link href="/cgs" className="par3-header-brand" onClick={() => setIsOpen(false)}>
           <Image
             src="/par3/par3-logo.png"
             alt="CGS Par 3"
@@ -47,7 +47,7 @@ export default function SiteHeader() {
           ))}
         </nav>
 
-        <Link href="/#format" className="par3-header-entry">
+        <Link href="/cgs#format" className="par3-header-entry">
           Event details
         </Link>
 

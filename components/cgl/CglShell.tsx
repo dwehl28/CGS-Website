@@ -11,7 +11,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CGL_SUMMER_SWING_PATH, CGL_SUMMER_SWING_STANDINGS } from "@/lib/cgl-summer-swing";
 
 import styles from "./CglShell.module.css";
@@ -55,6 +55,12 @@ export default function CglShell({
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (pathname === "/cgl" && ["#register", "#live", "#watch", "#format"].includes(hash)) {
+      window.location.replace(`/cgs${hash}`);
+    }
+  }, [pathname]);
   const seasonOnePreview = pathname.startsWith("/cgl/preview/season-1");
   const summerPage = pathname === CGL_SUMMER_SWING_PATH || (featuredSummerSwing && ["/cgl", "/cgl/competition", "/cgl/live"].includes(pathname));
   const legacyPreview =
@@ -150,7 +156,7 @@ export default function CglShell({
                   {link.label}
                 </Link>
               ))}
-              <Link href="/" onClick={closeMenu}>
+              <Link href="/cgs" onClick={closeMenu}>
                 <House size={16} aria-hidden="true" /> CGS home
               </Link>
             </div>
@@ -251,7 +257,7 @@ export default function CglShell({
           <div>
             <Link href="/privacy">Privacy</Link>
             <Link href="/cgl/archive">Archive</Link>
-            <Link href="/">CGS home</Link>
+            <Link href="/cgs">CGS home</Link>
           </div>
         </div>
       </footer>

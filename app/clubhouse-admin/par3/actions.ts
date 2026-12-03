@@ -69,7 +69,7 @@ function parsePlayerInput(formData: FormData): Par3PlayerInput {
 }
 
 function revalidatePar3() {
-  revalidatePath("/");
+  revalidatePath("/cgs");
   revalidatePath("/clubhouse-admin");
   revalidatePath("/clubhouse-admin/par3");
   revalidatePath("/clubhouse-admin/par3/print");

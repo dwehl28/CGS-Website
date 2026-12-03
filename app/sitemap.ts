@@ -9,8 +9,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = siteRoutes.map((link) => ({
     url: absoluteUrl(link.href),
     lastModified: now,
-    changeFrequency: link.href === "/" ? "weekly" : "monthly",
-    priority: link.href === "/" ? 1 : 0.7,
+    changeFrequency: link.href === "/cgl" ? "weekly" : "monthly",
+    priority: link.href === "/cgl" ? 1 : 0.7,
   }));
 
   const eventRoutes: MetadataRoute.Sitemap = events.map((event) => ({

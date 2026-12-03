@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CalendarDays, Flag, MapPin, Trophy } from "lucide-react";
+import CglSeasonLaunchPromo from "./CglSeasonLaunchPromo";
 import {
   CGL_SUMMER_SWING_NAME,
   CGL_SUMMER_SWING_STANDINGS,
@@ -46,13 +47,16 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
             </a>
           </div>
         </div>
-        <aside className={s.eventPass} aria-label="Summer Swing playing window">
-          <span className={s.passStatus}>{status}</span>
-          <CalendarDays size={25} aria-hidden="true" />
-          <p className={s.passDate}>{window ?? "Check SGT"}</p>
-          <p>{window ? "Official playing window from SGT" : "The synced schedule is temporarily unavailable."}</p>
-          <a href={club}>Open the SGT club <ArrowUpRight size={15} aria-hidden="true" /></a>
-        </aside>
+        <div className={s.heroRail}>
+          <aside className={s.eventPass} aria-label="Summer Swing playing window">
+            <span className={s.passStatus}>{status}</span>
+            <CalendarDays size={25} aria-hidden="true" />
+            <p className={s.passDate}>{window ?? "Check SGT"}</p>
+            <p>{window ? "Official playing window from SGT" : "The synced schedule is temporarily unavailable."}</p>
+            <a href={club}>Open the SGT club <ArrowUpRight size={15} aria-hidden="true" /></a>
+          </aside>
+          <CglSeasonLaunchPromo now={now} />
+        </div>
       </section>
       <div className={s.factStrip} aria-label="Competition format">
         <div><strong>06</strong><span>Individual rounds</span></div>

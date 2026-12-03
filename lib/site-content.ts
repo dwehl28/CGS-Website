@@ -89,7 +89,8 @@ export const siteConfig = {
 };
 
 export const navigationLinks: NavLink[] = [
-  { href: "/", label: "Home" },
+  { href: "/cgl", label: "Home" },
+  { href: "/cgs", label: "CGS" },
   { href: "/events", label: "Events" },
   { href: "/scoreboard", label: "Scoreboard" },
   { href: "/scorecard", label: "Scorecard Maker" },

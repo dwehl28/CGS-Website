@@ -134,7 +134,7 @@ const fallbackEvent: Par3Event = {
   warmupAt: "2026-11-07T06:30:00.000Z",
   venueName: "The Tee Lounge",
   venueAddress: "2892-2896 Logan Rd, Underwood QLD 4119",
-  registrationUrl: "https://crossodoggolf.com/#register",
+  registrationUrl: "https://crossodoggolf.com/cgs#register",
   youtubeUrl: "https://www.youtube.com/@CrossodogGolfSociety",
   statusLabel: "Registrations open",
   publicMessage:
