@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { CglSgtSearchForm } from "@/components/cgl/CglSgtPlayerExperience";
 
 import CglPublicExperience from "@/components/cgl/CglPublicExperience";
 
@@ -10,5 +12,12 @@ export const metadata: Metadata = {
 };
 
 export default function CglPlayersPage() {
-  return <CglPublicExperience section="players" />;
+  return <>
+    <aside aria-label="Official SGT player search">
+      <p>Open official SGT scorecards, rankings and stats, even without a CGL account.</p>
+      <CglSgtSearchForm />
+      <p><Link href="/cgl/players/sgt">Browse the SGT player directory</Link></p>
+    </aside>
+    <CglPublicExperience section="players" />
+  </>;
 }

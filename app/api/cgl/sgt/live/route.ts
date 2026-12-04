@@ -3,6 +3,7 @@ import {
   verifyCglOrigin,
 } from "@/lib/cgl-platform";
 import { CglSgtError, runCglSgtLiveSync } from "@/lib/cgl-sgt";
+import { expireSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +23,13 @@ export async function POST(request: Request) {
   let pulse: Record<string, unknown>;
   try {
     pulse = await runCglSgtLiveSync({ actor: "public-live-pulse" });
+    if (pulse.status !== "skipped") expireSharedSgtSnapshot();
   } catch (error) {
     pulse = {
       status: "delayed",
-      message:
-        error instanceof CglSgtError
-          ? error.message
-          : "SGT could not refresh just now. Last confirmed data is still available.",
+      message: "SGT could not refresh just now. Last confirmed data is still available.",
     };
+    if (error instanceof CglSgtError && error.code !== "sgt_live_sync_store_failed") expireSharedSgtSnapshot();
   }
 
   try {

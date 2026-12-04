@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 
 import { siteConfig } from "@/lib/site-content";
 
+export const CANONICAL_SITE_URL = "https://crossodoggolf.com";
+
 export function absoluteUrl(path = "/") {
-  return new URL(path, siteConfig.siteUrl).toString();
+  return new URL(path, CANONICAL_SITE_URL).toString();
 }
 
 type BuildMetadataOptions = {

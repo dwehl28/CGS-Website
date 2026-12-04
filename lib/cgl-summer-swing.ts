@@ -13,6 +13,7 @@ export type SummerSwingTournament = {
   sgt_tour_id: number;
   name: string;
   course_name: string | null;
+  status?: string | null;
   start_date: string | null;
   end_date: string | null;
 };
@@ -58,8 +59,7 @@ export function cglSummerSwingRoundLink(tournamentId: number) {
 export function cglSgtEventIsCurrent(event: Dates & { status?: unknown }, today: string) {
   const start = dateOnly(event.start_date), end = dateOnly(event.end_date);
   if ((start && today < start) || (end && today > end)) return false;
-  if (/^(?:closed|completed|cancelled|canceled|ended|finished)$/i.test(String(event.status ?? "").trim())) return false;
-  return Boolean(start && end) || /^(?:in progress|active|live|open)$/i.test(String(event.status ?? "").trim());
+  return Boolean(start && end && today) && /^(?:in progress|active|live|open)$/i.test(String(event.status ?? "").trim());
 }
 
 export function prioritiseCglSummerSwing<T extends Dates & { sgt_tour_id?: unknown }>(

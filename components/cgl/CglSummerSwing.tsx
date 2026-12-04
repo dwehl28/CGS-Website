@@ -1,16 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Flag, MapPin } from "lucide-react";
 import layout from "@/components/PublicLayout.module.css";
 import {
   CGL_SUMMER_SWING_NAME,
   CGL_SUMMER_SWING_STANDINGS,
   CGL_SUMMER_SWING_VERIFIED_WINDOW,
+  CGL_SUMMER_SWING_TOUR_ID,
+  cglBrisbaneDay,
+  cglSgtEventIsCurrent,
   cglSummerSwingPhase,
   cglSummerSwingRoundLink,
   type SummerSwingSchedule,
 } from "@/lib/cgl-summer-swing";
-import { sgtExtractRows, sgtFirst, sgtPlayerName } from "@/lib/cgl-sgt-live";
+import { CglSgtSearchForm, CglSummerSwingTopFive } from "./CglSgtPlayerExperience";
 import s from "./CglSummerSwing.module.css";
 
 const club = "https://simulatorgolftour.com/club/CGSBunker";
@@ -18,6 +22,7 @@ const hosts = [
   { name: "The Tee Lounge", place: "Logan", artwork: "tee-lounge", width: 237, height: 94, url: "https://www.theteeloungegolf.com/" },
   { name: "Birdies Redland Bay", place: "Redland Bay", artwork: "birdies", width: 223, height: 94, url: "https://birdiesbayside.com.au/" },
   { name: "The Birdie Cage", place: "Nerang", artwork: "birdie-cage", width: 273, height: 103, url: "https://thebirdiecage.com.au/booking-portal/" },
+  { name: "Swingers Golf Studio", place: "Bokarina, Sunshine Coast", address: "The Sports Hub, Level 1, 26 Main Drive", artwork: "swingers", width: 400, height: 170, url: "https://albaplay.com/en/venue/swingers-golf-studio" },
 ];
 const steps = [
   ["Confirm your entry", "Ask your host how to enter the official SGT events."],
@@ -69,8 +74,9 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
   const start = displayDate(schedule.tour?.start_date, CGL_SUMMER_SWING_VERIFIED_WINDOW.start_date);
   const end = displayDate(schedule.tour?.end_date, CGL_SUMMER_SWING_VERIFIED_WINDOW.end_date);
   const phase = cglSummerSwingPhase(now, schedule.tour);
-  const status = phase === "closed" ? "Series complete" : phase === "open" ? "Series in play" : "Opening soon";
-  const standings = sgtExtractRows(schedule.tour?.standings_net, ["standings", "results", "rows"]).slice(0, 5);
+  const inPlay = schedule.rounds.some((round) => cglSgtEventIsCurrent(round, cglBrisbaneDay(now)));
+  const status = phase === "closed" ? "Playing window closed" : phase === "upcoming" ? "Opening soon" : inPlay ? "Series in play" : "Check SGT for status";
+  const officialFourth = schedule.rounds.find((round) => round.sgt_tournament_id === 86500);
   const gallery = schedule.rounds.map((round) => ({ round, photo: coursePhoto(round.course_name) }));
   const photoCredits = [...new Set(gallery.flatMap(({ photo }) => photo ? [photo] : []))];
 
@@ -86,6 +92,7 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
             <p className={s.lede}>Six courses. Four scores. One summer champion.</p>
             <div className={s.actions}>
               <Link href={CGL_SUMMER_SWING_STANDINGS} className={s.primary}>View leaderboards <ArrowRight size={18} aria-hidden="true" /></Link>
+              <a href="#summer-results" className={s.heroLink}>Find my result</a>
               <a href={phase === "closed" ? "#summer-courses" : "#summer-format"} className={s.heroLink}>
                 {phase === "closed" ? "Explore the courses" : "How to play"} <ArrowDown size={17} aria-hidden="true" />
               </a>
@@ -98,15 +105,25 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
       <div className={`${layout.wide} ${s.facts}`} aria-label="Competition at a glance">
         <div><strong>06</strong><span>Individual rounds</span></div>
         <div><strong>04</strong><span>Best scores count</span></div>
-        <div><strong>03</strong><span>Host venues</span></div>
+        <div><strong>{String(hosts.length).padStart(2, "0")}</strong><span>Host venues</span></div>
         <div><strong>05</strong><span>Championship categories</span></div>
       </div>
+
+      <section className={`${s.results} ${s.playerResults}`} aria-labelledby="summer-results">
+        <div className={`${layout.wide} ${s.split}`}>
+          <div><p className={s.eyebrow}>Player centre / Official SGT data</p><h2 id="summer-results">Find your result.</h2><p>Open your SGT profile for round history, scorecards and the published series rankings.</p>
+            <CglSgtSearchForm tour={CGL_SUMMER_SWING_TOUR_ID} />
+          </div>
+          <Suspense fallback={<p role="status">Checking official standings...</p>}><CglSummerSwingTopFive /></Suspense>
+        </div>
+      </section>
 
       <section id="summer-courses" className={`${layout.wide} ${s.section}`}>
         <div className={layout.intro}>
           <div><p className={s.eyebrow}>01 / The courses</p><h2>Six destinations.<br />Your four best count.</h2></div>
           <p className={layout.reading}>Every course is available from day one. Play them in any order, then open the official round for leaderboards, scorecards and stats.</p>
         </div>
+        {officialFourth?.course_name ? <p className={s.scheduleNote}><strong>Official SGT draw:</strong> Round 4 is {officialFourth.course_name}. The series closes {end} (Brisbane time). Use the SGT listing if earlier promotional artwork differs.</p> : null}
         {gallery.length ? (
           <>
             <ol className={s.gallery}>
@@ -145,13 +162,14 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
       <section id="summer-hosts" className={`${s.section} ${s.hosts}`}>
         <div className={layout.wide}>
           <div className={layout.intro}>
-            <div><p className={s.eyebrow}>03 / Host facilities</p><h2>Three venues.<br />One leaderboard.</h2></div>
-            <p>Created with The Tee Lounge. Choose where you play and compete across all three participating facilities.</p>
+            <div><p className={s.eyebrow}>03 / Host facilities</p><h2>Four venues.<br />One leaderboard.</h2></div>
+            <p>Created with The Tee Lounge. Choose where you play and compete across all four participating facilities.</p>
           </div>
           <ul className={s.hostGrid}>
             {hosts.map((host) => <li key={host.name}>
               <Image src={`/cgl/summer-swing-${host.artwork}.webp`} width={host.width} height={host.height} alt="" className={s.hostLogo} />
               <h3>{host.name}</h3><p><MapPin size={16} aria-hidden="true" />{host.place}</p>
+              {host.address && <small>{host.address}. Ask the studio about event access before booking.</small>}
               <a href={host.url} aria-label={`Book with ${host.name}`}>Book with venue <ArrowUpRight size={17} aria-hidden="true" /></a>
             </li>)}
           </ul>
@@ -170,21 +188,6 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
         </div>
         <dl className={s.prizeList}>{prizes.map(([title, prize]) => <div key={title}><dt>{title}</dt><dd>{prize}</dd></div>)}</dl>
         <p className={s.finePrint}>Prizes and redemption are subject to event terms. <a href="/cgl/summer-swing-prizes.png">View original prize poster <ArrowUpRight size={15} aria-hidden="true" /></a></p>
-      </section>
-
-      <section className={`${s.section} ${s.results}`} aria-labelledby="summer-results">
-        <div className={`${layout.wide} ${s.split}`}>
-          <div><p className={s.eyebrow}>05 / Official standings</p><h2 id="summer-results">See who&apos;s<br />setting the pace.</h2><p>Follow the handicap and scratch championships, plus closest to the pin, average driving distance and total putting distance.</p>
-            <Link href={CGL_SUMMER_SWING_STANDINGS} className={s.resultLink}>Open the live centre <ArrowRight size={18} aria-hidden="true" /></Link>
-          </div>
-          <div className={s.resultsTable}>
-            <h3>Overall championship <span>SGT</span></h3>
-            {standings.length ? <table>
-              <thead><tr><th scope="col">Pos</th><th scope="col">Player / team</th><th scope="col">Points</th></tr></thead>
-              <tbody>{standings.map((entry, i) => <tr key={`${sgtPlayerName(entry)}-${i}`}><td>{String(sgtFirst(entry, ["position", "pos", "rank"], i + 1))}</td><td>{sgtPlayerName(entry)}</td><td>{String(sgtFirst(entry, ["points", "pts", "total_points"], "-"))}</td></tr>)}</tbody>
-            </table> : <p>{phase === "upcoming" ? "Standings will appear once SGT publishes results." : "No series standings are available from SGT yet."}</p>}
-          </div>
-        </div>
       </section>
 
       <section className={`${s.section} ${s.close}`} aria-labelledby="summer-next">

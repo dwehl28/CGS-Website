@@ -10,6 +10,8 @@ export type SgtHole = {
 };
 
 export type SgtLeaderboardEntry = {
+  key: string;
+  playerRef: string | null;
   name: string;
   position: number;
   tied: boolean;
@@ -19,13 +21,14 @@ export type SgtLeaderboardEntry = {
   holeCount: number;
   roundsCompleted: number;
   currentRound: number;
-  status: "waiting" | "live" | "finished";
+  status: "waiting" | "live" | "finished" | "incomplete";
   thru: string;
   cards: SgtRow[];
 };
 
 export type SgtStatEntry = {
   name: string;
+  playerRef: string | null;
   value: number;
   average: number | null;
 };
@@ -46,26 +49,12 @@ type StatDefinition = Omit<SgtStatCategory, "key" | "entries"> & {
   lowerIsBetter?: boolean;
 };
 
-const IDENTITY_KEYS = new Set([
-  "user_name",
-  "username",
-  "player_name",
-  "playername",
-  "display_name",
-  "name",
-  "team_name",
-  "teamname",
-  "numrounds",
-  "rounds",
-  "touraverage",
-]);
-
 const STAT_DEFINITIONS: Record<string, StatDefinition> = {
   drivingDistance: {
     label: "Longest drive",
     shortLabel: "Drive",
     description: "Longest recorded drive in SGT.",
-    valueKeys: ["longest_drive", "long_drive", "drivingDistance", "distance"],
+    valueKeys: ["longest_drive", "long_drive"],
     unit: "yd",
     precision: 0,
     signed: false,
@@ -121,7 +110,7 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     label: "Scoring average",
     shortLabel: "Scoring",
     description: "Average gross score recorded in SGT.",
-    valueKeys: ["scoring_average", "scoringAverage", "average"],
+    valueKeys: ["scoring_avg", "scoring_average", "average_score"],
     unit: "",
     precision: 1,
     signed: false,
@@ -131,7 +120,7 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     label: "Putts per round",
     shortLabel: "Putts / rnd",
     description: "Average putts per completed round.",
-    valueKeys: ["putts_per_round", "puttsPerRound", "average"],
+    valueKeys: ["putts_per_round", "puttsperRND"],
     unit: "",
     precision: 1,
     signed: false,
@@ -148,11 +137,11 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     lowerIsBetter: true,
   },
   feetPuttsMade: {
-    label: "Putts made distance",
+    label: "Putting distance made per round",
     shortLabel: "Putting",
     description: "Average total distance of putts made per round.",
-    valueKeys: ["putts_feet_per_round", "feetPuttsMade", "distance"],
-    unit: "ft",
+    valueKeys: ["putts_feet_per_round", "puttsftperRND"],
+    unit: " ft",
     precision: 1,
     signed: false,
   },
@@ -160,7 +149,7 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     label: "Sand saves",
     shortLabel: "Sand save",
     description: "Percentage of bunker attempts saved.",
-    valueKeys: ["sand_save_percent", "sandSave", "percentage"],
+    valueKeys: ["sand_save_percent", "sandpcthit"],
     unit: "%",
     precision: 1,
     signed: false,
@@ -169,7 +158,7 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     label: "Scrambling",
     shortLabel: "Scramble",
     description: "Percentage of missed greens converted into par or better.",
-    valueKeys: ["scramble_percent", "scramble", "percentage"],
+    valueKeys: ["scramble_percent", "scramblepcthit"],
     unit: "%",
     precision: 1,
     signed: false,
@@ -178,7 +167,7 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     label: "Scrambling",
     shortLabel: "Scramble",
     description: "Percentage of missed greens converted into par or better.",
-    valueKeys: ["scrambling", "scramble_percent", "percentage"],
+    valueKeys: ["scramble_percent", "scramblepcthit"],
     unit: "%",
     precision: 1,
     signed: false,
@@ -193,13 +182,13 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     "Total double bogeys recorded.",
     true,
   ),
-  onePutts: countStat("One putts", "One putts", "Total one-putt holes recorded."),
-  threePutts: countStat(
+  onePutts: { ...countStat("One putts", "One putts", "Total one-putt holes recorded."), valueKeys: ["putts1"] },
+  threePutts: { ...countStat(
     "Three putts",
     "Three putts",
     "Total three-putt holes recorded.",
     true,
-  ),
+  ), valueKeys: ["putts3"] },
   sgTee: strokesGainedStat("Strokes gained: tee", "SG tee"),
   strokesGainedTee: strokesGainedStat("Strokes gained: tee", "SG tee"),
   sgApproach: strokesGainedStat("Strokes gained: approach", "SG approach"),
@@ -231,6 +220,9 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     "SG total",
   ),
 };
+
+STAT_DEFINITIONS.scores = STAT_DEFINITIONS.scoringAverage;
+STAT_DEFINITIONS.puttsFtPerRND = STAT_DEFINITIONS.feetPuttsMade;
 
 for (const range of [
   "10to30",
@@ -341,15 +333,37 @@ export function sgtFirst(
 }
 
 export function sgtNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
 
 function sgtHoleScore(value: unknown) {
   const score = sgtNumber(value);
-  return score !== null && score > 0 ? score : null;
+  return score !== null && Number.isInteger(score) && score > 0 ? score : null;
 }
+
+function nettHoleScore(value: unknown, gross: number | null) {
+  const score = sgtNumber(value);
+  return score !== null && Number.isInteger(score) && (gross !== null || score > 0) ? score : null;
+}
+
+export function sgtProviderUserId(record: SgtRow) {
+  const values = [record.user_id, record.userId, record.player_id, record.playerId].filter((value) => value != null && value !== "");
+  if (!values.every((value) => (typeof value === "string" || (typeof value === "number" && Number.isSafeInteger(value))) && /^[1-9]\d{0,15}$/.test(String(value)))) return null;
+  const ids = new Set(values.map(String));
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
+export function sgtPlayerRef(record: SgtRow) {
+  return typeof record.player_ref === "string" && /^p_[A-Za-z0-9_-]{24}$/.test(record.player_ref) ? record.player_ref : null;
+}
+
+export const sgtProfileHref = (ref: string) => `/cgl/players/sgt/${ref}`;
+export const sgtCardRound = (card: SgtRow) => {
+  const value = sgtNumber(sgtFirst(card, ["round", "round_number"]));
+  return value && Number.isInteger(value) && value > 0 && value <= 20 ? value : 1;
+};
 
 export function sgtPlayerName(record: SgtRow) {
   const value = sgtFirst(record, [
@@ -410,17 +424,18 @@ export function sgtScorecardHoles(card: SgtRow): SgtHole[] {
       hole: sgtNumber(sgtFirst(hole, ["hole", "hole_number", "number"])) ?? index + 1,
       par: sgtNumber(sgtFirst(hole, ["par", "hole_par"])),
       gross: sgtHoleScore(sgtFirst(hole, ["gross", "score", "strokes"])),
-      net: sgtHoleScore(sgtFirst(hole, ["net", "net_score", "netscore"])),
+      net: nettHoleScore(sgtFirst(hole, ["net", "net_score", "netscore"]), sgtHoleScore(sgtFirst(hole, ["gross", "score", "strokes"]))),
       strokeIndex: sgtNumber(sgtFirst(hole, ["stroke_index", "index", "si"])),
     }));
     const finalHole = holes.findLastIndex(
       (hole) => hole.gross !== null || hole.net !== null,
     );
-    return finalHole < 0 ? [] : holes.slice(0, finalHole + 1);
+    return finalHole < 0 ? [] : holes.slice(0, finalHole + 1).filter((hole) => Number.isInteger(hole.hole) && hole.hole >= 1 && hole.hole <= 18);
   }
 
   const holes = Array.from({ length: 18 }, (_, index): SgtHole => {
     const hole = index + 1;
+    const gross = sgtHoleScore(sgtFirst(card, [`hole${hole}_gross`, `hole${hole}_Gross`, `h${hole}`, `hole${hole}`, `gross${hole}`, `gross_${hole}`]));
     return {
       hole,
       par: sgtNumber(
@@ -432,23 +447,14 @@ export function sgtScorecardHoles(card: SgtRow): SgtHole[] {
           `hole${hole}_par`,
         ]),
       ),
-      gross: sgtHoleScore(
-        sgtFirst(card, [
-          `hole${hole}_gross`,
-          `hole${hole}_Gross`,
-          `h${hole}`,
-          `hole${hole}`,
-          `gross${hole}`,
-          `gross_${hole}`,
-        ]),
-      ),
-      net: sgtHoleScore(
+      gross,
+      net: nettHoleScore(
         sgtFirst(card, [
           `hole${hole}_net`,
           `hole${hole}_Net`,
           `net${hole}`,
           `net_${hole}`,
-        ]),
+        ]), gross,
       ),
       strokeIndex: sgtNumber(
         sgtFirst(card, [
@@ -465,107 +471,97 @@ export function sgtScorecardHoles(card: SgtRow): SgtHole[] {
   return finalHole < 0 ? [] : holes.slice(0, finalHole + 1);
 }
 
+const entrantKey = (row: SgtRow) => sgtPlayerRef(row) ?? sgtProviderUserId(row);
+const isCompleted = (row: SgtRow) => /^(?:completed|finished)$/i.test(String(row.status ?? "").trim());
+const isKicked = (card: SgtRow) => /^(?:true|1|yes)$/i.test(String(card.Kicked ?? card.kicked ?? ""));
+
+export function sgtCardProgress(card: SgtRow, expected: number) {
+  const holes = sgtScorecardHoles(card);
+  const scored = holes.filter((hole) => hole.gross !== null && hole.par !== null && hole.par >= 3 && hole.par <= 6);
+  const played = new Set(scored.map((hole) => hole.hole)).size;
+  const gross = sgtScore(card, "gross");
+  const activeHole = sgtNumber(sgtFirst(card, ["activeHole", "active_hole"]));
+  const completed = !isKicked(card) && scored.length === played && played === expected &&
+    (activeHole === null || activeHole === 0 || activeHole === expected + 1 || isCompleted(card)) &&
+    (gross === null || gross === scored.reduce((total, hole) => total + hole.gross!, 0));
+  return { played, completed, holes };
+}
+
+export function sgtEventHoleCount(event: SgtRow, cards: SgtRow[], registrations: SgtRow[]) {
+  const configured = String(event.number_holes ?? "").trim().match(/^(?:(?:front|back)\s+)?(9|12|18)(?:[ -]?holes?)?$/i);
+  if (configured) return Number(configured[1]);
+  const completedPlayers = new Set(registrations.filter(isCompleted).map(entrantKey).filter(Boolean));
+  // A truncated card is not evidence of the format. Require SGT's completed
+  // registration, a finish marker and a full card agreeing with its gross total.
+  const evidence = new Set(cards.flatMap((card) => {
+    const count = (sgtNumber(sgtFirst(card, ["activeHole", "active_hole"])) ?? 0) - 1;
+    return completedPlayers.has(entrantKey(card)) && [9, 12, 18].includes(count) && sgtCardProgress(card, count).completed ? [count] : [];
+  }));
+  return evidence.size === 1 ? [...evidence][0] : 18;
+}
+
 export function buildSgtTournamentLeaderboard(
   cards: SgtRow[],
   mode: SgtScoreMode,
   stableford = false,
+  options: { event?: SgtRow; registrations?: SgtRow[]; inPlay?: boolean } = {},
 ): SgtLeaderboardEntry[] {
+  const registrations = options.registrations ?? [];
+  const expected = sgtEventHoleCount(options.event ?? {}, cards, registrations);
+  const expectedRounds = sgtNumber(options.event?.number_rounds);
   const grouped = new Map<string, SgtRow[]>();
-  for (const card of cards) {
-    const name = sgtPlayerName(card);
-    grouped.set(name, [...(grouped.get(name) ?? []), card]);
-  }
+  const registrationsByKey = new Map(registrations.flatMap((row) => {
+    const key = entrantKey(row);
+    return key ? [[key, row] as const] : [];
+  }));
+  cards.forEach((card, index) => {
+    if (isKicked(card)) return;
+    const key = entrantKey(card) ?? `unlinked-${index}`;
+    const group = grouped.get(key);
+    if (group) group.push(card);
+    else grouped.set(key, [card]);
+  });
 
-  const entries = [...grouped.entries()].map(([name, playerCards]) => {
-    const ordered = playerCards.toSorted(
-      (a, b) =>
-        (sgtNumber(sgtFirst(a, ["round", "round_number"])) ?? 1) -
-        (sgtNumber(sgtFirst(b, ["round", "round_number"])) ?? 1),
-    );
-    let total = 0;
-    let hasTotal = false;
-    let toPar = 0;
-    let hasToPar = false;
-    let holesPlayed = 0;
-    let holeCount = 0;
-    let roundsCompleted = 0;
-    let liveCard: SgtRow | null = null;
-
-    for (const card of ordered) {
-      const holes = sgtScorecardHoles(card);
-      const activeHole =
-        sgtNumber(sgtFirst(card, ["activeHole", "active_hole", "through", "thru"])) ??
-        0;
-      const cardHoleCount = Math.max(holes.length, activeHole, 1);
-      const scoredHoles = holes.filter(
-        (hole) => (mode === "net" ? hole.net : hole.gross) !== null,
-      ).length;
-      const played = activeHole > 0
-        ? Math.min(
-            Math.max(activeHole - 1, scoredHoles, 0),
-            cardHoleCount,
-          )
-        : scoredHoles;
-      holesPlayed += played;
-      holeCount += cardHoleCount;
-      if (activeHole > cardHoleCount || (cardHoleCount > 0 && played >= cardHoleCount))
-        roundsCompleted += 1;
-      else if (played > 0) liveCard = card;
-
-      const cardTotal = sgtScore(card, mode);
-      if (cardTotal !== null) {
-        total += cardTotal;
-        hasTotal = true;
-      }
-      const cardToPar = sgtToPar(card, mode);
-      if (cardToPar !== null) {
-        toPar += cardToPar;
-        hasToPar = true;
-      }
+  const entries = [...grouped.entries()].map(([key, playerCards]): SgtLeaderboardEntry => {
+    const byRound = new Map<number, SgtRow[]>();
+    for (const card of playerCards) {
+      const number = sgtCardRound(card);
+      const group = byRound.get(number) ?? [];
+      const ref = card.card_ref ?? card.tournamentScorecardId;
+      const repeatIndex = ref ? group.findIndex((prior) => (prior.card_ref ?? prior.tournamentScorecardId) === ref) : -1;
+      if (repeatIndex < 0) group.push(card);
+      else if (sgtCardProgress(card, expected).played >= sgtCardProgress(group[repeatIndex], expected).played) group[repeatIndex] = card;
+      byRound.set(number, group);
     }
-
-    const current = liveCard ?? ordered.at(-1) ?? {};
-    const currentRound =
-      sgtNumber(sgtFirst(current, ["round", "round_number"])) ?? ordered.length;
-    const currentHoles = sgtScorecardHoles(current);
-    const activeHole =
-      sgtNumber(sgtFirst(current, ["activeHole", "active_hole", "through", "thru"])) ??
-      0;
-    const currentHoleCount = Math.max(currentHoles.length, activeHole, 1);
-    const scoredCurrentHoles = currentHoles.filter(
-      (hole) => (mode === "net" ? hole.net : hole.gross) !== null,
-    ).length;
-    const currentPlayed = activeHole > 0
-      ? Math.min(
-          Math.max(activeHole - 1, scoredCurrentHoles, 0),
-          currentHoleCount,
-        )
-      : scoredCurrentHoles;
-    const status: SgtLeaderboardEntry["status"] = liveCard
-      ? "live"
-      : ordered.length > 0 && roundsCompleted === ordered.length
-        ? "finished"
-        : currentPlayed > 0
-          ? "live"
-          : "waiting";
-    const thru = status === "finished"
-      ? "F"
-      : status === "waiting"
-        ? "—"
-        : `${currentPlayed}`;
-
+    const ordered = [...byRound.values()].filter((group) => group.length === 1).map(([card]) => card).sort((a, b) => sgtCardRound(a) - sgtCardRound(b));
+    const progress = ordered.map((card) => sgtCardProgress(card, expected));
+    const roundsCompleted = progress.filter((card) => card.completed).length;
+    const registration = registrationsByKey.get(key) ?? {};
+    const done = ordered.length > 0 && byRound.size === roundsCompleted && (expectedRounds && Number.isInteger(expectedRounds) && expectedRounds > 0 && expectedRounds <= 20
+      ? Array.from({ length: expectedRounds }, (_, index) => index + 1).every((round) => ordered.some((card) => sgtCardRound(card) === round))
+      : isCompleted(registration));
+    const latest = progress.at(-1);
+    const status: SgtLeaderboardEntry["status"] = done ? "finished"
+      : options.inPlay && latest && !latest.completed && latest.played > 0 && /^in progress$/i.test(String(registration.status ?? "")) ? "live"
+        : progress.some((card) => card.played) || byRound.size !== ordered.length ? "incomplete" : "waiting";
+    const scoreValues = ordered.map((card, index) => progress[index].played === 0 ? null
+      : stableford ? sgtNumber(sgtFirst(card, ["stableford_points", "points"])) : sgtScore(card, mode));
+    const toParValues = ordered.map((card, index) => progress[index].played === 0 || stableford ? null : sgtToPar(card, mode));
+    const sum = (values: (number | null)[]) => values.length && values.every((value) => value !== null) ? values.reduce<number>((total, value) => total + (value ?? 0), 0) : null;
     return {
-      name,
+      key,
+      playerRef: sgtPlayerRef(playerCards[0]),
+      name: sgtPlayerName(registrationsByKey.get(key) ?? ordered.at(-1) ?? playerCards[0]),
       position: 0,
       tied: false,
-      total: hasTotal ? total : null,
-      toPar: hasToPar ? toPar : null,
-      holesPlayed,
-      holeCount,
+      total: ordered.length === byRound.size ? sum(scoreValues) : null,
+      toPar: ordered.length === byRound.size ? sum(toParValues) : null,
+      holesPlayed: progress.reduce((total, card) => total + card.played, 0),
+      holeCount: expected * (expectedRounds && expectedRounds > 0 ? Math.max(expectedRounds, ordered.length) : ordered.length),
       roundsCompleted,
-      currentRound,
+      currentRound: sgtCardRound(ordered.at(-1) ?? {}),
       status,
-      thru,
+      thru: done ? "F" : latest?.completed ? `${latest.played}/${expected}` : String(latest?.played || "—"),
       cards: ordered,
     };
   });
@@ -573,6 +569,7 @@ export function buildSgtTournamentLeaderboard(
   entries.sort((a, b) => {
     const primaryA = stableford ? a.total : a.toPar ?? a.total;
     const primaryB = stableford ? b.total : b.toPar ?? b.total;
+    if (primaryA === null && primaryB === null) return a.name.localeCompare(b.name);
     if (primaryA === null) return 1;
     if (primaryB === null) return -1;
     return (
@@ -607,17 +604,15 @@ export function buildSgtStatCategories(value: unknown): SgtStatCategory[] {
   for (const [key, rawRows] of Object.entries(source)) {
     const rows = sgtExtractRows(rawRows, ["stats", "results", "leaders", "rows"]);
     if (!rows.length) continue;
-    const definition = STAT_DEFINITIONS[key] ?? fallbackStatDefinition(key, rows);
-    const valueKey = [key, ...definition.valueKeys].find((candidate) =>
-      rows.some((entry) => sgtNumber(entry[candidate]) !== null),
-    );
-    if (!valueKey) continue;
+    const definition = STAT_DEFINITIONS[key];
+    if (!Object.hasOwn(STAT_DEFINITIONS, key) || !definition) continue;
     const entries = rows
       .map((entry): SgtStatEntry | null => {
-        const statValue = sgtNumber(entry[valueKey]);
-        if (statValue === null) return null;
+        const statValue = definition.valueKeys.map((candidate) => sgtNumber(entry[candidate])).find((value) => value !== null) ?? null;
+        if (statValue === null || (!definition.signed && statValue < 0) || (definition.unit === "%" && statValue > 100)) return null;
         return {
           name: sgtPlayerName(entry),
+          playerRef: sgtPlayerRef(entry),
           value: statValue,
           average: sgtNumber(
             sgtFirst(entry, ["tourAverage", "tour_average", "field_average"]),
@@ -641,31 +636,6 @@ export function buildSgtStatCategories(value: unknown): SgtStatCategory[] {
     });
   }
   return categories.toSorted((a, b) => a.label.localeCompare(b.label));
-}
-
-function fallbackStatDefinition(key: string, rows: SgtRow[]): StatDefinition {
-  const valueKeys = [...new Set(rows.flatMap((entry) => Object.keys(entry)))].filter(
-    (candidate) =>
-      !IDENTITY_KEYS.has(candidate.toLowerCase()) &&
-      rows.some((entry) => sgtNumber(entry[candidate]) !== null),
-  );
-  const label = key
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-  const percent = /accuracy|percent|pct|save|scrambl/i.test(key);
-  const proximity = /prox|closest/i.test(key);
-  const strokesGained = /^(sg|strokesGained)/i.test(key);
-  return {
-    label,
-    shortLabel: label,
-    description: "Official statistic supplied by SGT.",
-    valueKeys,
-    unit: percent ? "%" : proximity ? "ft" : "",
-    precision: strokesGained ? 2 : 1,
-    signed: strokesGained,
-    lowerIsBetter: proximity,
-  };
 }
 
 export function formatSgtToPar(value: number | null) {

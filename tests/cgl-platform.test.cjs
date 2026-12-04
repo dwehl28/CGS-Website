@@ -31,6 +31,7 @@ function compileModule(relative, overrides = {}) {
 const engine = compileModule("lib/cgl-engine.ts");
 const seasonOne = compileModule("lib/cgl-season-one.ts");
 const sgtLive = compileModule("lib/cgl-sgt-live.ts");
+const sgtPublic = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, "./cgl-sgt-live": sgtLive });
 
 test("a qualifier imports a synced full card only for the enrolled, verified SGT player", async () => {
   const earlier = new Date(Date.now()-72*3600000).toISOString();
@@ -194,6 +195,7 @@ function platformHarness(tables = {}, options = {}) {
     "@/lib/cgl-engine": engine,
     "@/lib/cgl-season-one": seasonOne,
     "@/lib/cgl-sgt-live": sgtLive,
+    "@/lib/cgl-sgt-public": sgtPublic,
     "@/lib/supabase-admin": { getSupabaseAdmin: () => database },
     "@/lib/cgl-sgt": {
       CglSgtError: TestSgtError,

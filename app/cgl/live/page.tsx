@@ -21,6 +21,7 @@ export default async function CglLivePage({ searchParams }: {
   const tour = id(query.tour) || (featured ? CGL_SUMMER_SWING_TOUR_ID : "");
   const tournament = id(query.tournament);
   const showSeries = query.view === "tour" || (!tournament && tour === CGL_SUMMER_SWING_TOUR_ID);
-  return <CglSgtLive key={`${tour}:${tournament}:${showSeries}`} initialTourId={tour}
-    initialTournamentId={tournament} initialView={showSeries ? "tour" : "leaderboard"} initialClock={now} />;
+  const playerRef = typeof query.player === "string" && /^p_[A-Za-z0-9_-]{24}$/.test(query.player) ? query.player : "";
+  return <CglSgtLive key={`${tour}:${tournament}:${showSeries}:${playerRef}`} initialTourId={tour} initialPlayerRef={playerRef}
+    initialTournamentId={tournament} initialView={showSeries ? "tour" : query.view === "scorecards" ? "scorecards" : "leaderboard"} initialClock={now} />;
 }

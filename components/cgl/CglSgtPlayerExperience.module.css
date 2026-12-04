@@ -1,0 +1,57 @@
+.page { max-width: 1160px; margin-inline: auto; }
+.intro { margin: 12px 0 clamp(22px, 4vw, 45px); }
+.intro > p:first-child { color: #395d46; font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.intro h1 { font-size: clamp(2.45rem, 7vw, 6.25rem); margin: 8px 0 13px; overflow-wrap: anywhere; }
+.intro > p { max-width: 65ch; }
+.page .inlineLink, .topFive > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; text-decoration: underline; text-underline-offset: .22em; }
+.search { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; width: 100%; max-width: 670px; }
+.search label { flex: 1 1 200px; min-width: 0; font-weight: 700; }
+.search label > span:last-child { min-height: 48px; display: flex; align-items: center; gap: 9px; padding-inline: 13px; margin-top: 6px; color: #294c3b; background: white; border: 1px solid #a6bcad; }
+.search input { min-width: 0; flex: 1; height: 46px; border: 0; background: transparent; color: #102b24; }
+.search button { display: inline-flex; justify-content: center; align-items: center; gap: 10px; min-height: 48px; padding: 9px 15px; background: #0d3829; color: white; border: none; cursor: pointer; font-weight: 800; }
+.search button:hover { background: #1a533e; }
+.topFive { min-width: 0; background: #fbfdf9; padding: clamp(16px, 3vw, 34px); border-top: 2px solid #456e4c; }
+.topFive h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: clamp(1.35rem, 3vw, 1.8rem); }
+.topFive h3 small { margin-left: auto; font-size: .78rem; color: #405743; }
+.topFive table, .page table { margin-block: 12px; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.topFive th, .topFive td, .page th, .page td { padding: 9px 8px; text-align: start; border-bottom: 1px solid #d0dfd4; overflow-wrap: anywhere; }
+.topFive :is(th, td):last-child { text-align: end; }
+.topFive td a, .page td a, .page th a { text-decoration: underline; text-underline-offset: .2em; }
+.section { margin-block-start: clamp(34px, 5vw, 73px); }
+.section h2 { font-size: clamp(1.72rem, 4vw, 3.5rem); margin: 0 0 10px; }
+.section > p { max-width: 66ch; }
+.playerList, .chart { margin: 0; padding: 0; list-style: none; }
+.playerList { border-top: 1px solid #d0dfd4; }
+.playerList a { display: flex; align-items: center; gap: 12px; padding: 12px 3px; border-bottom: 1px solid #d0dfd4; min-height: 48px; overflow-wrap: anywhere; }
+.playerList a:hover { background: #eef5e7; }
+.playerList a svg { margin-left: auto; }
+.playerList a span { color: #475d50; font-size: .83rem; }
+.highlights, .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; gap: 14px 24px; }
+.highlights > div, .metrics > div { border-top: 1px solid #a9bbad; padding-block: 12px; }
+.highlights dt, .metrics dt { color: #405a4b; font-weight: 750; }
+.highlights dd, .metrics dd { margin: 7px 0 0; font-size: clamp(1.35rem, 4vw, 2.75rem); line-height: 1; font-weight: 850; }
+.metrics { padding-block: 7px; }
+.metrics dd { font-size: 1.24rem; }
+.chart { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.chart li { border-top: 1px solid #d0dfd4; padding-block: 12px; }
+.chart h3 { margin: 0 0 8px; font-size: 1rem; }
+.chart h3 small { font-size: .78rem; color: #405a4b; }
+.barRow { display: grid; grid-template-columns: 44px 1fr 34px; gap: 8px; align-items: center; font-size: .9rem; }
+.barTrack { position: relative; height: 9px; background: linear-gradient(90deg,#e1ece3 49.7%,#446353 49.7% 50.3%,#e1ece3 50.3%); }
+.barTrack i { position: absolute; inset-block: 0; background: #17704a; }
+.barRow[data-mode="Gross"] i { background: #33598b; }
+.event { margin-block: 21px; padding-block: 14px; border-top: 1px solid #d0dfd4; }
+.event h3 { margin: 0 0 6px; font-size: 1.35rem; }
+.event p { margin: 0 0 8px; color: #405a4b; }
+.card { border-bottom: 1px solid #d0dfd4; }
+.card summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 47px; padding-block: 8px; cursor: pointer; font-weight: 750; }
+.card summary::after { content: "+"; margin-left: auto; font-size: 1.2rem; }
+.card[open] summary::after { content: "\2212"; }
+.card summary span { color: #405a4b; font-size: .84rem; }
+.card summary b { color: #245943; font-size: .86rem; }
+.scroll { width: 100%; overflow-x: auto; }
+@media (max-width: 580px) {
+  .search button { flex: 1 0 auto; }
+  .highlights, .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart { grid-template-columns: minmax(0, 1fr); }
+}

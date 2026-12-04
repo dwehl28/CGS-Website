@@ -13,7 +13,7 @@ import {
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.siteUrl),
+  metadataBase: new URL(absoluteUrl("/")),
   title: {
     default: siteConfig.name,
     template: `%s | ${siteConfig.name}`,

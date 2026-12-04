@@ -4,7 +4,7 @@ import { CGL_SUMMER_SWING_NAME, CGL_SUMMER_SWING_PATH } from "@/lib/cgl-summer-s
 import { getCglSummerSwingPageData } from "@/lib/cgl-summer-swing-server";
 
 const title = `${CGL_SUMMER_SWING_NAME} Series`;
-const description = "Six simulator courses, three host venues and one summer champion. Follow Summer Swing standings, find a venue and explore the official prizes.";
+const description = "Six simulator courses, four host venues and one summer champion. Find your SGT profile, follow the standings and book a venue.";
 const image = { url: "/cgl/summer-swing-prizes.png", width: 1122, height: 1402, alt: "Summer Swing Series official prize artwork" };
 export const metadata: Metadata = {
   title,

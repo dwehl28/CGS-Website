@@ -9,6 +9,7 @@ import {
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { buildCglSeasonOneAdminDraft, CGL_SEASON_ONE_RULES, CGL_CASH_PRIZE_CENTS, CGL_SEASON_ONE_CREDITS, CGL_QUALIFIER_CONDITIONS, CGL_QUALIFIER_SGT_EVENTS, CGL_QUALIFIER_SGT_TOUR, CGL_SEASON_ONE_PLAN } from "@/lib/cgl-season-one";
 import { sgtScorecardHoles, sgtRow, sgtFirst, sgtRows } from "@/lib/cgl-sgt-live";
+import { createSgtPublicProjector, sgtPublicIdentity } from "@/lib/cgl-sgt-public";
 import {
   CglSgtError,
   connectCglSgt,
@@ -577,6 +578,18 @@ function publicSgtSnapshot(
     ...sgtTournaments.map((tournament) => String(tournament.synced_at ?? "")),
   ].filter((value) => Number.isFinite(Date.parse(value)));
   const sourceUpdatedAt = sourceTimes.toSorted().at(-1) ?? null;
+  const identity = sgtPublicIdentity(
+    process.env.CGL_SGT_PROFILE_SECRET || process.env.CGL_SGT_SYNC_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY,
+    String(connection?.club_slug ?? "CGSBunker"),
+  );
+  const tours = sgtTours.map((tour) => {
+    const events = sgtTournaments.filter((event) => event.sgt_tour_id === tour.sgt_tour_id);
+    const roster = [...sgtRows(tour.members), ...events.flatMap((event) => [...sgtRows(event.registrations), ...sgtRows(event.scorecards)])];
+    const projector = createSgtPublicProjector(roster, identity, sanitizeSgtPublic);
+    return { tour, projector };
+  });
+  const byTour = new Map(tours.map(({ tour, projector }) => [tour.sgt_tour_id, { team: tour.team_tour === true, projector }]));
+  const unlinked = createSgtPublicProjector([], identity, sanitizeSgtPublic);
   return {
     connection: connection
       ? {
@@ -594,21 +607,24 @@ function publicSgtSnapshot(
           source_updated_at: sourceUpdatedAt,
         }
       : null,
-    tours: sgtTours.map((tour) => ({
+    tours: tours.map(({ tour, projector }) => ({
       sgt_tour_id: tour.sgt_tour_id,
       name: tour.name,
       start_date: tour.start_date,
       end_date: tour.end_date,
       team_tour: tour.team_tour,
       active: tour.active,
-      members: sanitizeSgtPublic(tour.members),
+      members: projector.rows(tour.members),
       teams: sanitizeSgtPublic(tour.teams),
-      standings_gross: sanitizeSgtPublic(tour.standings_gross),
-      standings_net: sanitizeSgtPublic(tour.standings_net),
-      stats: sanitizeSgtPublic(tour.stats),
+      standings_gross: projector.rows(tour.standings_gross, tour.team_tour !== true),
+      standings_net: projector.rows(tour.standings_net, tour.team_tour !== true),
+      stats: projector.stats(tour.stats, tour.team_tour !== true),
       synced_at: tour.synced_at,
     })),
-    tournaments: sgtTournaments.map((tournament) => ({
+    tournaments: sgtTournaments.map((tournament) => {
+      const tour = byTour.get(tournament.sgt_tour_id);
+      const projector = tour?.projector ?? unlinked;
+      return {
       sgt_tournament_id: tournament.sgt_tournament_id,
       sgt_tour_id: tournament.sgt_tour_id,
       name: tournament.name,
@@ -622,23 +638,24 @@ function publicSgtSnapshot(
       number_holes: tournament.number_holes,
       gameplay: tournament.gameplay,
       stableford: tournament.stableford,
-      registrations: sanitizeSgtPublic(tournament.registrations),
-      scorecards: sanitizeSgtPublic(tournament.scorecards),
-      stats: sanitizeSgtPublic(tournament.stats),
+      registrations: projector.rows(tournament.registrations),
+      scorecards: projector.rows(tournament.scorecards, false, true),
+      stats: projector.stats(tournament.stats, tour?.team === false),
       synced_at: tournament.synced_at,
-    })),
+    }; }),
   };
 }
 
 export async function getCglSgtPublicSnapshot() {
+  const club = { club_slug: process.env.CGL_SGT_CLUB_SLUG?.trim() || "CGSBunker" };
   const [connections, tours, tournaments] = await Promise.all([
     rows(
       "cgl_sgt_connections",
-      {},
+      club,
       "club_slug,club_id,source_url,status,sync_enabled,live_sync_enabled,live_sync_interval_seconds,last_sync_at,last_success_at,last_live_sync_at,last_live_success_at,updated_at",
     ),
-    rows("cgl_sgt_tours"),
-    rows("cgl_sgt_tournaments"),
+    rows("cgl_sgt_tours", club, "sgt_tour_id,name,start_date,end_date,team_tour,active,members,teams,standings_gross,standings_net,stats,synced_at"),
+    rows("cgl_sgt_tournaments", club, "sgt_tournament_id,sgt_tour_id,name,status,start_date,end_date,registration_start_date,registration_end_date,course_name,number_rounds,number_holes,gameplay,stableford,registrations,scorecards,stats,synced_at"),
   ]);
   return {
     status: "ready",

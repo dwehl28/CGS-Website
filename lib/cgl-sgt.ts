@@ -100,6 +100,24 @@ function payloadJson(value: unknown, fallback: unknown = {}) {
   return value && typeof value === "object" ? value : fallback;
 }
 
+const collectionKeys = ["tours", "tournaments", "members", "players", "standings", "registrations", "scorecards", "results", "data", "rows"];
+export function isValidSgtCollection(value: unknown) {
+  const record = asRecord(value);
+  if (record.success === false || record.error) return false;
+  const lists = Array.isArray(value) ? [value] : collectionKeys.flatMap((key) => Array.isArray(record[key]) ? [record[key] as unknown[]] : []);
+  return lists.length > 0 && lists.every((list) => list.every((item) => !!item && typeof item === "object" && !Array.isArray(item)));
+}
+
+function validProviderShape(path: string, value: unknown) {
+  if (path.endsWith("/stats") || path.endsWith("/teams")) {
+    if (!value || Array.isArray(value) || typeof value !== "object") return false;
+    const record = asRecord(value);
+    return record.success !== false && !record.error && !record.message &&
+      Object.values(record).every((entry) => entry === null || typeof entry === "object");
+  }
+  return isValidSgtCollection(value);
+}
+
 function firstValue(record: JsonRecord, keys: string[]) {
   for (const key of keys) {
     const value = record[key];
@@ -242,7 +260,12 @@ async function safeSgtGet(
   params?: Record<string, string | number | undefined>,
 ) {
   try {
-    return await sgtGet(clubSlug, path, apiKey, params);
+    const value = await sgtGet(clubSlug, path, apiKey, params);
+    if (!validProviderShape(path, value)) {
+      warnings.push(`${label} returned an unrecognised payload. The prior snapshot was kept.`);
+      return null;
+    }
+    return value;
   } catch (error) {
     if (
       error instanceof CglSgtError &&
@@ -550,6 +573,14 @@ async function performSync(
     ),
     sgtGet(clubSlug, "/tours/list", apiKey),
   ]);
+  if (!isValidSgtCollection(tourPayload)) throw new CglSgtError("SGT returned an unrecognised tour list. Cached data was preserved.", 502, "sgt_invalid_tour_list");
+  const [previousTours, previousEvents] = await Promise.all([
+    database().from("cgl_sgt_tours").select("sgt_tour_id,members,teams,standings_gross,standings_net,stats,synced_at").eq("club_slug", clubSlug),
+    database().from("cgl_sgt_tournaments").select("sgt_tournament_id,registrations,scorecards,stats,synced_at").eq("club_slug", clubSlug),
+  ]);
+  if (previousTours.error || previousEvents.error) throw new CglSgtError("Could not read the prior SGT snapshot. No results were replaced.", 503, "sgt_snapshot_read_failed");
+  const oldTours = new Map((previousTours.data ?? []).map((row) => [Number(row.sgt_tour_id), row]));
+  const oldEvents = new Map((previousEvents.data ?? []).map((row) => [Number(row.sgt_tournament_id), row]));
   const memberRecord = asRecord(memberPayload);
   const clubMembers = payloadRows(memberPayload, ["members", "data", "results"]);
   const inviteLinks = asRecord(memberRecord.links);
@@ -612,16 +643,20 @@ async function performSync(
       ),
     ]);
     linkedMemberSets.push(roster);
+    const oldTour = oldTours.get(tourId);
     const snapshot = tourRow(clubSlug, tour, {
       members: teamTour
         ? []
-        : payloadRows(roster, ["members", "players", "data", "results"]),
-      teams: teamTour ? asRecord(asRecord(roster).teams ?? roster) : {},
-      standingsGross: payloadRows(gross, ["standings", "results", "data", "rows"]),
-      standingsNet: payloadRows(net, ["standings", "results", "data", "rows"]),
-      stats: payloadJson(stats),
+        : roster === null ? oldTour?.members : payloadRows(roster, ["members", "players", "data", "results"]),
+      teams: teamTour ? roster === null ? oldTour?.teams : asRecord(asRecord(roster).teams ?? roster) : {},
+      standingsGross: gross === null ? oldTour?.standings_gross : payloadRows(gross, ["standings", "results", "data", "rows"]),
+      standingsNet: net === null ? oldTour?.standings_net : payloadRows(net, ["standings", "results", "data", "rows"]),
+      stats: stats === null ? oldTour?.stats : payloadJson(stats),
     });
-    if (snapshot) tourSnapshots.push(snapshot);
+    if (snapshot && (oldTour || (gross !== null && net !== null && stats !== null && roster !== null))) {
+      if (oldTour && (gross === null || net === null || stats === null || roster === null)) snapshot.synced_at = oldTour.synced_at;
+      tourSnapshots.push(snapshot);
+    } else return;
     const tournaments = tournamentRows(tournamentsPayload);
     await mapLimited(tournaments, 4, async (tournament) => {
       const tournamentId = integerValue(tournament, [
@@ -661,12 +696,16 @@ async function performSync(
         ),
       ]);
       linkedMemberSets.push(registrations, scorecards);
+      const oldEvent = oldEvents.get(tournamentId);
       const row = tournamentRow(clubSlug, tourId, tournament, {
-        registrations: payloadRows(registrations, ["registrations", "results", "data", "rows"]),
-        scorecards: payloadRows(scorecards, ["scorecards", "results", "data", "rows"]),
-        stats: payloadJson(tournamentStats),
+        registrations: registrations === null ? oldEvent?.registrations : payloadRows(registrations, ["registrations", "results", "data", "rows"]),
+        scorecards: scorecards === null ? oldEvent?.scorecards : payloadRows(scorecards, ["scorecards", "results", "data", "rows"]),
+        stats: tournamentStats === null ? oldEvent?.stats : payloadJson(tournamentStats),
       });
-      if (row) tournamentSnapshots.push(row);
+      if (row && (oldEvent || (registrations !== null && scorecards !== null && tournamentStats !== null))) {
+        if (oldEvent && (registrations === null || scorecards === null || tournamentStats === null)) row.synced_at = oldEvent.synced_at;
+        tournamentSnapshots.push(row);
+      }
     });
   });
 
@@ -675,8 +714,8 @@ async function performSync(
   const linkedMembersUpdated = await syncLinkedCglMembers(linkedMemberSets, actor);
   return {
     warnings,
-    clubMembers,
-    inviteLinks,
+    clubMembers: memberPayload === null ? undefined : clubMembers,
+    inviteLinks: memberPayload === null ? undefined : inviteLinks,
     counts: {
       members: clubMembers.length,
       tours: tourSnapshots.length,
@@ -718,7 +757,7 @@ async function performLiveSync(
     (tournament) => cglSgtEventIsCurrent(tournament, today),
   );
   const liveTournaments = prioritiseCglSummerSwing(
-    tournaments.length ? tournaments : ((storedTournaments ?? []) as JsonRecord[]).slice(0, 1),
+    tournaments,
     (storedTours ?? []) as JsonRecord[],
     now,
   ).slice(0, 6);
@@ -730,7 +769,6 @@ async function performLiveSync(
   const liveTours = prioritiseCglSummerSwing(
     ((storedTours ?? []) as JsonRecord[]).filter(
       (tour) =>
-        booleanValue(tour, ["active"]) ||
         currentTourIds.has(integerValue(tour, ["sgt_tour_id"]) ?? -1),
     ),
     (storedTours ?? []) as JsonRecord[],
@@ -769,9 +807,9 @@ async function performLiveSync(
       ),
     ]);
     const patch: JsonRecord = {
-      synced_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
+    if (gross !== null && net !== null && stats !== null) patch.synced_at = patch.updated_at;
     if (gross !== null)
       patch.standings_gross = payloadRows(gross, ["standings", "results", "data", "rows"]);
     if (net !== null)
@@ -795,7 +833,7 @@ async function performLiveSync(
   await mapLimited(liveTournaments, 3, async (tournament) => {
     const tournamentId = integerValue(tournament, ["sgt_tournament_id"]);
     if (tournamentId === null) return;
-    const [scorecards, stats] = await Promise.all([
+    const [scorecards, stats, registrations] = await Promise.all([
       safeSgtGet(
         warnings,
         `Tournament ${tournamentId} scorecards`,
@@ -812,15 +850,17 @@ async function performLiveSync(
         apiKey,
         { tournamentId },
       ),
+      safeSgtGet(warnings, `Tournament ${tournamentId} registrations`, clubSlug, "/registrations/view", apiKey, { tournamentId }),
     ]);
-    if (scorecards === null && stats === null) return;
+    if (scorecards === null && stats === null && registrations === null) return;
     const patch: JsonRecord = {
-      synced_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
+    if (scorecards !== null && stats !== null && registrations !== null) patch.synced_at = patch.updated_at;
     if (scorecards !== null)
       patch.scorecards = payloadRows(scorecards, ["scorecards", "results", "data", "rows"]);
     if (stats !== null) patch.stats = payloadJson(stats);
+    if (registrations !== null) patch.registrations = payloadRows(registrations, ["registrations", "results", "data", "rows"]);
     const { error } = await database()
       .from("cgl_sgt_tournaments")
       .update(patch)
@@ -890,9 +930,9 @@ async function finishSync(
   await database()
     .from("cgl_sgt_connections")
     .update({
-      status: result.state === "failed" ? "error" : "connected",
+      status: result.state === "completed" ? "connected" : result.state === "partial" ? "stale" : "error",
       last_sync_at: now,
-      ...(result.state === "failed" ? {} : { last_success_at: now }),
+      ...(result.state === "completed" ? { last_success_at: now } : {}),
       last_error:
         result.error ??
         (result.warnings?.length
@@ -933,9 +973,9 @@ async function finishLiveSync(
   await database()
     .from("cgl_sgt_connections")
     .update({
-      status: result.state === "failed" ? "error" : "connected",
+      status: result.state === "completed" ? "connected" : result.state === "partial" ? "stale" : "error",
       last_live_sync_at: now,
-      ...(result.state === "failed" ? {} : { last_live_success_at: now }),
+      ...(result.state === "completed" ? { last_live_success_at: now } : {}),
       last_error:
         result.error ??
         (result.warnings?.length
@@ -1169,7 +1209,7 @@ export async function setCglSgtSyncEnabled(input: {
   return { clubSlug, enabled: input.enabled };
 }
 
-const PRIVATE_KEY = /(?:email|api.?key|secret|password|game.?id|user.?id|player.?id|registration.?id|scorecard.?id|team.?id)/i;
+const PRIVATE_KEY = /(?:email|api.?key|secret|password|token|phone|address|game.?id|user.?id|player.?id|registration.?id|scorecard.?id|team.?id|opponent.?id)/i;
 
 export function sanitizeSgtPublic(value: unknown, depth = 0): unknown {
   if (depth > 8) return null;

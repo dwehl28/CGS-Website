@@ -710,6 +710,19 @@
 }
 
 .tourTable :is(th, td):nth-child(n + 3) { text-align: right; }
+.liveBadge.archived > span { background: #b2c5be; box-shadow: none; }
+.rowStatus.incomplete { color: #674a22; background: #fff0d6; }
+.roundNav { display: flex; flex-wrap: wrap; gap: 7px; align-items: stretch; }
+.roundNav button { color: var(--live-ink); background: #fff; border: 1px solid var(--live-line); min-height: 44px; padding: 7px 12px; cursor: pointer; font-size: .86rem; font-weight: 750; text-align: left; }
+.roundNav button span { color: #456750; margin-right: .2em; }
+.roundNav button[aria-pressed="true"] { background: var(--live-navy); color: #fff; }
+.roundNav button[aria-pressed="true"] span { color: var(--live-lime); }
+.inspectCard { display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 0; background: none; border: 0; color: #365745; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.cardTotals a { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 640px) {
+  .roundNav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roundNav button { min-width: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .heroCopy,

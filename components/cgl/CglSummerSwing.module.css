@@ -145,12 +145,13 @@
 .steps strong { font-size: 1.1rem; }
 .steps p { margin: 3px 0 0; color: #d6e4d7; }
 .hosts { color: #f7fbec; background: #0b3022; }
-.hostGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid #c3d7c644; }
+.hostGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid #c3d7c644; }
 .hostGrid li { padding: clamp(20px, 4vw, 48px) clamp(14px, 3vw, 42px); border-right: 1px solid #c3d7c644; }
 .hostGrid li:last-child { border: 0; }
 .hostGrid .hostLogo { display: block; width: min(100%, 180px); height: clamp(52px, 7vw, 100px); object-fit: contain; object-position: left center; margin-bottom: 18px; }
 .hostGrid h3 { margin: 0; font-size: clamp(1.15rem, 2vw, 1.7rem); }
 .hostGrid p { display: flex; align-items: center; gap: 7px; margin: 7px 0 11px; color: #d5e4d9; }
+.hostGrid small { display: block; color: #d5e4d9; font-size: .85rem; }
 .hostGrid a { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--gold); font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
 .finePrint { margin: 20px 0 0; font-size: .95rem; }
 
@@ -165,6 +166,10 @@
 .prizeList dt { font-size: .82rem; color: #435b4f; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
 .prizeList dd { margin: 5px 0 0; font-size: clamp(1rem, 1.5vw, 1.25rem); font-weight: 750; }
 .results { background: #e9efe2; }
+.playerResults { padding-block: clamp(32px, 5vw, 72px); }
+.playerResults h2 { font-size: clamp(2rem, 4.8vw, 4.3rem); margin: 0; }
+.playerResults .split > div > p:not(.eyebrow) { margin: 13px 0 16px; }
+.scheduleNote { margin: -12px 0 23px; padding: 10px 0; border-block: 1px solid #d0dbce; }
 .page a.resultLink { margin-top: 12px; }
 .resultsTable { min-width: 0; background: #f9fbf5; padding: clamp(18px, 3vw, 34px); }
 .resultsTable h3 { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: clamp(1.18rem, 2.2vw, 1.7rem); margin: 0; }
@@ -175,6 +180,9 @@
 .close { color: #fff9e8; background: linear-gradient(115deg, #10273f, #122f26); }
 
 @media (max-width: 880px) {
+  .hostGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hostGrid li:nth-child(2) { border-right: 0; }
+  .hostGrid li:nth-child(-n + 2) { border-bottom: 1px solid #c3d7c644; }
   .gallery li:nth-child(n) { grid-column: span 6; grid-row: auto; }
   .page a.roundWithPhoto { min-height: 260px; }
   .roundPortrait .roundVisual { inset-inline-start: 0; }
