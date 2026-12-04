@@ -167,7 +167,7 @@
 .prizeList dd { margin: 5px 0 0; font-size: clamp(1rem, 1.5vw, 1.25rem); font-weight: 750; }
 .results { background: #e9efe2; }
 .playerResults { padding-block: clamp(32px, 5vw, 72px); }
-.playerResults h2 { font-size: clamp(2rem, 4.8vw, 4.3rem); margin: 0; }
+.playerResults h2 { font-size: clamp(2rem, 4.8vw, 4.3rem); margin: 0; scroll-margin-block-start: 106px; }
 .playerResults .split > div > p:not(.eyebrow) { margin: 13px 0 16px; }
 .scheduleNote { margin: -12px 0 23px; padding: 10px 0; border-block: 1px solid #d0dbce; }
 .page a.resultLink { margin-top: 12px; }

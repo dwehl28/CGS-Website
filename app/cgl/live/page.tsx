@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
 import CglSgtLive from "@/components/cgl/CglSgtLive";
 import { CGL_SUMMER_SWING_TOUR_ID } from "@/lib/cgl-summer-swing";
 import { getCglSummerSwingContext } from "@/lib/cgl-summer-swing-server";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildMetadata({
   title: "Live tournament centre",
-  alternates: { canonical: "/cgl/live" },
+  path: "/cgl/live",
   description:
     "Follow live CGL positions, round progress, scorecards and player statistics from the official CGSBunker Simulator Golf Tour feed.",
-};
+});
 
 function id(value: string | string[] | undefined) {
   return typeof value === "string" && /^\d{1,12}$/.test(value) ? value : "";
