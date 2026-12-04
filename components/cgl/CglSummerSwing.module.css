@@ -80,11 +80,11 @@
 .gallery, .steps, .hostGrid { list-style: none; padding: 0; margin: 0; }
 .gallery { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; }
 .gallery li { --tone: #205b42; grid-column: span 4; min-width: 0; }
-.gallery li:nth-child(6n + 1) { --tone: #4b7044; grid-column: span 7; }
-.gallery li:nth-child(6n + 2) { --tone: #121e46; grid-column: span 5; }
-.gallery li:nth-child(6n + 3) { --tone: #6e5134; }
-.gallery li:nth-child(6n + 4) { --tone: #425731; }
-.gallery li:nth-child(6n + 5) { --tone: #285569; }
+.gallery li:nth-child(6n + 1) { --tone: #4b7044; grid-column: span 6; }
+.gallery li:nth-child(6n + 2) { --tone: #121e46; grid-column: span 6; }
+.gallery li:nth-child(6n + 3) { --tone: #6e5134; grid-column: span 7; grid-row: span 2; }
+.gallery li:nth-child(6n + 4) { --tone: #425731; grid-column: span 5; }
+.gallery li:nth-child(6n + 5) { --tone: #285569; grid-column: span 5; }
 .gallery li:nth-child(6n + 6) { --tone: #1d6456; grid-column: 1 / -1; }
 .page a.round {
   position: relative;
@@ -94,7 +94,7 @@
   grid-template: auto 1fr / minmax(0, 1fr) auto;
   align-items: end;
   gap: 36px 12px;
-  min-height: clamp(215px, 21vw, 335px);
+  min-height: clamp(168px, 15vw, 238px);
   height: 100%;
   padding: clamp(17px, 2.4vw, 34px);
   color: #fffdf5;
@@ -108,6 +108,21 @@
 }
 .round::after { background: linear-gradient(0deg, #061915e8, #06191525 80%); }
 .round:hover::before { transform: scale(1.08); }
+.roundVisual { position: absolute; z-index: -1; inset: 0; overflow: hidden; }
+.roundVisual img { object-fit: cover; object-position: center 66%; transition: transform .25s ease; }
+.roundWithPhoto:hover .roundVisual img { transform: scale(1.035); }
+.roundWithPhoto::before { content: none; }
+.roundWithPhoto::after { background: linear-gradient(0deg, #061915f2, #0619155e 46%, transparent 68%, #061915b3); }
+.page a.roundPortrait { min-height: clamp(290px, 32vw, 465px); }
+.roundPortrait .roundVisual { inset-inline-start: 40%; }
+.roundPortrait .roundVisual img { object-position: 50% 44%; }
+.roundPortrait::after { background: linear-gradient(90deg, #0b3329 37%, #0b332900 69%), linear-gradient(0deg, #061915cb, transparent 56%); }
+.roundPortrait .roundName { max-width: min(52%, 16ch); font-size: clamp(1.4rem, 3vw, 2.8rem); }
+.roundPortrait .roundName small { font-size: .78rem; }
+.photoCredits { margin-top: 12px; color: var(--muted); font-size: .88rem; }
+.photoCredits summary { width: fit-content; padding-block: 9px; cursor: pointer; font-weight: 650; }
+.photoCredits ul { margin: 0; padding-inline-start: 20px; }
+.photoCredits a { text-decoration: underline; text-underline-offset: 3px; }
 .roundLabel { align-self: start; font-size: .79rem; letter-spacing: .11em; text-transform: uppercase; font-weight: 800; }
 .roundNumber { position: absolute; z-index: -1; top: 3%; right: 4%; font-size: clamp(5.1rem, 12vw, 11rem); line-height: .92; letter-spacing: -.08em; color: #fff5d255; font-weight: 950; }
 .roundName { grid-row: 2; display: grid; gap: 4px; }
@@ -160,7 +175,11 @@
 .close { color: #fff9e8; background: linear-gradient(115deg, #10273f, #122f26); }
 
 @media (max-width: 880px) {
-  .gallery li:nth-child(n) { grid-column: span 6; }
+  .gallery li:nth-child(n) { grid-column: span 6; grid-row: auto; }
+  .page a.roundWithPhoto { min-height: 260px; }
+  .roundPortrait .roundVisual { inset-inline-start: 0; }
+  .roundPortrait .roundName { max-width: none; }
+  .roundPortrait::after { background: linear-gradient(0deg, #061915f2, #06191561 42%, transparent 66%, #061915b3); }
   .hero h1 { font-size: clamp(3.5rem, 9.3vw, 5.8rem); }
 }
 @media (max-width: 700px) {
@@ -184,4 +203,5 @@
 @media (max-width: 500px) {
   .gallery li:nth-child(n) { grid-column: 1 / -1; }
   .page a.round { min-height: 160px; gap: 18px 8px; }
+  .page a.roundWithPhoto { min-height: 260px; }
 }

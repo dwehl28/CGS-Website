@@ -33,6 +33,32 @@ const prizes = [
   ["Putting Master", "PuttView system"],
   ["Pin Hunter", "A round at Kooralbyn"],
 ];
+const coursePhotography = {
+  "barnbougle dunes": {
+    name: "Barnbougle Dunes",
+    image: "/cgl/summer-course-barnbougle-dunes.webp",
+    landscape: true,
+    photographer: "Johnorchard",
+    source: "https://commons.wikimedia.org/wiki/File:Barnbougle1018.jpg",
+    licence: "4.0",
+  },
+  "kapalua - plantation course": {
+    name: "Kapalua Plantation Course",
+    image: "/cgl/summer-course-kapalua-plantation.webp",
+    landscape: false,
+    photographer: "David Hilgart",
+    source: "https://www.flickr.com/photos/35708975@N04/4143435009",
+    licence: "2.0",
+  },
+} as const;
+
+function coursePhoto(name: string | null) {
+  const key = name?.trim().toLowerCase();
+  return key && Object.hasOwn(coursePhotography, key)
+    ? coursePhotography[key as keyof typeof coursePhotography]
+    : null;
+}
+
 const dates = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "UTC" });
 
 function displayDate(date: string | null | undefined, fallback: string) {
@@ -45,6 +71,8 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
   const phase = cglSummerSwingPhase(now, schedule.tour);
   const status = phase === "closed" ? "Series complete" : phase === "open" ? "Series in play" : "Opening soon";
   const standings = sgtExtractRows(schedule.tour?.standings_net, ["standings", "results", "rows"]).slice(0, 5);
+  const gallery = schedule.rounds.map((round) => ({ round, photo: coursePhoto(round.course_name) }));
+  const photoCredits = [...new Set(gallery.flatMap(({ photo }) => photo ? [photo] : []))];
 
   return (
     <div className={s.page} data-cgl-layout="editorial">
@@ -79,19 +107,29 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
           <div><p className={s.eyebrow}>01 / The courses</p><h2>Six destinations.<br />Your four best count.</h2></div>
           <p className={layout.reading}>Every course is available from day one. Play them in any order, then open the official round for leaderboards, scorecards and stats.</p>
         </div>
-        {schedule.rounds.length ? (
-          <ol className={s.gallery}>
-            {schedule.rounds.map((round, index) => (
-              <li key={round.sgt_tournament_id}>
-                <Link className={s.round} href={cglSummerSwingRoundLink(round.sgt_tournament_id)}>
-                  <span className={s.roundLabel}>{round.name.replace(/^Round\s+\d+\s*-\s*/i, "") || "Summer Swing"}</span>
-                  <span className={s.roundNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                  <span className={s.roundName}><small>Round {index + 1}</small><strong>{round.course_name || "Course to be confirmed in SGT"}</strong></span>
-                  <ArrowUpRight className={s.roundArrow} size={23} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ol>
+        {gallery.length ? (
+          <>
+            <ol className={s.gallery}>
+              {gallery.map(({ round, photo }, index) => (
+                <li key={round.sgt_tournament_id}>
+                  <Link className={`${s.round}${photo ? ` ${s.roundWithPhoto}` : ""}${photo && !photo.landscape ? ` ${s.roundPortrait}` : ""}`} href={cglSummerSwingRoundLink(round.sgt_tournament_id)}>
+                    {photo ? <span className={s.roundVisual}>
+                      <Image src={photo.image} alt="" fill sizes="(max-width: 500px) 92vw, (max-width: 880px) 46vw, 850px" />
+                    </span> : <span className={s.roundNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>}
+                    <span className={s.roundLabel}>{round.name.replace(/^Round\s+\d+\s*-\s*/i, "") || "Summer Swing"}</span>
+                    <span className={s.roundName}><small>Round {index + 1}</small><strong>{round.course_name || "Course to be confirmed in SGT"}</strong></span>
+                    <ArrowUpRight className={s.roundArrow} size={23} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            {photoCredits.length ? <details className={s.photoCredits}>
+              <summary>Course photography credits</summary>
+              <ul>{photoCredits.map((photo) => <li key={photo.image}>
+                {photo.name}: <a href={photo.source}>{photo.photographer}</a>, <a href={`https://creativecommons.org/licenses/by-sa/${photo.licence}/`}>CC BY-SA {photo.licence}</a>. Resized and cropped for display.
+              </li>)}</ul>
+            </details> : null}
+          </>
         ) : <div className={s.empty}><p>The official course list is temporarily unavailable.</p><a href={club}>Check the SGT club <ArrowUpRight size={16} aria-hidden="true" /></a></div>}
       </section>
 

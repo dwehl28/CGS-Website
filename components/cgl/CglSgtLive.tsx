@@ -739,8 +739,8 @@ export default function CglSgtLive({
                 </header>
                 {filteredStandings.length ? (
                   <div className={s.tableWrap}>
-                    <table>
-                      <thead><tr><th>Pos</th><th>Player / team</th><th>Events</th><th>Points</th><th>Top 5</th><th>HCP</th></tr></thead>
+                    <table className={s.tourTable}>
+                      <thead><tr><th scope="col">Pos</th><th scope="col">Player / team</th><th scope="col">Events</th><th scope="col">Points</th><th scope="col" className={s.tourDetail}>Top 5</th><th scope="col" className={s.tourDetail}>HCP</th></tr></thead>
                       <tbody>
                         {filteredStandings.map((entry, index) => (
                           <tr key={`${sgtPlayerName(entry)}-${index}`}>
@@ -748,8 +748,8 @@ export default function CglSgtLive({
                             <td><Link href={`/cgl/players/${encodeURIComponent(sgtPlayerName(entry))}`}><strong>{sgtPlayerName(entry)}</strong></Link></td>
                             <td>{String(sgtFirst(entry, ["events", "played", "rounds", "p"], "—"))}</td>
                             <td className={s.toPar}>{String(sgtFirst(entry, ["points", "pts", "total_points"], "—"))}</td>
-                            <td>{String(sgtFirst(entry, ["top5", "top_5"], "—"))}</td>
-                            <td>{String(sgtFirst(entry, ["hcp", "handicap"], "—"))}</td>
+                            <td className={s.tourDetail}>{String(sgtFirst(entry, ["top5", "top_5"], "—"))}</td>
+                            <td className={s.tourDetail}>{String(sgtFirst(entry, ["hcp", "handicap"], "—"))}</td>
                           </tr>
                         ))}
                       </tbody>

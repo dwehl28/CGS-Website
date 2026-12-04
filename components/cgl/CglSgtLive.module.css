@@ -706,9 +706,10 @@
   .pulseGrid { grid-template-columns: 1fr; }
   .pulseGrid article { min-height: 105px; }
   .holes { grid-template-columns: 1fr 1fr; }
-  .tableWrap table:not(.leaderboardTable) th:nth-child(n + 4),
-  .tableWrap table:not(.leaderboardTable) td:nth-child(n + 4) { display: none; }
+  .tourTable .tourDetail { display: none; }
 }
+
+.tourTable :is(th, td):nth-child(n + 3) { text-align: right; }
 
 @media (prefers-reduced-motion: reduce) {
   .heroCopy,
