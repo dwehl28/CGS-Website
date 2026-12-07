@@ -4732,6 +4732,7 @@ h3 {
 
 body:has(.stream-overlay-page),
 body:has(.stream-banner-page),
+body:has([data-sgt-stream]),
 body:has(.solos-tv-page),
 body:has(.stream-double-elimination-page),
 body:has(.par3-stream-page),
@@ -4742,6 +4743,7 @@ body:has(.top-dog-stream-page) {
 
 body:has(.stream-overlay-page)::before,
 body:has(.stream-banner-page)::before,
+body:has([data-sgt-stream])::before,
 body:has(.solos-tv-page)::before,
 body:has(.stream-double-elimination-page)::before,
 body:has(.par3-stream-page)::before,

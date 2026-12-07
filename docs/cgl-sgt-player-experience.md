@@ -21,3 +21,9 @@ Average driving distance, total putting distance, ambiguous closest-to-pin aggre
 - To keep public IDs stable when rotating the sync secret, provision a persistent server-only `CGL_SGT_PROFILE_SECRET` with the same current value used for the profile HMAC before rotation. Otherwise the existing `CGL_SGT_SYNC_SECRET`, or service-role key when that is absent, is the fallback. Never replace these references with simulator setup IDs.
 - The official Summer Swing series is SGT tour 4357, 7 December 2026 to 24 January 2027 in Brisbane. Round 4 is SGT event 86500, Pebble Creek Championship Course. Earlier promotional copy is not authoritative. Update older promotional source artwork separately; the site has not altered it or changed SGT.
 - Swingers Golf Studio details and logo use the studio's [official site](https://www.swingersgolfstudio.com.au/) and linked [booking page](https://albaplay.com/en/venue/swingers-golf-studio). The venue handles event access and booking conditions.
+
+## SGT scoreboard in OBS
+
+Open **Clubhouse Admin > SGT Stream Assets**. Select the tour, Nett or Gross, and screen placement. Copy the URL into a **1920 x 1080** OBS Browser Source. The banner leaves the rest of the scene transparent; OBS does not need an admin session.
+
+The source rotates through all eligible cards three at a time, every eight seconds. It shows in-play cards only when SGT confirms play and the event data is fresh. Completed cards are per round, not cumulative series standings. Stale active scores are labelled **Last Known**; an unfinished card from a closed event is not a completed result. No additional SGT credentials or schedules are needed.

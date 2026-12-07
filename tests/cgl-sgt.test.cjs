@@ -39,6 +39,7 @@ const sgt = compileModule("lib/cgl-sgt.ts", {
 const live = compileModule("lib/cgl-sgt-live.ts");
 const publicSgt = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, "./cgl-sgt-live": live });
 const profiles = compileModule("lib/cgl-sgt-player.ts", { "./cgl-sgt-live": live });
+const banner = compileModule("lib/cgl-sgt-banner.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
 
 test("Summer Swing follows the official Brisbane playing window and expires before Season 1", () => {
   const tour = { sgt_tour_id:4357, start_date:"2026-12-07", end_date:"2027-01-24" };
@@ -190,6 +191,64 @@ function scorecard(playerId, round, count, activeHole, name = "Shared Name") {
   };
 }
 
+const broadcastNow = Date.parse("2026-12-07T02:00:00Z");
+function broadcastEvent(overrides = {}) {
+  return {
+    sgt_tour_id: 4357, sgt_tournament_id: 86496, name: "Round 1 - Local Talent", course_name: "Windaroo Lakes",
+    status: "In Progress", start_date: "2026-12-07", end_date: "2027-01-24",
+    synced_at: "2026-12-07T01:59:00Z", number_holes: 9, number_rounds: 2,
+    registrations: [{ user_id: 11, user_name: "Shared Name", status: "In Progress" }],
+    scorecards: [scorecard(11, 1, 9, 10), scorecard(11, 2, 2, 3)],
+    ...overrides,
+  };
+}
+
+test("the banner shows an active card and earlier completed round independently", () => {
+  const feed = { connection: { status: "connected" }, tournaments: [broadcastEvent()] };
+  const output = banner.buildSgtBanner(feed, banner.sgtBannerOptions({}), broadcastNow);
+  assert.deepEqual(output.pages.map((page) => page.status), ["live", "completed"]);
+  assert.equal(output.pages[0].rows[0].progress, "Thru 2/9");
+  assert.match(output.pages[0].rows[0].round, /Windaroo Lakes \/ R2/);
+  assert.equal(output.pages[0].rows[0].score, "-2");
+  assert.equal(output.pages[1].rows[0].score, "-9");
+  assert.notEqual(output.pages[0].rows[0].key, output.pages[1].rows[0].key);
+  const gross = banner.buildSgtBanner(feed, banner.sgtBannerOptions({ mode: "gross" }), broadcastNow);
+  assert.equal(gross.pages[0].rows[0].score, "E");
+});
+
+test("the banner never advertises stale, archived or unconfirmed records as live", () => {
+  const options = banner.sgtBannerOptions({});
+  for (const tournament of [broadcastEvent({ synced_at: "2026-12-07T00:00:00Z" }), broadcastEvent({ synced_at: null })]) {
+    const stale = banner.buildSgtBanner({ connection: { status: "connected" }, tournaments: [tournament] }, options, broadcastNow);
+    assert.equal(stale.delayed, true);
+    assert.deepEqual(stale.pages.map((page) => page.status), ["completed", "cached"]);
+  }
+  const disconnected = banner.buildSgtBanner({ connection: { status: "connected" }, tournaments: [broadcastEvent()] }, options, broadcastNow, true);
+  assert.equal(disconnected.pages.some((page) => page.status === "live"), false);
+  const old = broadcastEvent({ start_date: "2026-11-07", end_date: "2026-11-24" });
+  const currentButUnconfirmed = broadcastEvent({ registrations: [] });
+  for (const event of [old, currentButUnconfirmed]) {
+    assert.deepEqual(banner.buildSgtBanner({ tournaments: [event] }, options, broadcastNow).pages.map((page) => page.status), ["completed"]);
+  }
+});
+
+test("the banner paginates every verified card, keeps same-name players apart and honours tour and score mode", () => {
+  const players = Array.from({ length: 8 }, (_, index) => scorecard(index + 1, 1, 9, 10));
+  const stroke = broadcastEvent({ scorecards: players });
+  const stableford = broadcastEvent({ sgt_tour_id: 12, sgt_tournament_id: 125, stableford: true, scorecards: [
+    { ...scorecard(91, 1, 9, 10), points: 17 }, scorecard(92, 1, 9, 10),
+  ] });
+  const feed = { tournaments: [stroke, stableford] };
+  const options = banner.sgtBannerOptions({ tour: ["invalid"], edge: "invalid" });
+  const pages = banner.buildSgtBanner(feed, options, broadcastNow).pages;
+  assert.deepEqual(pages.map((page) => page.rows.length), [3, 3, 2]);
+  assert.equal(new Set(pages.flatMap((page) => page.rows.map((row) => row.key))).size, players.length);
+  assert.equal(banner.sgtBannerHref(options), "/stream/sgt/banner?tour=4357&mode=net&edge=bottom");
+  const all = banner.buildSgtBanner(feed, banner.sgtBannerOptions({ tour: "all", mode: "gross", edge: "top" }), broadcastNow);
+  const points = all.pages.flatMap((page) => page.rows).filter((row) => row.unit === "PTS");
+  assert.deepEqual(points.map((row) => row.score), ["17"]);
+});
+
 test("rounds follow a stable SGT player when their name changes and never merge equal display names", () => {
   const registrations = [{user_id: 11, user_name: "Shared Name", status: "In Progress"}, {user_id: 12, user_name: "Shared Name", status: "Completed"}];
   const board = live.buildSgtTournamentLeaderboard(
@@ -292,7 +351,7 @@ test("the customer live pulse is same-origin protected and keeps cached results"
     "utf8",
   );
   const component = fs.readFileSync(
-    path.resolve(__dirname, "..", "components/cgl/CglSgtLive.tsx"),
+    path.resolve(__dirname, "..", "components/cgl/useSgtLiveFeed.ts"),
     "utf8",
   );
   assert.match(route, /verifyCglOrigin\(request\)/);

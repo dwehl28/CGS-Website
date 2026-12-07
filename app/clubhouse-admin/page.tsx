@@ -138,6 +138,11 @@ export default async function ClubhouseAdminPage() {
 
           <div className="mt-6 grid gap-4">
             <AdminQuickLink
+              href="/clubhouse-admin/sgt-stream"
+              label="SGT Stream Assets"
+              detail="Preview and copy the OBS banner for live and completed Simulator Golf Tour scores."
+            />
+            <AdminQuickLink
               href="/clubhouse-admin/top-dog/live"
               label="Run Top Dog League Night"
               detail="Control fixtures, live scores, ladder implications, and OBS graphics from one screen."
