@@ -10,7 +10,7 @@ import s from "./SgtScoreBanner.module.css";
 const labels = { live: "IN PLAY", completed: "COMPLETED", cached: "LAST KNOWN" };
 
 export default function SgtScoreBanner({ options }: { options: SgtBannerOptions }) {
-  const { data, observedClock, lastCheckedAt, feedMessage } = useSgtLiveFeed(options.tour === "all" ? "" : options.tour, "", true);
+  const { data, observedClock, lastCheckedAt, feedMessage } = useSgtLiveFeed(options.tour === "all" ? "" : options.tour, options.tournament ?? "", true);
   const now = Math.max(observedClock ?? 0, lastCheckedAt?.getTime() ?? 0);
   const banner = buildSgtBanner(sgtRow(data.sgt), options, now, Boolean(feedMessage));
   const [slide, setSlide] = useState(0);
@@ -56,7 +56,8 @@ export default function SgtScoreBanner({ options }: { options: SgtBannerOptions 
           <p className={s.empty}>
             {banner.delayed ? "SGT feed delayed. Reconnecting automatically."
               : data.status === "loading" ? "Connecting to SGT..."
-                : "Waiting for live or completed SGT scores."}
+                : banner.tournamentMissing ? "This tournament is not in the synced SGT feed yet."
+                  : "Waiting for live or completed SGT scores."}
           </p>
         )}
         {page && banner.delayed && <span className={s.delayed}>SGT FEED DELAYED</span>}

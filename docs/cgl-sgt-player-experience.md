@@ -24,6 +24,8 @@ Average driving distance, total putting distance, ambiguous closest-to-pin aggre
 
 ## SGT scoreboard in OBS
 
-Open **Clubhouse Admin > SGT Stream Assets**. Select the tour, Nett or Gross, and screen placement. Copy the URL into a **1920 x 1080** OBS Browser Source. The banner leaves the rest of the scene transparent; OBS does not need an admin session.
+Open **Clubhouse Admin > SGT Stream Assets**. Select an individual tournament or a whole tour, Nett or Gross, and screen placement. Current tournaments are listed first. Newly created SGT tournaments appear after a successful sync and page refresh. Copy the URL into a **1920 x 1080** OBS Browser Source. The banner leaves the rest of the scene transparent; OBS does not need an admin session. Existing tour-wide URLs still work.
 
 The source rotates through all eligible cards three at a time, every eight seconds. It shows in-play cards only when SGT confirms play and the event data is fresh. Completed cards are per round, not cumulative series standings. Stale active scores are labelled **Last Known**; an unfinished card from a closed event is not a completed result. No additional SGT credentials or schedules are needed.
+
+If the API connection needs attention, open **CGL League Admin > SGT live sync**, enter the **SGT club administrator** username and password (not the CGS site login), and select **Connect & sync now**. The site exchanges the login for a new key and performs an initial sync. Check that **Last successful sync** advances and automatic refresh remains enabled. Do not send the SGT password or API key in chat.

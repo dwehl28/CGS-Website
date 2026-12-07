@@ -1,17 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { sgtBannerHref, sgtBannerOptions } from "@/lib/cgl-sgt-banner";
+import { sgtBannerHref, sgtBannerOptions, type SgtBannerTournamentGroup } from "@/lib/cgl-sgt-banner";
 import { absoluteUrl } from "@/lib/seo";
 
 const selectStyle = "w-full rounded-lg border border-white/20 bg-zinc-900 px-3 py-2 text-white";
 
-export default function SgtBannerControls({ tours }: { tours: { id: string; name: string }[] }) {
-  const [tour, setTour] = useState(tours[0]?.id ?? "all");
+export default function SgtBannerControls({ tours, tournamentGroups }: {
+  tours: { id: string; name: string }[];
+  tournamentGroups: SgtBannerTournamentGroup[];
+}) {
+  const [selection, setSelection] = useState(`tour:${tours[0]?.id ?? "all"}`);
   const [mode, setMode] = useState("net");
   const [edge, setEdge] = useState("bottom");
   const [message, setMessage] = useState("");
-  const href = sgtBannerHref(sgtBannerOptions({ tour, mode, edge }));
+  const [scope, id] = selection.split(":");
+  const href = sgtBannerHref(sgtBannerOptions(scope === "tournament" ? { tournament: id, mode, edge } : { tour: id, mode, edge }));
   const url = absoluteUrl(href);
 
   async function copyLink() {
@@ -27,11 +31,16 @@ export default function SgtBannerControls({ tours }: { tours: { id: string; name
     <div className="eyebrow">OBS browser source</div>
     <h2 id="sgt-banner-title" className="mt-3 text-3xl">SGT Scoreboard Banner</h2>
     <p className="mt-3 text-zinc-300">Add a Browser Source in OBS at <strong>1920 &times; 1080</strong>, then paste the link below. The rest of the canvas is transparent. Each page stays on screen for eight seconds.</p>
-    <div className="my-6 grid gap-4 sm:grid-cols-3">
-      <label className="grid gap-2 text-sm">Competition
-        <select className={selectStyle} value={tour} onChange={(event) => { setTour(event.target.value); setMessage(""); }}>
-          {tours.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          <option value="all">All club tours</option>
+    <div className="my-6 grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <label className="grid min-w-0 gap-2 text-sm">Tournament or tour
+        <select className={selectStyle} aria-describedby="sgt-source-hint" value={selection} onChange={(event) => { setSelection(event.target.value); setMessage(""); }}>
+          {tournamentGroups.map((group) => <optgroup key={group.label} label={group.label}>
+            {group.options.map((item) => <option key={item.id} value={`tournament:${item.id}`}>{item.label}</option>)}
+          </optgroup>)}
+          <optgroup label="Whole tours">
+            {tours.map((item) => <option key={item.id} value={`tour:${item.id}`}>{item.name}</option>)}
+            <option value="tour:all">All club tournaments</option>
+          </optgroup>
         </select>
       </label>
       <label className="grid gap-2 text-sm">Score display
@@ -45,6 +54,7 @@ export default function SgtBannerControls({ tours }: { tours: { id: string; name
         </select>
       </label>
     </div>
+    <p id="sgt-source-hint" className="mb-4 text-sm text-zinc-400">Pick a tournament for just that event, or a whole tour to rotate through its tournaments. Newly created SGT tournaments appear after a successful sync and page refresh.</p>
     <label className="grid gap-2 text-sm">OBS Browser Source URL
       <input className={selectStyle} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
     </label>

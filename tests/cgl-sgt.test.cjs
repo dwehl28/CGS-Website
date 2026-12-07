@@ -249,6 +249,45 @@ test("the banner paginates every verified card, keeps same-name players apart an
   assert.deepEqual(points.map((row) => row.score), ["17"]);
 });
 
+test("single-tournament banner links keep scores and freshness scoped to the selected event", () => {
+  const selected = broadcastEvent();
+  const other = broadcastEvent({
+    sgt_tournament_id: 86497, name: "Round 2 - Your Highness", course_name: "Royal Queensland",
+    synced_at: null, scorecards: [scorecard(92, 1, 9, 10, "Other tournament player")],
+  });
+  const feed = { connection: { status: "connected" }, tournaments: [selected, other] };
+  const options = banner.sgtBannerOptions({ tournament: "86496" });
+  assert.equal(banner.sgtBannerHref(options), "/stream/sgt/banner?tour=all&mode=net&edge=bottom&tournament=86496");
+  const result = banner.buildSgtBanner(feed, options, broadcastNow);
+  assert.equal(result.title, "Round 1 / Windaroo Lakes");
+  assert.equal(result.delayed, false);
+  assert.equal(result.tournamentMissing, false);
+  assert.deepEqual(result.pages.map((page) => page.rows.map((row) => row.name)), [["Shared Name"], ["Shared Name"]]);
+  const missing = banner.buildSgtBanner(feed, banner.sgtBannerOptions({ tournament: "99999" }), broadcastNow);
+  assert.equal(missing.tournamentMissing, true);
+  assert.deepEqual(missing.pages, []);
+  assert.equal(banner.sgtBannerOptions({ tournament: ["86496", "86497"] }).tournament, undefined);
+});
+
+test("the tournament picker lists current, upcoming, other and past events once across tours", () => {
+  const events = [
+    broadcastEvent({ sgt_tour_id: 4200, sgt_tournament_id: 1, name: "Other current" }),
+    broadcastEvent({ sgt_tournament_id: 2, name: "Future", start_date: "2026-12-12" }),
+    broadcastEvent({ sgt_tournament_id: 3, name: "Undated", status: "Scheduled", start_date: null }),
+    broadcastEvent({ sgt_tournament_id: 4, name: "Past", end_date: "2026-12-06" }),
+    broadcastEvent({ sgt_tournament_id: 4, name: "Repeated past", end_date: "2026-12-06" }),
+    broadcastEvent({ sgt_tournament_id: null }),
+  ];
+  const options = banner.sgtBannerTournamentGroups(events, [{ sgt_tour_id: 4200, name: "Other tour" }], broadcastNow);
+  assert.deepEqual(options.map((group) => [group.label, group.options.map(({ id }) => id)]), [
+    ["Current tournaments", ["1"]],
+    ["Upcoming tournaments", ["2"]],
+    ["Other synced tournaments", ["3"]],
+    ["Past tournaments", ["4"]],
+  ]);
+  assert.match(options[0].options[0].label, /Other current.*Other tour/);
+});
+
 test("rounds follow a stable SGT player when their name changes and never merge equal display names", () => {
   const registrations = [{user_id: 11, user_name: "Shared Name", status: "In Progress"}, {user_id: 12, user_name: "Shared Name", status: "Completed"}];
   const board = live.buildSgtTournamentLeaderboard(
