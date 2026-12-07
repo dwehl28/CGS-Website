@@ -794,6 +794,7 @@
 .competitionHeader h2 { color: #143825; font-size: clamp(2rem, 5.8vw, 4.5rem); line-height: 1; margin: 4px 0 0; }
 .competitionHeader p { color: #355843; font-size: .77rem; font-weight: 850; letter-spacing: .14em; text-transform: uppercase; margin: 0; }
 .competitionHeader a { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; font-size: .91rem; color: #1d4b35; font-weight: 850; text-decoration: underline; text-underline-offset: 4px; }
+.competitionLinks { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .competitionIntro { max-width: 70ch; margin: 10px 0 22px; color: #455b4b; line-height: 1.5; }
 .competitionGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .competitionCard { grid-column: span 2; min-width: 0; padding: clamp(16px, 2vw, 25px); background: #fff; border: 1px solid #d4dfcd; }
@@ -809,6 +810,7 @@
 .prizeLeaders li > span:first-child { font-size: .82rem; font-weight: 800; }
 .prizeLeaders li a { color: inherit; text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 3px; }
 .prizeLeaders b { color: #225a3c; font-size: clamp(1.02rem, 2vw, 1.36rem); text-align: right; white-space: nowrap; }
+.prizeLeaders b small { display: block; color: #476051; font-size: .74rem; }
 .competitionCard[data-scoring="true"] .prizeLeaders b { color: #f6d779; }
 .prizePending { margin: 0; color: #4b5f51; font-size: .89rem; line-height: 1.45; }
 .competitionCard[data-scoring="true"] .prizePending { color: #d6e4d6; }

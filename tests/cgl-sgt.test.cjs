@@ -41,6 +41,7 @@ const publicSgt = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, ".
 const profiles = compileModule("lib/cgl-sgt-player.ts", { "./cgl-sgt-live": live });
 const banner = compileModule("lib/cgl-sgt-banner.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
 const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live });
+const eventStats = compileModule("lib/cgl-sgt-event-stats.ts");
 
 test("Summer Swing follows the official Brisbane playing window and expires before Season 1", () => {
   const tour = { sgt_tour_id:4357, start_date:"2026-12-07", end_date:"2027-01-24" };
@@ -289,7 +290,7 @@ test("the tournament picker lists current, upcoming, other and past events once 
   assert.match(options[0].options[0].label, /Other current.*Other tour/);
 });
 
-test("Summer Swing competition stats use completed round ranks without inventing series standings or prize metrics", () => {
+test("Summer Swing competition stats show verified round distances without inventing series standings", () => {
   const event = broadcastEvent({ number_rounds: 1, scorecards: [
     { ...scorecard(11, 1, 9, 10, "Nett leader"), toPar_net: -7, toPar_gross: 1 },
     { ...scorecard(12, 1, 9, 10, "Scratch leader"), toPar_net: -5, toPar_gross: -1 },
@@ -304,13 +305,38 @@ test("Summer Swing competition stats use completed round ranks without inventing
   assert.equal(stats[1].leaders[0].name, "Scratch leader");
   assert.equal(stats[0].leaders.length, 2);
   assert.match(stats[0].scope, /Completed cards only/);
-  assert.deepEqual(stats.slice(2).map((item) => item.leaders.length), [0, 0, 0]);
+  assert.equal(stats[2].leaders.length, 0);
+  assert.equal(stats[3].leaders[0].value, "310.00 yd");
+  assert.equal(stats[4].leaders[0].value, "83.00 ft");
   const tour = { standings_net: [{ position: 1, points: 15, user_name: "Official leader" }] };
   const official = competition.buildSummerCompetitionMetrics({ ...data, tour });
   assert.equal(official[0].leaders[0].name, "Official leader");
   assert.equal(official[0].leaders[0].value, "15 pts");
   assert.match(official[0].scope, /Official SGT series/);
   assert.equal(competition.buildSummerCompetitionMetrics({ ...data, tour, series: false })[0].leaders[0].name, "Nett leader");
+  const publicStats = { closest: [{ name: "PinHunter", value: 19.86, hole: 11, round: 1 }], drivingDistance: [{ name: "VisitSGT", value: 307.46 }], feetPuttsMade: null };
+  const aligned = competition.buildSummerCompetitionMetrics({ ...data, publicStats });
+  assert.equal(aligned[2].leaders[0].detail, "Hole 11");
+  assert.equal(aligned[3].leaders[0].value, "307.46 yd");
+  assert.equal(aligned[4].leaders[0].value, "83.00 ft");
+});
+
+test("read only the official SGT round CTP leader and reject malformed or wrong-unit summaries", () => {
+  const html = "<h3 class='sgt-subhead'>ROUND 1</h3><div class='hole-round-best text-uppercase'>CLOSEST <span>Fixture_Golfer</span><span>&middot;</span><span class='hole-round-best-value'>19.86 FT</span><span>&middot;</span>HOLE 11</div>";
+  assert.deepEqual(eventStats.parseSgtPublicCtp(html), [{ name: "Fixture_Golfer", value: 19.86, hole: 11, round: 1 }]);
+  assert.deepEqual(eventStats.parseSgtPublicCtp("<p class='message'>No shots recorded yet.</p>"), []);
+  for (const invalid of [html.replace("FT", "YDS"), html.replace("11", "99"), "<p>Sign in to SGT</p>"])
+    assert.equal(eventStats.parseSgtPublicCtp(invalid), null);
+});
+
+test("read the official website's distance preview without treating the Long Drive view as driving distance", () => {
+  const html = "<div data-view-all-subtype='drivingDistance'><a class='stat-leader-name'>Fixture_Golfer</a><div class='stat-leader-value'>307.46<span> YDS</span></div><a class='stat-runner-name'>Other_Golfer</a><span class='stat-runner-value'>203.84 YDS</span></div><div data-view-all-subtype='feetPuttsMade'><a class='stat-leader-name'>Putting_Master</a><div class='stat-leader-value'>88.01<span> FT</span></div></div>";
+  assert.deepEqual(eventStats.parseSgtPublicDistanceStats(html), {
+    drivingDistance: [{ name: "Fixture_Golfer", value: 307.46 }, { name: "Other_Golfer", value: 203.84 }],
+    feetPuttsMade: [{ name: "Putting_Master", value: 88.01 }],
+  });
+  const wrong = eventStats.parseSgtPublicDistanceStats(html.replace("drivingDistance", "longDrive").replace("FT", "YDS"));
+  assert.deepEqual(wrong, { drivingDistance: null, feetPuttsMade: null });
 });
 
 test("rounds follow a stable SGT player when their name changes and never merge equal display names", () => {

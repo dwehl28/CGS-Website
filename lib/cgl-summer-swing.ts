@@ -4,6 +4,7 @@ export const CGL_SUMMER_SWING_PATH = "/cgl/summer-swing";
 export const CGL_SUMMER_SWING_STANDINGS = "/cgl/live?tour=4357&view=tour#live-board";
 export const CGL_SUMMER_SWING_COMPETITION_STATS = "/cgl/live?tour=4357&view=tour#competition-stats";
 export const CGL_SUMMER_SWING_CLUB = "CGSBunker";
+export const CGL_SUMMER_SWING_EVENT_IDS = ["86496", "86497", "86499", "86500", "86501", "86502"];
 
 const featureFrom = "2026-12-03";
 const seasonOneStart = "2027-02-08";

@@ -51,12 +51,12 @@ type StatDefinition = Omit<SgtStatCategory, "key" | "entries"> & {
 
 const STAT_DEFINITIONS: Record<string, StatDefinition> = {
   drivingDistance: {
-    label: "Longest drive",
+    label: "Driving distance",
     shortLabel: "Drive",
-    description: "Longest recorded drive in SGT.",
+    description: "Matches Driving Distance in SGT's Statistics tab, not its separate Long Drive leaderboard.",
     valueKeys: ["longest_drive", "long_drive"],
-    unit: "yd",
-    precision: 0,
+    unit: " yd",
+    precision: 2,
     signed: false,
   },
   drivingAccuracy: {
@@ -142,7 +142,7 @@ const STAT_DEFINITIONS: Record<string, StatDefinition> = {
     description: "Average total distance of putts made per round.",
     valueKeys: ["putts_feet_per_round", "puttsftperRND"],
     unit: " ft",
-    precision: 1,
+    precision: 2,
     signed: false,
   },
   sandSave: {
