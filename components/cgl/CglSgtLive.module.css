@@ -508,7 +508,7 @@
 .roundScore { display: block; color: #153b2b; font-size: clamp(1.2rem, 2.8vw, 1.8rem); font-weight: 900; line-height: 1.05; }
 .rowDetail { display: block; margin-top: 3px; color: #46574c; white-space: nowrap; }
 .boardSummary { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 12px; align-items: center; }
-.boardSummary b, .boardSummary span { border-radius: 2em; padding: 4px 10px; font-size: .78rem; font-weight: 750; white-space: nowrap; }
+.boardSummary b, .boardSummary span { border-radius: 2em; padding: 4px 10px; font-size: .78rem; font-weight: 750; letter-spacing: 0; text-transform: none; white-space: nowrap; }
 .boardSummary b { color: #133c2b; background: #dcece0; }
 .boardSummary span { background: #f1f2ee; color: #404e43; }
 .tableWrap td a { display: inline-grid; gap: 2px; color: inherit; }
@@ -692,7 +692,9 @@
   .pulseGrid article { min-height: 118px; padding: 17px; }
   .pulseGrid article > strong { font-size: 23px; }
   .liveBoard { padding: 6px; }
-  .viewTabs button { min-height: 45px; padding: 0 12px; }
+  .viewTabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .viewTabs button { min-height: 45px; padding: 4px 7px; background: #edf2eb; text-align: center; }
+  .viewTabs button svg { flex: none; }
   .search { flex: 1 1 145px; margin: 0; }
   .panelHeader { min-height: 82px; flex-direction: column; gap: 8px; padding: 17px; }
   .tableWrap th,
