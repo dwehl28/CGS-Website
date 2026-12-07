@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 export default async function SgtScoreBannerPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  return <SgtScoreBanner options={sgtBannerOptions(await searchParams)} initialClock={Date.now()} />;
+  return <SgtScoreBanner options={sgtBannerOptions(await searchParams)} />;
 }

@@ -9,9 +9,9 @@ import s from "./SgtScoreBanner.module.css";
 
 const labels = { live: "IN PLAY", completed: "COMPLETED", cached: "LAST KNOWN" };
 
-export default function SgtScoreBanner({ options, initialClock }: { options: SgtBannerOptions; initialClock: number }) {
+export default function SgtScoreBanner({ options }: { options: SgtBannerOptions }) {
   const { data, observedClock, lastCheckedAt, feedMessage } = useSgtLiveFeed(options.tour === "all" ? "" : options.tour, "", true);
-  const now = Math.max(initialClock, observedClock ?? 0, lastCheckedAt?.getTime() ?? 0);
+  const now = Math.max(observedClock ?? 0, lastCheckedAt?.getTime() ?? 0);
   const banner = buildSgtBanner(sgtRow(data.sgt), options, now, Boolean(feedMessage));
   const [slide, setSlide] = useState(0);
   const pageCount = banner.pages.length;
