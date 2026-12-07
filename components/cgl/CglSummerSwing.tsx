@@ -6,6 +6,7 @@ import layout from "@/components/PublicLayout.module.css";
 import {
   CGL_SUMMER_SWING_NAME,
   CGL_SUMMER_SWING_STANDINGS,
+  CGL_SUMMER_SWING_COMPETITION_STATS,
   CGL_SUMMER_SWING_VERIFIED_WINDOW,
   CGL_SUMMER_SWING_TOUR_ID,
   cglBrisbaneDay,
@@ -92,6 +93,7 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
             <p className={s.lede}>Six courses. Four scores. One summer champion.</p>
             <div className={s.actions}>
               <Link href={CGL_SUMMER_SWING_STANDINGS} className={s.primary}>View leaderboards <ArrowRight size={18} aria-hidden="true" /></Link>
+              <Link href={CGL_SUMMER_SWING_COMPETITION_STATS} className={s.heroLink}>Competition stats <ArrowUpRight size={16} aria-hidden="true" /></Link>
               <a href="#summer-results" className={s.heroLink}>Find my result</a>
               <a href={phase === "closed" ? "#summer-courses" : "#summer-format"} className={s.heroLink}>
                 {phase === "closed" ? "Explore the courses" : "How to play"} <ArrowDown size={17} aria-hidden="true" />
@@ -187,6 +189,7 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
           <Image src="/cgl/summer-swing-putter.webp" width={490} height={289} sizes="(max-width: 700px) 90vw, (max-width: 1600px) 55vw, 845px" alt="Green and white Odyssey TRTL putter from the Summer Swing prize artwork" />
         </div>
         <dl className={s.prizeList}>{prizes.map(([title, prize]) => <div key={title}><dt>{title}</dt><dd>{prize}</dd></div>)}</dl>
+        <Link href={CGL_SUMMER_SWING_COMPETITION_STATS} className={s.resultLink}>See competition stats <ArrowUpRight size={15} aria-hidden="true" /></Link>
         <p className={s.finePrint}>Prizes and redemption are subject to event terms. <a href="/cgl/summer-swing-prizes.png">View original prize poster <ArrowUpRight size={15} aria-hidden="true" /></a></p>
       </section>
 

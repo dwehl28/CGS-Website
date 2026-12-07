@@ -14,6 +14,8 @@
 
 Average driving distance, total putting distance, ambiguous closest-to-pin aggregates and unpopulated stats are not shown as confirmed measures. This does not change prize categories or scoring rules. There were no published Summer Swing scorecards or standings at the time of review. Use tour 3982, tournament 80736 (full and incomplete cards), and 80737 (completed 9-hole cards) to exercise the UI without creating sample results.
 
+The Summer Swing **Competition stats** section treats Overall (Nett), Scratch (Gross), Pin Hunter, King of the Tee and Putting Master as distinct prize categories. If official series rankings are not yet published, the Nett and Gross cards show completed results for the named round, never a fabricated series ranking. Longest drive and putting distance made per round are shown separately from the prize metrics. Round 1's December 8 review saw seven completed SGT scorecards; the event being open does not mean those seven players are still on course.
+
 ## Refresh and operations
 
 - Existing authenticated schedules, SGT Vault credentials and shared database lease remain in place. A public browser reads the shared 15-second snapshot. A bounded live pulse can ask the server to refresh only inside the SGT-confirmed playing window. Short edge caching, content ETags, timeouts and browser backoff avoid repeated provider calls.

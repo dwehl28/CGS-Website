@@ -2,6 +2,7 @@ export const CGL_SUMMER_SWING_TOUR_ID = "4357";
 export const CGL_SUMMER_SWING_NAME = "Tee Lounge x CGS Summer Swing";
 export const CGL_SUMMER_SWING_PATH = "/cgl/summer-swing";
 export const CGL_SUMMER_SWING_STANDINGS = "/cgl/live?tour=4357&view=tour#live-board";
+export const CGL_SUMMER_SWING_COMPETITION_STATS = "/cgl/live?tour=4357&view=tour#competition-stats";
 export const CGL_SUMMER_SWING_CLUB = "CGSBunker";
 
 const featureFrom = "2026-12-03";

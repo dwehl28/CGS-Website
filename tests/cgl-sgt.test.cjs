@@ -40,6 +40,7 @@ const live = compileModule("lib/cgl-sgt-live.ts");
 const publicSgt = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, "./cgl-sgt-live": live });
 const profiles = compileModule("lib/cgl-sgt-player.ts", { "./cgl-sgt-live": live });
 const banner = compileModule("lib/cgl-sgt-banner.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
+const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live });
 
 test("Summer Swing follows the official Brisbane playing window and expires before Season 1", () => {
   const tour = { sgt_tour_id:4357, start_date:"2026-12-07", end_date:"2027-01-24" };
@@ -286,6 +287,30 @@ test("the tournament picker lists current, upcoming, other and past events once 
     ["Past tournaments", ["4"]],
   ]);
   assert.match(options[0].options[0].label, /Other current.*Other tour/);
+});
+
+test("Summer Swing competition stats use completed round ranks without inventing series standings or prize metrics", () => {
+  const event = broadcastEvent({ number_rounds: 1, scorecards: [
+    { ...scorecard(11, 1, 9, 10, "Nett leader"), toPar_net: -7, toPar_gross: 1 },
+    { ...scorecard(12, 1, 9, 10, "Scratch leader"), toPar_net: -5, toPar_gross: -1 },
+    { ...scorecard(13, 1, 4, 5, "Incomplete"), toPar_net: -10, toPar_gross: -10 },
+  ], registrations: [] });
+  const data = { event, series: true, tour: {}, course: "Windaroo Lakes", roundStats: live.buildSgtStatCategories({
+    drivingDistance: [{ user_name: "Nett leader", longest_drive: 310 }],
+    feetPuttsMade: [{ user_name: "Scratch leader", putts_feet_per_round: 83 }],
+  }) };
+  const stats = competition.buildSummerCompetitionMetrics(data);
+  assert.equal(stats[0].leaders[0].name, "Nett leader");
+  assert.equal(stats[1].leaders[0].name, "Scratch leader");
+  assert.equal(stats[0].leaders.length, 2);
+  assert.match(stats[0].scope, /Completed cards only/);
+  assert.deepEqual(stats.slice(2).map((item) => item.leaders.length), [0, 0, 0]);
+  const tour = { standings_net: [{ position: 1, points: 15, user_name: "Official leader" }] };
+  const official = competition.buildSummerCompetitionMetrics({ ...data, tour });
+  assert.equal(official[0].leaders[0].name, "Official leader");
+  assert.equal(official[0].leaders[0].value, "15 pts");
+  assert.match(official[0].scope, /Official SGT series/);
+  assert.equal(competition.buildSummerCompetitionMetrics({ ...data, tour, series: false })[0].leaders[0].name, "Nett leader");
 });
 
 test("rounds follow a stable SGT player when their name changes and never merge equal display names", () => {
