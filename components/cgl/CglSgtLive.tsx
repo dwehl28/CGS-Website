@@ -53,9 +53,11 @@ import {
   CGL_SUMMER_SWING_PATH,
   CGL_SUMMER_SWING_TOUR_ID,
   CGL_SUMMER_SWING_EVENT_IDS,
+  CGL_SUMMER_SWING_BONUS_ID,
   cglBrisbaneDay,
   cglSgtEventIsCurrent,
   cglSummerSwingPhase,
+  summerSwingPrizeEvent,
 } from "@/lib/cgl-summer-swing";
 import s from "./CglSgtLive.module.css";
 
@@ -155,13 +157,16 @@ export default function CglSgtLive({
     (tournament) =>
       String(tournament.sgt_tour_id) === String(selectedTour?.sgt_tour_id ?? tourId),
   );
-  const defaultTournament = summer ? tourTournaments.find((event) => sgtRows(event.scorecards).length > 0) ?? tourTournaments[0] : tourTournaments[0];
+  const defaultTournament = summer ? summerSwingPrizeEvent(tourTournaments) ?? tourTournaments[0] : tourTournaments[0];
   const selectedTournament = tournamentId
     ? tourTournaments.find(
       (tournament) =>
         String(tournament.sgt_tournament_id) === tournamentId,
     ) : defaultTournament;
-  const competitionId = summer ? String(selectedTournament?.sgt_tournament_id ?? (tournamentId || CGL_SUMMER_SWING_EVENT_IDS[0])) : "";
+  const prizeEvent = summer ? summerSwingPrizeEvent(tourTournaments, tournamentId) : undefined;
+  const competitionId = summer
+    ? String(prizeEvent?.sgt_tournament_id ?? (CGL_SUMMER_SWING_EVENT_IDS.includes(tournamentId) ? tournamentId : CGL_SUMMER_SWING_EVENT_IDS[0]))
+    : "";
   const publicEventStats = useSgtPublicEventStats(competitionId);
   const contentReady = data.status === "ready" && tours.length > 0;
   const statsReady = Boolean(publicEventStats);
@@ -241,10 +246,12 @@ export default function CglSgtLive({
       ? "updating"
       : "live";
   const recentPlay = health === "live" || health === "updating";
-  const roundIndex = CGL_SUMMER_SWING_EVENT_IDS.indexOf(competitionId);
-  const course = str(selectedTournament?.course_name, str(selectedTournament?.name, roundIndex < 0 ? "Selected round" : `Round ${roundIndex + 1}`));
+  const course = str(selectedTournament?.course_name, str(selectedTournament?.name, "Selected round"));
+  const prizeCourse = str(prizeEvent?.course_name, str(prizeEvent?.name, `Round ${CGL_SUMMER_SWING_EVENT_IDS.indexOf(competitionId) + 1}`));
+  const prizeStats = prizeEvent === selectedTournament ? tournamentStats : buildSgtStatCategories(prizeEvent?.stats);
+  const showingOtherPrizeRound = Boolean(tournamentId && tournamentId !== competitionId);
   const competitionMetrics = summer ? buildSummerCompetitionMetrics({
-    tour: selectedTour, event: selectedTournament, course, series: view === "tour", roundStats: tournamentStats, publicStats: publicEventStats,
+    tour: selectedTour, event: prizeEvent, course: prizeCourse, series: view === "tour", roundStats: prizeStats, publicStats: publicEventStats,
   }) : [];
   const chooseRound = (id: string) => {
     setTournamentId(id);
@@ -261,7 +268,7 @@ export default function CglSgtLive({
         <p role="status"><RefreshCw size={18} aria-hidden="true" />{feedMessage ? "SGT results are temporarily unavailable. Retrying automatically." : "Loading official SGT results…"}</p>
         {summer ? <>
           <Link href={CGL_SUMMER_SWING_PATH}>Back to Summer Swing <ArrowUpRight size={15} aria-hidden="true" /></Link>
-          <CglSummerCompetitionStats metrics={competitionMetrics} roundStats={tournamentStats} course={course} tournament={competitionId} />
+          <CglSummerCompetitionStats metrics={competitionMetrics} roundStats={prizeStats} course={prizeCourse} tournament={competitionId} />
         </> : null}
       </section>
     );
@@ -409,11 +416,12 @@ export default function CglSgtLive({
             <button type="button" aria-pressed={view === "tour"} onClick={() => chooseRound("")}>Series</button>
             {tourTournaments.toSorted((a, b) => Number(a.sgt_tournament_id) - Number(b.sgt_tournament_id)).map((event, index) => <button
               key={String(event.sgt_tournament_id)} type="button" aria-pressed={view !== "tour" && event.sgt_tournament_id === selectedTournament?.sgt_tournament_id}
-              onClick={() => chooseRound(String(event.sgt_tournament_id))}><span>R{index + 1}</span> {str(event.course_name, str(event.name))}</button>)}
+              onClick={() => chooseRound(String(event.sgt_tournament_id))}><span>{summer && String(event.sgt_tournament_id) === CGL_SUMMER_SWING_BONUS_ID ? "Bonus" : `R${index + 1}`}</span> {str(event.course_name, str(event.name))}</button>)}
           </nav>}
 
-          {summer && <CglSummerCompetitionStats metrics={competitionMetrics} roundStats={tournamentStats} course={course} tournament={competitionId}
-            onShowRound={() => { if (selectedTournament) chooseRound(String(selectedTournament.sgt_tournament_id)); }} />}
+          {summer && <CglSummerCompetitionStats metrics={competitionMetrics} roundStats={prizeStats} course={prizeCourse} tournament={competitionId}
+            showingOtherRound={showingOtherPrizeRound}
+            onShowRound={prizeEvent ? () => chooseRound(competitionId) : undefined} />}
 
           {tourId && !selectedTour && <p className={s.noData}>The selected tour is not available from SGT yet. Select another tour or refresh.</p>}
           {tournamentId && selectedTour && !selectedTournament && view !== "tour" && <p className={s.noData}>This round is not available from SGT yet. Select another round or refresh.</p>}

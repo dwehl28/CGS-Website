@@ -926,6 +926,22 @@ function RoundEmailPanel({ status }: { status: CglRow }) {
   );
 }
 
+function SummerSwingRecapPanel({ recap }: { recap: CglRow }) {
+  const draft = row(recap.draft);
+  if (!draft.html) return null;
+  const scheduled = date(recap.requested_at, true);
+  return <section className={s.notice} aria-label="Summer Swing Week 1 email">
+    <h3>Summer Swing / Week 1 recap</h3>
+    <p><strong>Draft only. Not queued.</strong> {recap.window_passed ? "The requested send time has passed." : "Requested send:"} {scheduled} (Brisbane).</p>
+    <p>{num(recap.matched)} of {num(recap.registered)} SGT entrants have a unique usable email and SGT name. The preview uses a sample name; no player email or private setup ID is shown here.</p>
+    <details>
+      <summary>Preview the personalised recap</summary>
+      <p><strong>Subject:</strong> {str(draft.subject)}</p>
+      <iframe title="Summer Swing Week 1 email preview" srcDoc={str(draft.html)} sandbox="" width="100%" height="520" />
+    </details>
+  </section>;
+}
+
 export default function CglAdminCentre() {
   const [data, setData] = useState<CglSnapshot>({ status: "loading" });
   const [tab, setTab] = useState("Overview");
@@ -1903,6 +1919,7 @@ export default function CglAdminCentre() {
           ) : null}
           {tab === "Communications" ? (
             <div className={s.vertical}>
+              <SummerSwingRecapPanel recap={row(data.summer_swing_recap)} />
               <RoundEmailPanel status={row(data.round_email)} />
               <OperationForm
                 title="Publish a member notification"

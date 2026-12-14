@@ -55,3 +55,19 @@ and any recent attempts that need review. Acceptance is not inbox delivery.
   Communications and check the provider's delivery log first.
 - To pause, disable the feature in production and redeploy, or pause the
   named job in Supabase Cron. Existing in-app notices are unaffected.
+
+## Summer Swing Week 1 recap
+
+The **Communications** preview is separate from the recurring season reminder.
+It shows an example greeting, latest imported Windaroo Lakes scorecard count,
+official closing date and links to the series and round prize stats. The match
+count uses active Summer Swing roster records joined to standard-round
+registrations by SGT user ID. Missing or ambiguous names or addresses are
+excluded; no contact details are included in the recap preview.
+
+The requested time was **14 December 2026, 12:00 pm Brisbane (02:00 UTC)**.
+The preview does not send or schedule mail. Confirm the sender, test delivery
+to a controlled inbox, and review the intended recipient list before queuing
+this competition-only update. Do not enable the Sunday job to send the recap;
+it serves a separate audience and schedule. If noon has passed, agree a new send
+time rather than replaying the missed window.

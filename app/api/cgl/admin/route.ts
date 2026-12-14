@@ -12,6 +12,12 @@ import {
 } from "@/lib/cgl-platform";
 import { getCglSquareOperationalReadiness } from "@/lib/cgl-square";
 import { getCglRoundEmailStatus } from "@/lib/cgl-round-email-delivery";
+import { CGL_SUMMER_SWING_RECAP_SEND_AT, getSummerSwingRecapAudience, renderSummerSwingRecap } from "@/lib/cgl-summer-swing-email";
+import { CGL_SUMMER_SWING_CLUB, CGL_SUMMER_SWING_EVENT_IDS, CGL_SUMMER_SWING_TOUR_ID } from "@/lib/cgl-summer-swing";
+
+const recapDate = new Intl.DateTimeFormat("en-AU", {
+  timeZone: "Australia/Brisbane", weekday: "long", day: "numeric", month: "long", year: "numeric",
+});
 
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
@@ -55,9 +61,28 @@ export async function GET(request: Request) {
       getCglRoundEmailStatus(),
     ]);
     const environment = readiness.environment;
+    const provider = snapshot as { sgt_tours?: CglData[]; sgt_tournaments?: CglData[] };
+    const summerTour = (provider.sgt_tours ?? []).find((tour) =>
+      tour.club_slug === CGL_SUMMER_SWING_CLUB && String(tour.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID);
+    const summerEvents = (provider.sgt_tournaments ?? []).filter((event) =>
+      event.club_slug === CGL_SUMMER_SWING_CLUB && String(event.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID);
+    const audience = getSummerSwingRecapAudience(summerTour, summerEvents);
+    const roundOne = summerEvents.find((event) => String(event.sgt_tournament_id) === CGL_SUMMER_SWING_EVENT_IDS[0]);
+    const end = Date.parse(`${summerTour?.end_date}T12:00:00+10:00`);
+    const recap = renderSummerSwingRecap({
+      name: "Example Player",
+      closingDay: Number.isFinite(end) ? recapDate.format(end) : null,
+      roundOneCardCount: Array.isArray(roundOne?.scorecards) ? roundOne.scorecards.length : null,
+    });
     return Response.json({
       ...snapshot,
       round_email: roundEmail,
+      summer_swing_recap: {
+        registered: audience.registered, matched: audience.recipients.length,
+        requested_at: CGL_SUMMER_SWING_RECAP_SEND_AT,
+        window_passed: Date.now() >= Date.parse(CGL_SUMMER_SWING_RECAP_SEND_AT),
+        draft: recap,
+      },
       billing: {
         ...snapshot.billing,
         environment,

@@ -6,11 +6,12 @@ import s from "./CglSgtLive.module.css";
 
 const icons = { nett: Trophy, scratch: Gauge, pin: Target, drive: Flag, putt: CircleDot };
 
-export default function CglSummerCompetitionStats({ metrics, roundStats, course, tournament, onShowRound }: {
+export default function CglSummerCompetitionStats({ metrics, roundStats, course, tournament, showingOtherRound, onShowRound }: {
   metrics: CompetitionMetric[];
   roundStats: SgtStatCategory[];
   course: string;
   tournament: string;
+  showingOtherRound?: boolean;
   onShowRound?: () => void;
 }) {
   const extra = roundStats.filter(({ key }) => key === "drivingAccuracy" || key === "greenAccuracy");
@@ -22,7 +23,9 @@ export default function CglSummerCompetitionStats({ metrics, roundStats, course,
         {/^[0-9]{1,12}$/.test(tournament) && <a href={`https://simulatorgolftour.com/tournament/${tournament}`} target="_blank" rel="noopener noreferrer">Open official SGT results <ArrowUpRight size={16} aria-hidden="true" /></a>}
       </div>
     </header>
-    <p className={s.competitionIntro}>Follow the five prize categories. Round leaders are provisional, not series winners. Driving and putting match the SGT round Statistics tab. The best four of six rounds count towards the championship.</p>
+    <p className={s.competitionIntro}><strong>Prize round: {course}.</strong>{" "}{showingOtherRound
+      ? "The selected event is shown separately below. "
+      : ""}Round leaders are provisional, not series winners. Distances are shown in metres and centimetres; SGT rankings are unchanged.</p>
     <div className={s.competitionGrid}>
       {metrics.map((item) => {
         const Icon = icons[item.key];

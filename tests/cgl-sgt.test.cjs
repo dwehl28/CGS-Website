@@ -306,8 +306,8 @@ test("Summer Swing competition stats show verified round distances without inven
   assert.equal(stats[0].leaders.length, 2);
   assert.match(stats[0].scope, /Completed cards only/);
   assert.equal(stats[2].leaders.length, 0);
-  assert.equal(stats[3].leaders[0].value, "310.00 yd");
-  assert.equal(stats[4].leaders[0].value, "83.00 ft");
+  assert.equal(stats[3].leaders[0].value, "283.46 m");
+  assert.equal(stats[4].leaders[0].value, "25.3 m");
   const tour = { standings_net: [{ position: 1, points: 15, user_name: "Official leader" }] };
   const official = competition.buildSummerCompetitionMetrics({ ...data, tour });
   assert.equal(official[0].leaders[0].name, "Official leader");
@@ -317,15 +317,39 @@ test("Summer Swing competition stats show verified round distances without inven
   const publicStats = { closest: [{ name: "PinHunter", value: 19.86, hole: 11, round: 1 }], drivingDistance: [{ name: "VisitSGT", value: 307.46 }], feetPuttsMade: null };
   const aligned = competition.buildSummerCompetitionMetrics({ ...data, publicStats });
   assert.equal(aligned[2].leaders[0].detail, "Hole 11");
-  assert.equal(aligned[3].leaders[0].value, "307.46 yd");
-  assert.equal(aligned[4].leaders[0].value, "83.00 ft");
+  assert.equal(aligned[2].leaders[0].value, "6.05 m");
+  assert.equal(aligned[3].leaders[0].value, "281.14 m");
+  assert.equal(aligned[4].leaders[0].value, "25.3 m");
+});
+
+test("SGT distances use metric presentation without changing scores or short distances to zero", () => {
+  const format = (value, unit) => live.formatSgtStatValue(value, { unit, precision: 2, signed: false });
+  assert.equal(format(110.4, " ft"), "33.65 m");
+  assert.equal(format(2.5, "ft"), "76 cm");
+  assert.equal(format(9, "in"), "23 cm");
+  assert.equal(format(0, "in"), "0 cm");
+  assert.equal(format(0.005, "in"), "<1 cm");
+  assert.equal(format(8, "%"), "8.00%");
+  assert.equal(format(8, " pts"), "8.00 pts");
+});
+
+test("series prize cards default to the first scored standard round rather than the newest bonus event", () => {
+  const bonus = { sgt_tournament_id: 88190, scorecards: [{}] };
+  const first = { sgt_tournament_id: 86496, scorecards: [{}] };
+  const second = { sgt_tournament_id: 86497, scorecards: [] };
+  assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first]), first);
+  assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first], "86497"), second);
+  assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first], "88190"), first);
+  assert.equal(summerSwing.summerSwingPrizeEvent([bonus]), undefined);
 });
 
 test("read only the official SGT round CTP leader and reject malformed or wrong-unit summaries", () => {
   const html = "<h3 class='sgt-subhead'>ROUND 1</h3><div class='hole-round-best text-uppercase'>CLOSEST <span>Fixture_Golfer</span><span>&middot;</span><span class='hole-round-best-value'>19.86 FT</span><span>&middot;</span>HOLE 11</div>";
   assert.deepEqual(eventStats.parseSgtPublicCtp(html), [{ name: "Fixture_Golfer", value: 19.86, hole: 11, round: 1 }]);
+  assert.equal(eventStats.parseSgtPublicCtp(html.replace("19.86 FT", "4 FT 9 IN"))[0].value, 4.75);
+  assert.equal(eventStats.parseSgtPublicCtp(html.replace("19.86 FT", "6 IN"))[0].value, 0.5);
   assert.deepEqual(eventStats.parseSgtPublicCtp("<p class='message'>No shots recorded yet.</p>"), []);
-  for (const invalid of [html.replace("FT", "YDS"), html.replace("11", "99"), "<p>Sign in to SGT</p>"])
+  for (const invalid of [html.replace("FT", "YDS"), html.replace("19.86 FT", "4 FT 13 IN"), html.replace("11", "99"), "<p>Sign in to SGT</p>"])
     assert.equal(eventStats.parseSgtPublicCtp(invalid), null);
 });
 

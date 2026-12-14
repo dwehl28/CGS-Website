@@ -7,6 +7,7 @@ import {
   CGL_SUMMER_SWING_NAME,
   CGL_SUMMER_SWING_STANDINGS,
   CGL_SUMMER_SWING_COMPETITION_STATS,
+  CGL_SUMMER_SWING_BONUS_ID,
   CGL_SUMMER_SWING_VERIFIED_WINDOW,
   CGL_SUMMER_SWING_TOUR_ID,
   cglBrisbaneDay,
@@ -129,18 +130,21 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
         {gallery.length ? (
           <>
             <ol className={s.gallery}>
-              {gallery.map(({ round, photo }, index) => (
+              {gallery.map(({ round, photo }, index) => {
+                const bonus = String(round.sgt_tournament_id) === CGL_SUMMER_SWING_BONUS_ID;
+                return (
                 <li key={round.sgt_tournament_id}>
                   <Link className={`${s.round}${photo ? ` ${s.roundWithPhoto}` : ""}${photo && !photo.landscape ? ` ${s.roundPortrait}` : ""}`} href={cglSummerSwingRoundLink(round.sgt_tournament_id)}>
                     {photo ? <span className={s.roundVisual}>
                       <Image src={photo.image} alt="" fill sizes="(max-width: 500px) 92vw, (max-width: 880px) 46vw, 850px" />
-                    </span> : <span className={s.roundNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>}
-                    <span className={s.roundLabel}>{round.name.replace(/^Round\s+\d+\s*-\s*/i, "") || "Summer Swing"}</span>
-                    <span className={s.roundName}><small>Round {index + 1}</small><strong>{round.course_name || "Course to be confirmed in SGT"}</strong></span>
+                    </span> : <span className={s.roundNumber} aria-hidden="true">{bonus ? "+" : String(index + 1).padStart(2, "0")}</span>}
+                    <span className={s.roundLabel}>{round.name.replace(/^(?:Round\s+\d+|Bonus Round)\s*-\s*/i, "") || "Summer Swing"}</span>
+                    <span className={s.roundName}><small>{bonus ? "Bonus round" : `Round ${index + 1}`}</small><strong>{round.course_name || "Course to be confirmed in SGT"}</strong></span>
                     <ArrowUpRight className={s.roundArrow} size={23} aria-hidden="true" />
                   </Link>
                 </li>
-              ))}
+                );
+              })}
             </ol>
             {photoCredits.length ? <details className={s.photoCredits}>
               <summary>Course photography credits</summary>

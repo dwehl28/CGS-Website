@@ -166,7 +166,7 @@ test('member and admin production billing views exclude Sandbox and unrelated ma
   const platform={
     cglApiFailure(error){return Response.json({error:error.message},{status:error.status??500});},
     async getCglAdminActor(){return{id:'admin',role:'super_admin'};},
-    async getCglAdminSnapshot(){return{status:'ready',memberships:[production,manual],payments:[production,manual],billing};},
+    async getCglAdminSnapshot(){return{status:'ready',memberships:[production,manual],payments:[production,manual],billing,sgt_tours:[],sgt_tournaments:[]};},
     async getCglMemberIdentity(){return{id:memberId};},
     async getCglMemberSnapshot(){return{status:'ready',memberships:[production,manual],payments:[production,manual],billing:{memberships:[sandbox],payments:[sandbox]}};},
     isCglSquareEnvironmentRecord:environmentRecord,
@@ -175,11 +175,18 @@ test('member and admin production billing views exclude Sandbox and unrelated ma
   const records={cgl_square_checkout_intents:[sandbox,production],cgl_square_season_entitlements:[sandbox,production]};
   const database={getSupabaseAdmin:()=>({from(table){const filters=[];const builder={select(){return builder;},eq(key,value){filters.push([key,value]);return builder;},order(){return builder;},limit(){return builder;},then(resolve,reject){const data=(records[table]??[]).filter(row=>filters.every(([key,value])=>row[key]===value));return Promise.resolve({data,error:null}).then(resolve,reject);}};return builder;}})};
   const mocks={'@/lib/cgl-platform':platform,'@/lib/cgl-square':square,'@/lib/supabase-admin':database,
+    '@/lib/cgl-summer-swing':compile('lib/cgl-summer-swing.ts',{}),
     '@/lib/cgl-round-email-delivery':{getCglRoundEmailStatus:async()=>({configured:false,enabled:false,installed:false,rounds:[]})}};
+  mocks['@/lib/cgl-summer-swing-email']=compile('lib/cgl-summer-swing-email.ts',{
+    './cgl-summer-swing':mocks['@/lib/cgl-summer-swing'],
+    './cgl-round-email':compile('lib/cgl-round-email.ts',{}),
+  });
   const admin=compile('app/api/cgl/admin/route.ts',mocks);
   const member=compile('app/api/cgl/member/route.ts',mocks);
   const adminBody=await (await admin.GET(new Request('https://example.test/api/cgl/admin'))).json();
   assert.equal(adminBody.round_email.enabled,false);
+  assert.equal(adminBody.summer_swing_recap.matched,0);
+  assert.match(adminBody.summer_swing_recap.draft.subject,/Week 1 recap/);
   const memberBody=await (await member.GET(new Request('https://example.test/api/cgl/member'))).json();
   for(const body of [adminBody,memberBody]){
     assert.deepEqual(body.billing.memberships.map(row=>row.id),['production']);

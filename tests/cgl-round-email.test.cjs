@@ -19,9 +19,43 @@ function compile(file, mocks) {
   return loaded.exports;
 }
 const template = compile("lib/cgl-round-email.ts",{});
+const summer = compile("lib/cgl-summer-swing-email.ts", {
+  "./cgl-round-email": template,
+  "./cgl-summer-swing": compile("lib/cgl-summer-swing.ts", {}),
+});
 const delivery = compile("lib/cgl-round-email-delivery.ts", {
   "@/lib/cgl-round-email":template,
   "@/lib/supabase-admin":{ getSupabaseAdmin: () => { throw new Error("Test must not connect to a database"); } },
+});
+
+test("Summer Swing recap uses only active registered SGT accounts with unique private contact details", () => {
+  const entry = (user_id, user_email, user_name = "Fixture player", user_active = "1") => ({ user_id, user_email, user_name, user_active });
+  const tour = { sgt_tour_id: 4357, members: [
+    entry(1, "one@club.invalid.au", "Fixture golfer"),
+    entry(2, " Shared@club.invalid.au "),
+    entry(3, "shared@club.invalid.au"),
+    entry(4, "inactive@club.invalid.au", "Inactive", 0),
+    entry(5, "unregistered@club.invalid.au"),
+    entry(6, "placeholder@example.com"),
+    entry(7, "bonus@club.invalid.au"),
+  ] };
+  const audience = summer.getSummerSwingRecapAudience(tour, [
+    { sgt_tour_id: 4357, sgt_tournament_id: 86496, registrations: [1, 2, 3, 4, 6].map((user_id) => ({ user_id })) },
+    { sgt_tour_id: 4357, sgt_tournament_id: 88190, registrations: [{ user_id: 7 }] },
+  ]);
+  assert.equal(audience.registered, 5);
+  assert.deepEqual(audience.recipients, [{ playerId: "1", email: "one@club.invalid.au", name: "Fixture golfer" }]);
+});
+
+test("Summer Swing preview personalises safely and distinguishes a week recap from final results", () => {
+  const recap = summer.renderSummerSwingRecap({ name: "<Fixture>", closingDay: "Sunday 24 January 2027", roundOneCardCount: 15 });
+  assert.match(recap.html, /Hi &lt;Fixture&gt;/);
+  assert.match(recap.text, /series is still open/);
+  assert.match(recap.text, /15 scorecards in SGT so far/);
+  assert.match(recap.text, /tournament=86496#competition-stats/);
+  assert.match(recap.text, /Sunday 24 January 2027 \(Brisbane time\)/);
+  assert.doesNotMatch(recap.text, /SGT ID:/);
+  assert.equal(new Date(summer.CGL_SUMMER_SWING_RECAP_SEND_AT).toISOString(), "2026-12-14T02:00:00.000Z");
 });
 
 test("reminder displays only the explicit setup ID, with Brisbane times and real event links", () => {

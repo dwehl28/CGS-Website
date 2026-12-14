@@ -9,7 +9,7 @@ export type SgtPublicEventStats = {
 const username = "([a-z0-9_\\-]{1,48})";
 const amount = "(\\d{1,4}(?:\\.\\d{1,3})?)";
 const closest = new RegExp(
-  `CLOSEST\\s*<span\\b[^>]*>\\s*${username}\\s*</span>\\s*<span\\b[^>]*>[^<]*</span>\\s*<span\\b[^>]*>\\s*${amount}\\s+FT\\s*</span>\\s*<span\\b[^>]*>[^<]*</span>\\s*HOLE\\s+(\\d{1,2})`,
+  `CLOSEST\\s*<span\\b[^>]*>\\s*${username}\\s*</span>\\s*<span\\b[^>]*>[^<]*</span>\\s*<span\\b[^>]*>\\s*(?:${amount}\\s*FT(?:\\s+${amount}\\s*IN)?|${amount}\\s*IN)\\s*</span>\\s*<span\\b[^>]*>[^<]*</span>\\s*HOLE\\s+(\\d{1,2})`,
   "i",
 );
 
@@ -21,11 +21,11 @@ export function parseSgtPublicCtp(html: string): SgtPublicCtpLeader[] | null {
     const summary = /<div\b[^>]*class=['"][^'"]*\bhole-round-best\b[^'"]*['"][^>]*>([\s\S]*?)<\/div>/i.exec(rounds[index + 1]);
     const match = summary?.[1].match(closest);
     if (!match) return null;
-    const [, name, distance, number] = match;
+    const [, name, feet, extraInches, onlyInches, number] = match;
     const hole = Number(number);
     const round = Number(rounds[index]);
-    if (hole < 1 || hole > 18 || round < 1) return null;
-    leaders.push({ name, value: Number(distance), hole, round });
+    if (hole < 1 || hole > 18 || round < 1 || (extraInches && (Number(extraInches) >= 12 || feet.includes(".")))) return null;
+    leaders.push({ name, value: Number(feet ?? 0) + Number(extraInches ?? onlyInches ?? 0) / 12, hole, round });
   }
   return leaders.toSorted((a, b) => a.value - b.value || a.round - b.round);
 }

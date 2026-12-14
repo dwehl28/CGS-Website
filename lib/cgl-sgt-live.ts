@@ -648,6 +648,14 @@ export function formatSgtStatValue(
   value: number,
   category: Pick<SgtStatCategory, "precision" | "signed" | "unit">,
 ) {
+  const unit = category.unit.trim().toLowerCase();
+  const metresPerUnit = unit === "ft" ? 0.3048 : unit === "yd" ? 0.9144 : unit === "in" ? 0.0254 : null;
+  if (metresPerUnit !== null) {
+    if (!Number.isFinite(value) || value < 0) return "—";
+    const centimetres = Math.round(value * metresPerUnit * 100);
+    if (centimetres < 100) return centimetres === 0 && value > 0 ? "<1 cm" : `${centimetres} cm`;
+    return `${(centimetres / 100).toLocaleString("en-AU", { maximumFractionDigits: 2 })} m`;
+  }
   const formatted = value.toLocaleString("en-AU", {
     minimumFractionDigits: category.precision,
     maximumFractionDigits: category.precision,

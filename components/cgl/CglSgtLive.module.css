@@ -800,10 +800,10 @@
 .competitionCard { grid-column: span 2; min-width: 0; padding: clamp(16px, 2vw, 25px); background: #fff; border: 1px solid #d4dfcd; }
 .competitionCard[data-scoring="true"] { grid-column: span 3; color: #f4faed; background: linear-gradient(135deg, #143c2b, #0b281e); border-color: #0b281e; }
 .competitionCard h3 { color: inherit; font-size: clamp(1.08rem, 2.05vw, 1.65rem); line-height: 1.12; margin: 5px 0 3px; }
-.metricTag { display: flex; align-items: center; gap: 7px; color: #23563b; font-weight: 850; font-size: .83rem; margin: 0; }
+.metricTag { display: flex; align-items: center; gap: 7px; color: #23563b; font-weight: 850; font-size: .92rem; margin: 0; }
 .metricTag svg { flex: none; }
 .competitionCard[data-scoring="true"] .metricTag { color: #f6d779; }
-.metricScope { margin: 0 0 12px; color: #476051; font-size: .79rem; font-weight: 700; }
+.metricScope { margin: 0 0 12px; color: #476051; font-size: .86rem; font-weight: 700; }
 .competitionCard[data-scoring="true"] .metricScope { color: #c2d9c9; }
 .prizeLeaders { display: grid; list-style: none; padding: 0; margin: 0; font-variant-numeric: tabular-nums; }
 .prizeLeaders li { display: grid; grid-template-columns: 1.65rem minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 41px; border-top: 1px solid #94a89955; font-weight: 760; overflow-wrap: anywhere; }
@@ -811,6 +811,7 @@
 .prizeLeaders li a { color: inherit; text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 3px; }
 .prizeLeaders b { color: #225a3c; font-size: clamp(1.02rem, 2vw, 1.36rem); text-align: right; white-space: nowrap; }
 .prizeLeaders b small { display: block; color: #476051; font-size: .74rem; }
+.competitionCard .prizeLeaders li:first-child b { font-size: clamp(1.28rem, 2.2vw, 1.72rem); }
 .competitionCard[data-scoring="true"] .prizeLeaders b { color: #f6d779; }
 .prizePending { margin: 0; color: #4b5f51; font-size: .89rem; line-height: 1.45; }
 .competitionCard[data-scoring="true"] .prizePending { color: #d6e4d6; }
