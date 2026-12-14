@@ -11,7 +11,7 @@ export type CompetitionMetric = {
   title: string; metric: string; scope: string; leaders: Leader[]; empty: string;
 };
 
-function officialLeaders(tour: SgtRow | undefined, mode: SgtScoreMode): Leader[] {
+export function officialLeaders(tour: SgtRow | undefined, mode: SgtScoreMode): Leader[] {
   return sgtExtractRows(mode === "net" ? tour?.standings_net : tour?.standings_gross, ["standings", "results", "rows"])
     .flatMap((row, index) => {
       const position = sgtNumber(sgtFirst(row, ["position", "pos", "rank"]));

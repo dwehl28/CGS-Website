@@ -8,6 +8,7 @@ import {
   CGL_SUMMER_SWING_STANDINGS,
   CGL_SUMMER_SWING_COMPETITION_STATS,
   CGL_SUMMER_SWING_BONUS_ID,
+  CGL_SUMMER_SWING_HOSTS,
   CGL_SUMMER_SWING_VERIFIED_WINDOW,
   CGL_SUMMER_SWING_TOUR_ID,
   cglBrisbaneDay,
@@ -20,12 +21,7 @@ import { CglSgtSearchForm, CglSummerSwingTopFive } from "./CglSgtPlayerExperienc
 import s from "./CglSummerSwing.module.css";
 
 const club = "https://simulatorgolftour.com/club/CGSBunker";
-const hosts = [
-  { name: "The Tee Lounge", place: "Logan", artwork: "tee-lounge", width: 237, height: 94, url: "https://www.theteeloungegolf.com/" },
-  { name: "Birdies Redland Bay", place: "Redland Bay", artwork: "birdies", width: 223, height: 94, url: "https://birdiesbayside.com.au/" },
-  { name: "The Birdie Cage", place: "Nerang", artwork: "birdie-cage", width: 273, height: 103, url: "https://thebirdiecage.com.au/booking-portal/" },
-  { name: "Swingers Golf Studio", place: "Bokarina, Sunshine Coast", address: "The Sports Hub, Level 1, 26 Main Drive", artwork: "swingers", width: 400, height: 170, url: "https://albaplay.com/en/venue/swingers-golf-studio" },
-];
+const hosts = CGL_SUMMER_SWING_HOSTS;
 const steps = [
   ["Confirm your entry", "Ask your host how to enter the official SGT events."],
   ["Book a simulator", "Book a bay directly with a participating venue."],

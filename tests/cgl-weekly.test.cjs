@@ -1,0 +1,133 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const fs = require("node:fs");
+const path = require("node:path");
+const Module = require("node:module");
+const ts = require("typescript");
+const { PGlite } = require("@electric-sql/pglite");
+
+const compiled = new Map();
+function lib(name) {
+  if (compiled.has(name)) return compiled.get(name);
+  const file = path.resolve(__dirname,"../lib",name + ".ts");
+  const loaded = new Module(file,module);
+  loaded.filename = file;
+  loaded.require = (requested) => requested.startsWith("./") ? lib(requested.slice(2)) : module.require(requested);
+  loaded._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+  }).outputText,file);
+  compiled.set(name,loaded.exports);
+  return loaded.exports;
+}
+const weekly = lib("cgl-weekly"), template = lib("cgl-weekly-template");
+const summer = lib("cgl-summer-swing");
+const ref = "p_aaaaaaaaaaaaaaaaaaaaaaaa", other = "p_bbbbbbbbbbbbbbbbbbbbbbbb";
+const now = Date.parse("2026-12-13T22:05:00Z");
+const options = weekly.weeklyOptions({announcement:"<Season update>"});
+const identity = (player_ref,user_name) => ({player_ref,user_name});
+function fixture(n=0,bonus=false) {
+  const synced_at = "2026-12-13T22:00:00Z";
+  const roster = [identity(ref,"Fixture_Butters"),identity(other,"Future player")];
+  const tour = {sgt_tour_id:4357,start_date:"2026-12-07",end_date:"2027-01-24",synced_at,members:roster};
+  const card = (player,card_ref) => ({
+    player_ref:player,player_name:player===ref?"Fixture_Butters":"Future player",card_ref,activeHole:19,
+    total_gross:72,total_net:54,toPar_gross:0,toPar_net:-18,
+    ...Object.fromEntries(Array.from({length:18},(_,i)=>i+1).flatMap(h=>[[`hole${h}_gross`,4],[`hole${h}_net`,3],[`h${h}_Par`,4]])),
+  });
+  const tournaments = [...summer.CGL_SUMMER_SWING_EVENT_IDS,summer.CGL_SUMMER_SWING_BONUS_ID].map((id,i) => ({
+    sgt_tournament_id:Number(id),sgt_tour_id:4357,synced_at,start_date:tour.start_date,end_date:tour.end_date,
+    course_name:`Fixture Course ${i+1}`,status:"In Progress",number_holes:18,registrations:roster,
+    scorecards:(i<n || (bonus && i===6))?[card(ref,`c_${String(i).padStart(24,"0")}`)]:[],
+  }));
+  return {tours:[tour],tournaments,card};
+}
+
+test("weekly report advances through zero, one, three, four and six standard courses and never counts a bonus", () => {
+  for(const n of [0,1,3,4,6]) {
+    const snap = weekly.buildWeeklySnapshot(fixture(n,true),now,options);
+    const report = weekly.weeklyPlayerReport(snap,ref);
+    assert.equal(report.completed,n);
+    assert.equal(report.personal.length,n+1);
+    assert.equal(report.needed,Math.max(0,4-n));
+    assert.equal(report.courses.filter(c=>c.status==="Completed").length,n);
+    assert.equal(report.newCards.length,0);
+    assert.equal(report.net.move,null);
+    const email = template.renderCglWeekly(report,{test:true});
+    assert.match(email.subject,/^\[Test\] The CGL Weekly/);
+    assert.match(email.text,/Bonus round/);
+    assert.match(email.text,/Not yet ranked/);
+    assert.match(email.text,/Series rankings not yet published/);
+    assert.doesNotMatch(email.html,/<Season update>/);
+    assert.match(email.html,/&lt;Season update&gt;/);
+    assert.ok(Buffer.byteLength(email.html)<65_536);
+  }
+});
+
+test("zero-score and unsupported data produce setup guidance; incomplete and disputed cards do not count", () => {
+  const feed=fixture(0);
+  feed.tournaments[0].scorecards=[{...feed.card(ref,null),activeHole:7}];
+  feed.tournaments[1].scorecards=[{...feed.card(ref,null),status:"disputed"}];
+  const snap=weekly.buildWeeklySnapshot(feed,now,options);
+  const report=weekly.weeklyPlayerReport(snap,ref,null,{handicap:"7.2",handicapStatus:"provisional",setupId:"bogus"});
+  assert.equal(report.completed,0);
+  assert.equal(report.courses[0].status,"In progress");
+  assert.equal(report.courses[1].status,"Under review");
+  const email=template.renderCglWeekly(report);
+  assert.match(email.text,/7\.2 \(provisional\)/);
+  assert.match(email.text,/Book your first/);
+  assert.doesNotMatch(email.text,/YOUR GAME IN NUMBERS|bogus|YOUR WEEK IN REVIEW/);
+});
+
+test("first edition does not fabricate history; comparisons and new observations require an adjacent snapshot", () => {
+  const feed=fixture(2);
+  feed.tours[0].standings_net=[{...identity(ref,"Fixture_Butters"),position:3,points:8}];
+  const current=weekly.buildWeeklySnapshot(feed,now,options);
+  const earlier={...current,issue:{...current.issue,start:"2026-11-30",end:"2026-12-06"},cards:current.cards.slice(0,1),
+    net:[{...current.net[0],position:5}]};
+  const report=weekly.weeklyPlayerReport(current,ref,earlier);
+  assert.equal(report.net.move,2);
+  assert.equal(report.newCards.length,1);
+  assert.match(template.renderCglWeekly(report).text,/NEWLY RECORDED SINCE LAST ISSUE/);
+  const stale={...earlier,issue:{...earlier.issue,end:"2026-11-28"}};
+  assert.equal(weekly.weeklyPlayerReport(current,ref,stale).net.move,null);
+  const unchanged=weekly.weeklyPlayerReport(current,ref,{...earlier,cards:current.cards});
+  assert.match(template.renderCglWeekly(unchanged).text,/No new scorecards/);
+});
+
+test("round prize leads are scoped and are not promoted into a fictitious series ranking", () => {
+  const source={closest:[{name:"Fixture_Butters",value:4.91,hole:5,round:1}],feetPuttsMade:null,drivingDistance:null};
+  const report=weekly.weeklyPlayerReport(weekly.buildWeeklySnapshot(fixture(1),now,options,undefined,source),ref);
+  const email=template.renderCglWeekly(report);
+  assert.match(email.text,/Fixture Course 1 leader: Fixture_Butters, 1\.5 m \(Hole 5\)/);
+  assert.match(email.text,/reference results, not series prize positions/);
+  assert.equal(report.net.current,null);
+});
+
+test("reporting window is the completed Brisbane week; stale or absent data blocks an edition", () => {
+  const feed=fixture(0);
+  const issue=weekly.weeklyIssue(feed.tours[0],now,options);
+  assert.deepEqual(issue,{week:1,start:"2026-12-07",end:"2026-12-13",cutoff:"2026-12-13T22:00:00.000Z"});
+  assert.equal(weekly.withinWeeklySendWindow(issue,now),true);
+  assert.equal(weekly.withinWeeklySendWindow(issue,now+60*60_000),false);
+  assert.equal(weekly.weeklyIssue(feed.tours[0],Date.parse("2027-02-01T00:00:00Z"),options),null);
+  assert.equal(weekly.buildWeeklySnapshot(feed,now+25*60*60_000,options),null);
+  assert.equal(weekly.buildWeeklySnapshot({tours:[],tournaments:[]},now,options),null);
+  assert.equal(weekly.weeklyOptions({sendAt:"9am",hidden:["league","hack"],facility:"unknown"}).sendAt,"08:00");
+});
+
+test("weekly snapshot and claim schema deny browsers, preserve editions, and do not resend accepted mail",async()=>{
+  const database=new PGlite();
+  try {
+    await database.exec("create role anon; create role authenticated; create role service_role bypassrls;");
+    await database.exec(fs.readFileSync(path.resolve(__dirname,"../supabase/migrations/20261214052940_cgl_weekly_newsletter.sql"),"utf8"));
+    const rights=await database.query("select has_table_privilege('anon','cgl_weekly_snapshots','select') as public, has_table_privilege('service_role','cgl_weekly_snapshots','update') as mutable");
+    assert.deepEqual(rights.rows[0],{public:false,mutable:false});
+    await database.exec("insert into cgl_weekly_config values ('summer-swing',true,'{}'); insert into cgl_weekly_snapshots values ('summer-swing','2026-12-07',now(),now(),'{}');");
+    const claim=()=>database.query("select * from cgl_claim_weekly_deliveries('summer-swing','2026-12-07',array[$1])",[ref]);
+    assert.equal((await claim()).rows.length,1);
+    assert.equal((await claim()).rows.length,0);
+    await database.exec("update cgl_weekly_deliveries set state='sent',accepted_at=now(),provider_id='fixture';");
+    await database.exec("update cgl_weekly_deliveries set next_attempt_at=now()-interval '5 minutes';");
+    assert.equal((await claim()).rows.length,0);
+  } finally {await database.close();}
+});

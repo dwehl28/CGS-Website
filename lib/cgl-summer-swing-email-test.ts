@@ -74,6 +74,14 @@ export async function sendSummerSwingEmailTest(
   const { sgt } = await getSnapshot();
   const message = getSummerSwingEmailTestMessage(sgt, config.playerRef);
   if (!message) return { status: "no_verified_results" as const };
+  return submitCglOneRecipientEmail(config, message, send);
+}
+
+export async function submitCglOneRecipientEmail(
+  config: NonNullable<ReturnType<typeof getSummerSwingEmailTestConfig>>,
+  message: { subject: string; text: string; html: string },
+  send: typeof fetch = fetch,
+) {
   const response = await send("https://api.resend.com/emails", {
     method: "POST",
     headers: {

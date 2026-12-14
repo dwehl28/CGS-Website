@@ -6,6 +6,12 @@ export const CGL_SUMMER_SWING_COMPETITION_STATS = "/cgl/live?tour=4357&view=tour
 export const CGL_SUMMER_SWING_CLUB = "CGSBunker";
 export const CGL_SUMMER_SWING_EVENT_IDS = ["86496", "86497", "86499", "86500", "86501", "86502"];
 export const CGL_SUMMER_SWING_BONUS_ID = "88190";
+export const CGL_SUMMER_SWING_HOSTS = [
+  { id: "tee-lounge", name: "The Tee Lounge", place: "Logan", address: "", artwork: "tee-lounge", width: 237, height: 94, url: "https://www.theteeloungegolf.com/" },
+  { id: "birdies", name: "Birdies Redland Bay", place: "Redland Bay", address: "", artwork: "birdies", width: 223, height: 94, url: "https://birdiesbayside.com.au/" },
+  { id: "birdie-cage", name: "The Birdie Cage", place: "Nerang", address: "", artwork: "birdie-cage", width: 273, height: 103, url: "https://thebirdiecage.com.au/booking-portal/" },
+  { id: "swingers", name: "Swingers Golf Studio", place: "Bokarina, Sunshine Coast", address: "The Sports Hub, Level 1, 26 Main Drive", artwork: "swingers", width: 400, height: 170, url: "https://albaplay.com/en/venue/swingers-golf-studio" },
+] as const;
 
 export function summerSwingPrizeEvent<T extends { [key: string]: unknown }>(events: T[], preferredId = ""): T | undefined {
   const officialEvents = CGL_SUMMER_SWING_EVENT_IDS.map((id) => events.find((event) => String(event.sgt_tournament_id) === id));
