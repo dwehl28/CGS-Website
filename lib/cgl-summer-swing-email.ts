@@ -3,6 +3,10 @@ import { CGL_SUMMER_SWING_COMPETITION_STATS, CGL_SUMMER_SWING_EVENT_IDS, CGL_SUM
 
 export const CGL_SUMMER_SWING_RECAP_SEND_AT = "2026-12-14T12:00:00+10:00";
 
+export type SummerSwingRecapResult = {
+  course: string; label: string; gross: number; nett: number; grossToPar: string; nettToPar: string;
+};
+
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] => Array.isArray(value)
   ? value.filter((item): item is Row => Boolean(item) && typeof item === "object" && !Array.isArray(item)) : [];
@@ -45,11 +49,12 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => (
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]!);
 
-export function renderSummerSwingRecap({ name, closingDay, roundOneCardCount }: {
+export function renderSummerSwingRecap({ name, closingDay, roundOneCardCount, personalResults = [], profileRef, test = false }: {
   name: string; closingDay: string | null; roundOneCardCount: number | null;
+  personalResults?: SummerSwingRecapResult[]; profileRef?: string; test?: boolean;
 }) {
   const greeting = `Hi ${name.replace(/[\r\n]+/g, " ").trim() || "golfer"},`;
-  const subject = "Summer Swing | Your Week 1 recap";
+  const subject = `${test ? "[Test] " : ""}Summer Swing | Your Week 1 recap`;
   const intro = "Thanks for being part of the Tee Lounge x CGS Summer Swing. Week 1 is in the books, but the series is still open.";
   const results = roundOneCardCount !== null
     ? `Windaroo Lakes has ${roundOneCardCount} ${roundOneCardCount === 1 ? "scorecard" : "scorecards"} in SGT so far. View the nett and scratch standings and the current prize leaders for closest to the pin, driving distance and putts made distance.`
@@ -57,8 +62,13 @@ export function renderSummerSwingRecap({ name, closingDay, roundOneCardCount }: 
   const format = "Play the six standard rounds in any order across participating host venues. Your best four scores count; you need at least four rounds to qualify.";
   const deadline = closingDay ? `Play by ${closingDay} (Brisbane time). Check SGT for the event's closing time.` : "Check SGT for the official closing date and time.";
   const setup = "Need your number for the sim? Sign in to SGT and go to My Profile > Connect to GSPro.";
+  const profile = profileRef && /^p_[A-Za-z0-9_-]{24}$/.test(profileRef) ? `${site}/cgl/players/sgt/${profileRef}` : null;
+  const resultLine = (r: SummerSwingRecapResult) => `${r.nett} nett (${r.nettToPar}) | ${r.gross} gross (${r.grossToPar})`;
   const text = [
-    greeting, "", intro, "", results, `Series standings and prize stats: ${seriesLink}`,
+    greeting, "", intro, "",
+    ...(personalResults.length ? ["Your completed SGT scorecards", ...personalResults.map((r) => `${r.label} / ${r.course}: ${resultLine(r)}`), ""] : []),
+    ...(profile ? [`Your player profile: ${profile}`, ""] : []),
+    results, `Series standings and prize stats: ${seriesLink}`,
     `Windaroo Lakes Round 1: ${roundLink}`, "", format, deadline, `Courses and venues: ${hubLink}`,
     "", setup, "https://simulatorgolftour.com/login", "", "Crossodog Golf League | Summer Swing entrant update",
   ].join("\n");
@@ -67,9 +77,12 @@ export function renderSummerSwingRecap({ name, closingDay, roundOneCardCount }: 
 <table role="presentation" cellspacing="0" cellpadding="0" width="100%" style="max-width:600px;margin:auto;background:#fff">
 <tr><td style="background:#0b3024;color:#fff;padding:24px;border-bottom:4px solid #efca55">
 <img src="${site}/cgl/cgl-logo-official.jpg" width="108" alt="Crossodog Golf League" style="display:block;height:auto;background:#fff">
-<p style="margin:16px 0 4px;color:#f5d76f;font-size:13px;letter-spacing:2px;font-weight:bold">TEE LOUNGE &times; CGS</p>
+<p style="margin:16px 0 4px;color:#f5d76f;font-size:13px;letter-spacing:2px;font-weight:bold">TEE LOUNGE &times; CGS${test ? " &middot; TEST EMAIL" : ""}</p>
 <h1 style="font-size:34px;line-height:1.1;margin:0">Summer Swing<br>Week 1 recap</h1></td></tr>
 <tr><td style="padding:20px 24px"><strong>${escapeHtml(greeting)}</strong><p>${intro}</p>
+${personalResults.length ? `<p><strong>Your completed SGT scorecards</strong></p>
+<table role="presentation" cellspacing="0" cellpadding="0" width="100%" bgcolor="#edf4e7">${personalResults.map((r) => `<tr><td style="padding:12px 14px;border-bottom:1px solid #cfddcf"><div style="font-size:12px;color:#315e47;letter-spacing:1px;text-transform:uppercase">${escapeHtml(r.label)}</div><strong>${escapeHtml(r.course)}</strong><br><b>${r.nett} nett (${escapeHtml(r.nettToPar)})</b> &middot; ${r.gross} gross (${escapeHtml(r.grossToPar)})</td></tr>`).join("")}</table>` : ""}
+${profile ? `<p><a href="${profile}" style="color:#194f36;font-weight:bold">View your CGL player profile</a></p>` : ""}
 <p>${results}</p><a href="${seriesLink}" style="display:inline-block;padding:12px 16px;background:#efca55;color:#102b22;font-weight:bold;text-decoration:none">View standings &amp; prize stats</a>
 <p><a href="${roundLink}" style="color:#194f36">Open Windaroo Lakes Round 1</a></p>
 <div style="padding:16px;background:#edf4e7"><strong>Six rounds. Best four count.</strong><p style="margin:4px 0">${format}</p><p style="margin:4px 0">${escapeHtml(deadline)}</p>

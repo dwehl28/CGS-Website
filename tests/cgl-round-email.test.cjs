@@ -19,13 +19,66 @@ function compile(file, mocks) {
   return loaded.exports;
 }
 const template = compile("lib/cgl-round-email.ts",{});
+const swingSchedule = compile("lib/cgl-summer-swing.ts", {});
 const summer = compile("lib/cgl-summer-swing-email.ts", {
   "./cgl-round-email": template,
-  "./cgl-summer-swing": compile("lib/cgl-summer-swing.ts", {}),
+  "./cgl-summer-swing": swingSchedule,
 });
 const delivery = compile("lib/cgl-round-email-delivery.ts", {
   "@/lib/cgl-round-email":template,
   "@/lib/supabase-admin":{ getSupabaseAdmin: () => { throw new Error("Test must not connect to a database"); } },
+});
+const mailTest = compile("lib/cgl-summer-swing-email-test.ts", {
+  "server-only": {},
+  "./cgl-round-email":template,
+  "./cgl-round-email-delivery":delivery,
+  "./cgl-summer-swing-email":summer,
+  "./cgl-summer-swing":swingSchedule,
+  "./cgl-sgt-live":compile("lib/cgl-sgt-live.ts", {}),
+  "./cgl-sgt-snapshot":{getSharedSgtSnapshot: () => { throw new Error("Test must not connect to a database"); }},
+});
+
+test("a recap test is limited to one approved production inbox and matched completed cards, independent of batch sending", async () => {
+  const now = Date.parse("2026-12-14T02:00:00Z"), ref = "p_abcdefghijklmnopqrstuvwx";
+  const grant = { secret: "example-dedicated-test-token-dont-use", to: "test@club.invalid.au",
+    playerRef: ref, expiresAt: "2026-12-14T03:00:00Z" };
+  const env = { VERCEL_ENV: "production", CGL_ROUND_EMAIL_TEST_GRANT:JSON.stringify(grant),
+    CGL_ROUND_EMAIL_RESEND_KEY: "re_fixture_key", CGL_ROUND_EMAIL_FROM: "rounds@updates.club.invalid.au" };
+  const authorization = `Bearer ${grant.secret}`;
+  assert.equal(mailTest.getSummerSwingEmailTestConfig(null,env,now),null);
+  assert.equal(mailTest.getSummerSwingEmailTestConfig(authorization,{...env,VERCEL_ENV:"preview"},now),null);
+  assert.equal(mailTest.getSummerSwingEmailTestConfig(authorization,env,Date.parse(grant.expiresAt)),null);
+  assert.equal(mailTest.getSummerSwingEmailTestConfig(authorization,env,now-2*60*60_000),null);
+  assert.equal(delivery.getCglRoundEmailConfig(env).enabled,false);
+  const config = mailTest.getSummerSwingEmailTestConfig(authorization,env,now);
+  assert.equal(config.to,grant.to);
+  const holes = Object.fromEntries(Array.from({length:18}, (_, i) => i + 1)
+    .flatMap(n => [[`hole${n}_gross`,4],[`hole${n}_net`,3],[`h${n}_Par`,4]]));
+  const scorecard = {...holes,player_ref:ref,player_name:"Fixture_Butters",activeHole:19,
+    total_gross:72,total_net:54,toPar_gross:0,toPar_net:-18};
+  const event = (id, course_name, scorecards) => ({sgt_tour_id:4357,sgt_tournament_id:id,course_name,number_holes:18,scorecards});
+  const sgt = {tours:[{sgt_tour_id:4357,end_date:"2027-01-24"}],tournaments:[
+    event(86496,"Fixture Lakes",[scorecard,{...scorecard,player_ref:"p_123456789123456789123456",total_net:12}]),
+    event(86497,"Unfinished course",[{...scorecard,activeHole:16}]),
+    event(88190,"Fixture Bonus",[scorecard])]};
+  const keys = [];
+  const checkedSend = async (_url,input) => {
+    keys.push(input.headers["Idempotency-Key"]);
+    const body = JSON.parse(input.body);
+    assert.deepEqual(body.to,[grant.to]);
+    assert.equal(body.cc,undefined);
+    assert.equal(body.bcc,undefined);
+    assert.match(body.subject,/^\[Test\]/);
+    assert.match(body.text,/Hi Fixture_Butters/);
+    assert.match(body.text,/Round 1 \/ Fixture Lakes: 54 nett \(-18\)/);
+    assert.match(body.text,/Bonus round \/ Fixture Bonus/);
+    assert.doesNotMatch(body.text,/Unfinished course|12 nett|SGT ID:/);
+    return Response.json({id:"00000000-0000-0000-0000-000000000001"});
+  };
+  assert.equal((await mailTest.sendSummerSwingEmailTest(config,checkedSend,async()=>({sgt}))).status,"accepted");
+  assert.equal((await mailTest.sendSummerSwingEmailTest(config,checkedSend,async()=>({sgt}))).status,"accepted");
+  assert.equal(keys[0],keys[1]);
+  assert.equal(mailTest.getSummerSwingEmailTestMessage(sgt,"p_000000000000000000000000"),null);
 });
 
 test("Summer Swing recap uses only active registered SGT accounts with unique private contact details", () => {

@@ -71,3 +71,12 @@ to a controlled inbox, and review the intended recipient list before queuing
 this competition-only update. Do not enable the Sunday job to send the recap;
 it serves a separate audience and schedule. If noon has passed, agree a new send
 time rather than replaying the missed window.
+
+For a single end-to-end test, the production-only `POST /api/cgl/round-email/test`
+requires a temporary sensitive `CGL_ROUND_EMAIL_TEST_GRANT` containing
+`secret`, `to`, `playerRef` (public SGT profile reference) and `expiresAt`
+(ISO timestamp, at most two hours ahead). Use the test secret as a bearer token.
+The route accepts no recipient or player overrides in its request, uses
+completed SGT scorecards (with the bonus round labelled), and deduplicates
+provider submissions for the same grant. Remove the grant after verifying the
+single delivery. This does not enable either recurring email schedule.
