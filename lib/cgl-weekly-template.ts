@@ -1,5 +1,6 @@
 import { formatSgtToPar } from "./cgl-sgt-live";
 import { isCglSetupId } from "./cgl-round-email";
+import { SUMMER_COUNTING_ROUNDS } from "./cgl-summer-series";
 import { weeklyDay, weeklyOrdinal, weeklyTimestamp, type WeeklyCard, type WeeklyPlayerReport } from "./cgl-weekly";
 import { CGL_SUMMER_SWING_COMPETITION_STATS, CGL_SUMMER_SWING_HOSTS, CGL_SUMMER_SWING_TOUR_ID } from "./cgl-summer-swing";
 import { siteConfig } from "./site-content";
@@ -72,23 +73,25 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
   ].filter(Boolean).join("  /  ");
   const source = "Standings current as at " + weeklyTimestamp(s.synced) + ".";
   const qualification = report.qualification + " Your best four count, including DPC Pebble.";
+  const standingsRule = "Live positions are based on score to par, not rounds played. Four completed rounds are still needed to qualify for prizes.";
   const overall = (mode: "net" | "gross") => mode === "net" ? report.overallNet : report.overallGross;
   const champion = (mode: "net" | "gross") => {
     const row = overall(mode).find((entry) => entry.playerRef === player.ref);
-    return row?.position ? weeklyOrdinal(row.position) + " | " + formatSgtToPar(row.total) : null;
+    return row ? weeklyOrdinal(row.position) + " | " + formatSgtToPar(row.total) + (row.qualified ? "" : " (provisional)") : null;
   };
   const progress = [
     ["Rounds complete", completed + " / " + courses.length],
     [champion("net") ? "Overall nett" : "Best round nett", champion("net") ?? rankText(report.bestNetRank)],
     [champion("gross") ? "Overall gross" : "Best round scratch", champion("gross") ?? rankText(report.bestGrossRank)],
   ].filter((pair) => pair[1]);
-  const boards: { label: string; rows: { position: number | null; playerRef: string | null; name: string; completed: number; value: string }[] }[] =
+  const boards: { label: string; rows: { position: number; playerRef: string | null; name: string; progress?: string; value: string }[] }[] =
     (["net", "gross"] as const).flatMap((mode) => {
     const name = mode === "net" ? "Nett" : "Gross";
     const standings = overall(mode);
     if (!standings.length) return [];
     return [{ label: "CGL overall | " + name, rows: standings.map((row) => ({
-      position: row.position, playerRef: row.playerRef, name: row.name, completed: row.completed,
+      position: row.position, playerRef: row.playerRef, name: row.name,
+      progress: row.qualified ? undefined : row.completed + "/" + SUMMER_COUNTING_ROUNDS + " rounds to date",
       value: formatSgtToPar(row.total),
     })) }];
   });
@@ -96,7 +99,7 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
     for (const board of [report.preferredRound,report.bonusBoard]) {
       if (!board?.net.length || boards.some((item) => item.label === board.course + " | round nett")) continue;
       boards.push({ label: board.course + " | round nett", rows: board.net.map((row) => ({
-        position:row.position, playerRef:row.playerRef, name:row.name, completed:0, value:row.value,
+        position:row.position, playerRef:row.playerRef, name:row.name, value:row.value,
       })) });
     }
   }
@@ -109,9 +112,9 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
     .toSorted((a,b) => (mode === "net" ? a.nettToPar! - b.nettToPar! : a.grossToPar! - b.grossToPar!))[0];
   const leaderLabel = (mode: "net" | "gross") => {
     const rows = overall(mode);
-    const leader = rows.find((entry) => entry.position === 1);
-    const mine = rows.find((entry) => entry.playerRef === player.ref && entry.position !== null);
-    return leader ? "Series leader: " + leader.name + " | " + formatSgtToPar(leader.total) +
+    const leader = rows[0];
+    const mine = rows.find((entry) => entry.playerRef === player.ref);
+    return leader ? (rows[1]?.position === 1 ? "Live lead is tied" : "Live score leader: " + leader.name) + " | " + formatSgtToPar(leader.total) +
       (mine && mine.total > leader.total ? " | " + (mine.total - leader.total) + " strokes behind" : "") : "";
   };
   const highlights = [
@@ -174,10 +177,10 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
       ...scoreRows.flatMap((holes, index) => [index === 0 ? cardTitle : "", "Hole: " + holes.map((hole) => hole.hole).join(" "),
         ...(["par", "gross", "net"] as const).map((key) => key + ": " + holes.map((hole) => hole[key]).join(" ") + " | " + holes.reduce((sum,hole) => sum + hole[key],0))]), ""]),
     ...(show("performance") && stats.length ? ["YOUR GAME IN NUMBERS", ...stats.map((stat) => stat.label + ": " + stat.value + " | " + statsMeta(stat)), split, ""] : []),
-    ...(show("prizes") ? ["THE PERSONAL PRIZE RACE", "Distance results shown are round references, not series prize positions.",
+    ...(show("prizes") ? ["THE PERSONAL PRIZE RACE", "Live positions are not final prize results. Distance results shown are round references, not series prize positions.",
       ...prizeText.map((prize) => [prize.title, prize.award, prize.detail, prize.leader, prize.top].filter(Boolean).join(lineBreak)), ""] : []),
-    ...(show("league") ? ["AROUND THE LEAGUE", news, highlights, s.options.announcement,
-      ...boards.flatMap((board) => [board.label, ...leaders(board).map((entry) => (entry.position ? weeklyOrdinal(entry.position) : entry.completed + "/4 rounds") + " | " + entry.name + " | " + entry.value)]),
+    ...(show("league") ? ["AROUND THE LEAGUE", news, highlights, s.options.announcement, standingsRule,
+      ...boards.flatMap((board) => [board.label, ...leaders(board).map((entry) => [weeklyOrdinal(entry.position), entry.name, entry.value, entry.progress].filter(Boolean).join(" | "))]),
       "Complete live leaderboard: " + target, ""] : []),
     ...(show("facility") ? [spotlight && "FACILITY SPOTLIGHT | " + spotlight.name + " | " + spotlight.place,
       "Book your simulator directly with a participating host.", ...CGL_SUMMER_SWING_HOSTS.map((host) => host.name + " | " + host.place + " | " + host.url), ""] : []),
@@ -242,12 +245,13 @@ ${show("performance") && stats.length ? section("The numbers lab","Your game in 
   '<td style="vertical-align:top;padding:7px 2px;border-bottom:1px solid #507363"><strong>' + e(stat.label) + '</strong><br>' + note(statsMeta(stat)) + '</td>',
   '<td align="right" style="padding:7px 2px;border-bottom:1px solid #507363;color:' + brand.accent + ';font-size:21px;font-weight:bold">' + e(stat.value) + '</td>'
 )).join("")) + (statsBar ? p(split) + statsBar : ""), "dark") : ""}
-${show("prizes") ? section("The hardware","The personal prize race",note("Distance results are round references, not series prize positions.") + table(prizeText.map((prize) =>
+${show("prizes") ? section("The hardware","The personal prize race",note("Live positions are not final prize results. Distance results are round references, not series prize positions.") + table(prizeText.map((prize) =>
   row(cell(`<strong>${e(prize.title)}</strong><br>${note(prize.award)}${[prize.detail, prize.leader, prize.top].filter(Boolean).map((value) => "<br>" + e(value)).join("")}`))).join(""))) : ""}
 ${show("league") ? section("The wire","Around the league",p(news) + (highlights ? p(highlights) : "") + (s.options.announcement ? p(s.options.announcement) : "") +
-  p("Ranked after four rounds. Unranked totals show scores played so far.") + boards.map((board) => '<h3 style="font-size:16px;margin:16px 0 4px">' + e(board.label) + '</h3>' + table(
+  p(standingsRule) + boards.map((board) => '<h3 style="font-size:16px;margin:16px 0 4px">' + e(board.label) + '</h3>' + table(
     row(cell("Pos",true),cell("Player",true),cell("To par",true,"right")) +
-    leaders(board).map((entry) => row(cell(entry.position ? weeklyOrdinal(entry.position) : entry.completed + "/4"),cell(entry.playerRef === player.ref ? "<strong>" + e(entry.name) + " (you)</strong>" : e(entry.name)),
+    leaders(board).map((entry) => row(cell(weeklyOrdinal(entry.position)),cell((entry.playerRef === player.ref ? "<strong>" + e(entry.name) + " (you)</strong>" : e(entry.name)) +
+      (entry.progress ? "<br>" + note(entry.progress) : "")),
       cell(e(entry.value),false,"right"))).join(""),false)).join("") + button("View full leaderboard",target), "paper") : ""}
 ${show("facility") ? section("Where to play","Your host facilities",(spotlight ? table(row(
   `<td width="120" style="padding:5px 10px 5px 0"><img src="${site}/cgl/summer-swing-${spotlight.artwork}.webp" width="112" alt="${e(spotlight.name)} logo" style="width:112px;max-width:100%;height:auto;display:block;border:0"></td>`,

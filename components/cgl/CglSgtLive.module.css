@@ -813,6 +813,7 @@
 .prizeLeaders b small { display: block; color: #476051; font-size: .74rem; }
 .competitionCard .prizeLeaders li:first-child b { font-size: clamp(1.28rem, 2.2vw, 1.72rem); }
 .competitionCard[data-scoring="true"] .prizeLeaders b { color: #f6d779; }
+.competitionCard[data-scoring="true"] .prizeLeaders b small { color: #c2d9c9; }
 .prizePending { margin: 0; color: #4b5f51; font-size: .89rem; line-height: 1.45; }
 .competitionCard[data-scoring="true"] .prizePending { color: #d6e4d6; }
 .competitionExtra { margin-top: 14px; border: 1px solid #d4dfcd; background: #fff; }

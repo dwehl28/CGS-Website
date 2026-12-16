@@ -4,7 +4,7 @@ import {
   type SgtRow, type SgtScoreMode, type SgtStatCategory,
 } from "./cgl-sgt-live";
 import type { SgtPublicEventStats, SgtPublicStatLeader } from "./cgl-sgt-event-stats";
-import type { aggregateSummerSeries } from "./cgl-summer-series";
+import { SUMMER_COUNTING_ROUNDS, type aggregateSummerSeries } from "./cgl-summer-series";
 
 type Leader = { name: string; playerRef: string | null; value: string; position: number; key: string; detail?: string; metricValue?: number };
 export type CompetitionMetric = {
@@ -51,8 +51,9 @@ export function buildSummerCompetitionMetrics({
   const registrations = sgtExtractRows(event?.registrations, ["registrations", "results", "rows"]);
   const board = (mode: SgtScoreMode) => roundLeaders(buildSgtTournamentLeaderboard(cards, mode, false, { event, registrations }));
   const scoring = (mode: SgtScoreMode, key: "nett" | "scratch", title: string, metric: string): CompetitionMetric => {
-    if (series && overall) return { key, title, metric, scope: "CGL best four | Completed SGT rounds", empty: "Four completed rounds are needed for an overall rank.",
-      leaders: overall[mode].flatMap((row) => row.position === null ? [] : [{ name: row.name, playerRef: row.playerRef, value: formatSgtToPar(row.total), position: row.position, key: row.playerRef, metricValue: row.total }]) };
+    if (series && overall) return { key, title, metric, scope: "Live score positions | Four rounds to qualify", empty: "Waiting for completed round scores.",
+      leaders: overall[mode].map((row) => ({ name: row.name, playerRef: row.playerRef, value: formatSgtToPar(row.total), position: row.position,
+        key: row.playerRef, metricValue: row.total, detail: row.qualified ? undefined : `${row.completed}/${SUMMER_COUNTING_ROUNDS} rounds` })) };
     const official = series ? officialLeaders(tour, mode) : [];
     return { key, title, metric, leaders: official.length ? official : board(mode),
       scope: official.length ? "Official SGT series standings" : `${course} | Completed cards only`,

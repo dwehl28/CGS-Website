@@ -36,16 +36,15 @@ export function aggregateSummerSeries(players: Entrant[], cards: EntryCard[], mo
     if (!results.length) return [];
     const counting = results.toSorted((a,b) => a.value - b.value || a.id.localeCompare(b.id)).slice(0, SUMMER_COUNTING_ROUNDS);
     return [{ playerRef: player.ref, name: player.name, completed: results.length, counting, qualified: results.length >= SUMMER_COUNTING_ROUNDS,
-      position: null as number | null, total: counting.reduce((sum, card) => sum + card.value, 0) }];
+      total: counting.reduce((sum, card) => sum + card.value, 0) }];
   });
-  const placed = fields.filter((entry) => entry.qualified).sort((a,b) => a.total - b.total || a.name.localeCompare(b.name));
+  // Qualification is separate from live position; equal scores share a position even across different round counts.
+  fields.sort((a,b) => a.total - b.total || a.name.localeCompare(b.name) || a.playerRef.localeCompare(b.playerRef));
   let position = 0;
-  for (const [index, item] of placed.entries()) {
-    if (index === 0 || placed[index - 1].total !== item.total) position = index + 1;
-    item.position = position;
-  }
-  const progress = fields.filter((entry) => !entry.qualified).sort((a,b) => b.completed - a.completed || a.name.localeCompare(b.name));
-  return [...placed, ...progress];
+  return fields.map((entry, index) => {
+    if (index === 0 || fields[index - 1].total !== entry.total) position = index + 1;
+    return { ...entry, position };
+  });
 }
 
 export function summerSeriesFromFeed(events: SgtRow[], mode: SgtScoreMode) {

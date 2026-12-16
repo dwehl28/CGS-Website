@@ -45,7 +45,8 @@ const sgt = compileModule("lib/cgl-sgt.ts", {
 
 const profiles = compileModule("lib/cgl-sgt-player.ts", { "./cgl-sgt-live": live });
 const banner = compileModule("lib/cgl-sgt-banner.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
-const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live });
+const series = compileModule("lib/cgl-summer-series.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
+const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live, "./cgl-summer-series": series });
 const eventStats = compileModule("lib/cgl-sgt-event-stats.ts");
 
 test("Summer Swing follows the official Brisbane playing window and expires before Season 1", () => {

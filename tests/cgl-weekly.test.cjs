@@ -44,7 +44,8 @@ function fixture(n=0,bonus=false) {
 
 test("weekly report advances through zero, one, three, four and six standard courses and counts DPC Pebble as round seven", () => {
   for(const n of [0,1,3,4,6]) {
-    const snap = weekly.buildWeeklySnapshot(fixture(n,true),now,options);
+    const feed = fixture(n,true);
+    const snap = weekly.buildWeeklySnapshot(feed,now,options);
     const report = weekly.weeklyPlayerReport(snap,ref);
     assert.equal(report.completed,n+1);
     assert.equal(report.personal.length,n+1);
@@ -52,12 +53,17 @@ test("weekly report advances through zero, one, three, four and six standard cou
     assert.equal(report.courses.filter(c=>c.status==="Completed").length,n+1);
     assert.equal(report.newCards.length,0);
     assert.equal(report.net.move,null);
+    assert.deepEqual(series.summerSeriesFromFeed(feed.tournaments,"net"),report.overallNet);
+    assert.deepEqual(series.summerSeriesFromFeed(feed.tournaments,"gross"),report.overallGross);
     const email = template.renderCglWeekly(report,{test:true});
     assert.match(email.subject,/^\[Test\] The CGL Weekly/);
     assert.match(email.text,/Round 7/);
     assert.match(email.text,/Your best four count, including DPC Pebble/);
     assert.match(email.text,/CGL overall \| Nett/);
     assert.match(email.text,/CGL overall \| Gross/);
+    assert.match(email.text,/Live positions are based on score to par, not rounds played/);
+    assert.match(email.text,/Overall nett: 1st \| -\d+/);
+    assert.equal(email.text.includes("(provisional)"), n + 1 < 4);
     assert.doesNotMatch(email.text,/Series rankings not yet published/);
     assert.doesNotMatch(email.html,/<Season update>/);
     assert.match(email.html,/&lt;Season update&gt;/);
@@ -119,19 +125,25 @@ test("reporting window is the completed Brisbane week; stale or absent data bloc
 });
 
 
-test("different cards count independently for gross and nett; ties and partial fields are handled without name matching", () => {
+test("overall position uses total to par only; round count controls eligibility separately", () => {
   const third="p_cccccccccccccccccccccccc";
-  const names=[{ref,name:"Same name"},{ref:other,name:"Same name"},{ref:third,name:"Partial"}];
+  const fourth="p_dddddddddddddddddddddddd", unplayed="p_eeeeeeeeeeeeeeeeeeeeeeee";
+  const names=[{ref,name:"Same name"},{ref:other,name:"Same name"},{ref:third,name:"Partial"},{ref:fourth,name:"One card"},{ref:unplayed,name:"No cards"}];
   const make=(owner,net,gross)=>net.map((nettToPar,i)=>({player:owner,tournament:summer.CGL_SUMMER_SWING_ROUND_IDS[i===4?6:i],nettToPar,grossToPar:gross[i]}));
-  const cards=[...make(ref,[-2,-1,6,3,-8],[1,4,5,9,11]),...make(other,[-2,-1,6,3,-8],[4,5,6,7,8]),...make(third,[-25],[0])];
+  const cards=[...make(ref,[-2,-1,6,3,-8],[1,4,5,9,11]),...make(other,[-2,-1,6,3,-8],[4,5,6,7,8]),...make(third,[-9,-16],[1,0]),...make(fourth,[-8],[20])];
   const net=series.aggregateSummerSeries(names,cards,"net");
   const gross=series.aggregateSummerSeries(names,cards,"gross");
-  assert.deepEqual(net.map(row=>row.position),[1,1,null]);
+  assert.deepEqual(net.map(row=>[row.playerRef,row.position,row.qualified]),[[third,1,false],[fourth,2,false],[ref,2,true],[other,2,true]]);
+  assert.deepEqual(gross.map(row=>[row.playerRef,row.position]),[[third,1],[ref,2],[fourth,3],[other,4]]);
   assert.equal(net.find(row=>row.playerRef===ref).total,-8);
   assert.equal(gross.find(row=>row.playerRef===ref).total,19);
   assert.ok(net.find(row=>row.playerRef===ref).counting.some(card=>card.id===summer.CGL_SUMMER_SWING_BONUS_ID));
   assert.ok(!gross.find(row=>row.playerRef===ref).counting.some(card=>card.id===summer.CGL_SUMMER_SWING_BONUS_ID));
   assert.equal(series.aggregateSummerSeries(names,[...cards,cards[0]],"net").find(row=>row.playerRef===ref).completed,4);
+  const metrics=lib("cgl-summer-competition").buildSummerCompetitionMetrics({series:true,course:"Fixture",roundStats:[],overall:{net,gross}});
+  assert.equal(metrics[0].leaders[0].position,1);
+  assert.equal(metrics[0].leaders[0].detail,"2/4 rounds");
+  assert.equal(metrics[1].leaders[1].detail,undefined);
 });
 
 test("setup ownership needs exact authorised evidence; no display-name or public profile ID fallback", () => {

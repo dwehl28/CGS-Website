@@ -44,7 +44,7 @@ import {
   type SgtScoreMode,
 } from "@/lib/cgl-sgt-live";
 import { buildSummerCompetitionMetrics } from "@/lib/cgl-summer-competition";
-import { summerSeriesFromFeed } from "@/lib/cgl-summer-series";
+import { SUMMER_COUNTING_ROUNDS, summerSeriesFromFeed } from "@/lib/cgl-summer-series";
 import CglSummerCompetitionStats from "./CglSummerCompetitionStats";
 import { date, row, str } from "./cgl-ui";
 import { useSgtLiveFeed } from "./useSgtLiveFeed";
@@ -683,14 +683,14 @@ export default function CglSgtLive({
                   <strong>{summer ? seriesRows?.length ?? 0 : filteredStandings.length} competitors</strong>
                 </header>
                 {summer ? <>
-                  <p className={s.noData}>Your lowest four completed scores to par count, including Round 7 (DPC Pebble). Gross and nett are calculated separately. Players with fewer than four cards are shown for progress, not ranked.</p>
+                  <p className={s.noData}>Lowest combined score to par leads. Your best four completed rounds count, including Round 7 (DPC Pebble). Positions with fewer than four cards are provisional; four cards are still needed to qualify for prizes.</p>
                   {seriesRows?.length ? <div className={s.tableWrap}><table className={s.tourTable}>
                     <thead><tr><th scope="col">Pos</th><th scope="col">Player</th><th scope="col">Rounds</th><th scope="col">To par</th><th scope="col" className={s.tourDetail}>Counting scores</th></tr></thead>
                     <tbody>{seriesRows.map((entry) => <tr key={entry.playerRef}>
-                      <td>{entry.position ?? (entry.completed + "/4")}</td>
+                      <td>{entry.position}</td>
                       <th scope="row"><Link href={sgtProfileHref(entry.playerRef)}>{entry.name}</Link></th>
-                      <td>{entry.completed}</td>
-                      <td className={s.toPar}>{formatSgtToPar(entry.total)}{!entry.qualified && <small className={s.rowDetail}>Played so far</small>}</td>
+                      <td>{entry.completed}{!entry.qualified && <small className={s.rowDetail}>{SUMMER_COUNTING_ROUNDS - entry.completed} to qualify</small>}</td>
+                      <td className={s.toPar}>{formatSgtToPar(entry.total)}</td>
                       <td className={s.tourDetail}>{entry.counting.map((card) => formatSgtToPar(card.value)).join(" / ")}</td>
                     </tr>)}</tbody>
                   </table></div> : <p className={s.noData}>No completed scores match this view.</p>}
