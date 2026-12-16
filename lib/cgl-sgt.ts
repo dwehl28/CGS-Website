@@ -3,10 +3,20 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { cglBrisbaneDay, cglSgtEventIsCurrent, prioritiseCglSummerSwing } from "@/lib/cgl-summer-swing";
+import { cglBrisbaneDay, cglSgtEventIsCurrent, CGL_SUMMER_SWING_CLUB, CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID, prioritiseCglSummerSwing } from "@/lib/cgl-summer-swing";
+import { sgtPublicIdentity } from "@/lib/cgl-sgt-public";
+import { observeWeeklyCards } from "@/lib/cgl-weekly-observation";
 
 type JsonRecord = Record<string, unknown>;
 type SyncTrigger = "connect" | "manual" | "schedule" | "recovery" | "live";
+
+function withWeeklyObservations(club: string, tour: unknown, tournament: number, raw: unknown, previous: unknown, cards: unknown, now: string) {
+  const packed = asRecord(raw);
+  if (club !== CGL_SUMMER_SWING_CLUB || String(tour) !== CGL_SUMMER_SWING_TOUR_ID) return packed;
+  const identity = sgtPublicIdentity(process.env.CGL_SGT_PROFILE_SECRET || process.env.CGL_SGT_SYNC_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY, club);
+  return { ...packed, cgl_weekly_first_observed: observeWeeklyCards(String(tournament), cards,
+    asRecord(asRecord(previous).cgl_weekly_first_observed), now, identity) };
+}
 
 const SGT_API_ROOT = "https://simulatorgolftour.com/sgt-api/club-admin";
 export const CGL_SGT_CLUB_SLUG =
@@ -576,7 +586,7 @@ async function performSync(
   if (!isValidSgtCollection(tourPayload)) throw new CglSgtError("SGT returned an unrecognised tour list. Cached data was preserved.", 502, "sgt_invalid_tour_list");
   const [previousTours, previousEvents] = await Promise.all([
     database().from("cgl_sgt_tours").select("sgt_tour_id,members,teams,standings_gross,standings_net,stats,synced_at").eq("club_slug", clubSlug),
-    database().from("cgl_sgt_tournaments").select("sgt_tournament_id,registrations,scorecards,stats,synced_at").eq("club_slug", clubSlug),
+    database().from("cgl_sgt_tournaments").select("sgt_tournament_id,registrations,scorecards,stats,synced_at,raw").eq("club_slug", clubSlug),
   ]);
   if (previousTours.error || previousEvents.error) throw new CglSgtError("Could not read the prior SGT snapshot. No results were replaced.", 503, "sgt_snapshot_read_failed");
   const oldTours = new Map((previousTours.data ?? []).map((row) => [Number(row.sgt_tour_id), row]));
@@ -704,6 +714,8 @@ async function performSync(
       });
       if (row && (oldEvent || (registrations !== null && scorecards !== null && tournamentStats !== null))) {
         if (oldEvent && (registrations === null || scorecards === null || tournamentStats === null)) row.synced_at = oldEvent.synced_at;
+        row.raw = withWeeklyObservations(clubSlug, tourId, tournamentId, row.raw, oldEvent?.raw,
+          scorecards === null ? [] : row.scorecards, String(row.updated_at));
         tournamentSnapshots.push(row);
       }
     });
@@ -740,7 +752,7 @@ async function performLiveSync(
         .order("start_date", { ascending: false }),
       database()
         .from("cgl_sgt_tournaments")
-        .select("sgt_tournament_id,sgt_tour_id,status,start_date,end_date")
+        .select("sgt_tournament_id,sgt_tour_id,status,start_date,end_date,raw")
         .eq("club_slug", clubSlug)
         .order("start_date", { ascending: false }),
     ]);
@@ -760,7 +772,7 @@ async function performLiveSync(
     tournaments,
     (storedTours ?? []) as JsonRecord[],
     now,
-  ).slice(0, 6);
+  ).slice(0, tournaments.some((event) => String(event.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID) ? CGL_SUMMER_SWING_ROUND_IDS.length : 6);
   const currentTourIds = new Set(
     liveTournaments
       .map((tournament) => integerValue(tournament, ["sgt_tour_id"]))
@@ -857,8 +869,12 @@ async function performLiveSync(
       updated_at: new Date().toISOString(),
     };
     if (scorecards !== null && stats !== null && registrations !== null) patch.synced_at = patch.updated_at;
-    if (scorecards !== null)
+    if (scorecards !== null) {
       patch.scorecards = payloadRows(scorecards, ["scorecards", "results", "data", "rows"]);
+      if (clubSlug === CGL_SUMMER_SWING_CLUB && String(tournament.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID) {
+        patch.raw = withWeeklyObservations(clubSlug, tournament.sgt_tour_id, tournamentId, tournament.raw, tournament.raw, patch.scorecards, String(patch.updated_at));
+      }
+    }
     if (stats !== null) patch.stats = payloadJson(stats);
     if (registrations !== null) patch.registrations = payloadRows(registrations, ["registrations", "results", "data", "rows"]);
     const { error } = await database()

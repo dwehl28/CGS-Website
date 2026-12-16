@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Flag, Search, Trophy } from "lucide-react";
 import { formatSgtStatValue, formatSgtToPar, sgtNumber, sgtPlayerName, sgtPlayerRef, sgtProfileHref, sgtRows, type SgtRow } from "@/lib/cgl-sgt-live";
+import { summerSeriesFromFeed } from "@/lib/cgl-summer-series";
 import { getSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
 import type { sgtPlayerPerformance } from "@/lib/cgl-sgt-player";
 import { CGL_SUMMER_SWING_NAME, CGL_SUMMER_SWING_STANDINGS, CGL_SUMMER_SWING_TOUR_ID } from "@/lib/cgl-summer-swing";
@@ -25,17 +26,19 @@ export function CglSgtSearchForm({ query = "", tour = "" }: { query?: string; to
 
 export async function CglSummerSwingTopFive() {
   const snapshot = await getSharedSgtSnapshot().catch(() => null);
-  const tour = snapshot?.sgt.tours.find((row) => String(row.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID);
-  const standings = sgtRows(tour?.standings_net).filter((row) => (sgtNumber(row.position) ?? 0) > 0)
-    .toSorted((a, b) => Number(a.position) - Number(b.position)).slice(0, 5);
+  const events = snapshot?.sgt.tournaments ?? [];
+  const tables = (["net","gross"] as const).map((mode) =>
+    ({ label: mode === "net" ? "Nett" : "Gross", rows: summerSeriesFromFeed(events, mode).slice(0,5) }));
   return <div className={s.topFive}>
-    <h3><Trophy size={19} aria-hidden="true" /> Top five <small>SGT nett standings</small></h3>
-    {standings.length ? <table><thead><tr><th scope="col">Pos</th><th scope="col">Player</th><th scope="col">Points</th></tr></thead><tbody>
-      {standings.map((row, index) => {
-        const ref = sgtPlayerRef(row);
-        return <tr key={ref ?? index}><td>{String(row.position)}</td><td>{ref ? <Link href={sgtProfileHref(ref)}>{sgtPlayerName(row)}</Link> : sgtPlayerName(row)}</td><td>{sgtNumber(row.points) ?? dash}</td></tr>;
-      })}
-    </tbody></table> : <p>{snapshot ? "The top five will appear when SGT publishes the first series standings." : "SGT standings are temporarily unavailable."}</p>}
+    <h3><Trophy size={19} aria-hidden="true" /> Summer Swing <small>Overall standings</small></h3>
+    {tables[0].rows.length ? <>
+      <p>Best four count, including DPC Pebble. Players need four completed rounds for a rank.</p>
+      {tables.map(({label,rows}) => <table key={label} aria-label={label + " overall standings"}>
+        <thead><tr><th scope="col">{label}</th><th scope="col">Player</th><th scope="col">To par</th></tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.playerRef}>
+          <td>{row.position ?? (row.completed + "/4")}</td><td><Link href={sgtProfileHref(row.playerRef)}>{row.name}</Link></td>
+          <td>{formatSgtToPar(row.total)}</td></tr>)}</tbody></table>)}
+    </> : <p>{snapshot ? "Overall standings will appear as completed SGT scorecards arrive." : "SGT standings are temporarily unavailable."}</p>}
     <Link href={CGL_SUMMER_SWING_STANDINGS}>Full series leaderboard <ArrowRight size={15} aria-hidden="true" /></Link>
   </div>;
 }

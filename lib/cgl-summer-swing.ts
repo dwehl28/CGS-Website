@@ -6,6 +6,7 @@ export const CGL_SUMMER_SWING_COMPETITION_STATS = "/cgl/live?tour=4357&view=tour
 export const CGL_SUMMER_SWING_CLUB = "CGSBunker";
 export const CGL_SUMMER_SWING_EVENT_IDS = ["86496", "86497", "86499", "86500", "86501", "86502"];
 export const CGL_SUMMER_SWING_BONUS_ID = "88190";
+export const CGL_SUMMER_SWING_ROUND_IDS = [...CGL_SUMMER_SWING_EVENT_IDS, CGL_SUMMER_SWING_BONUS_ID];
 export const CGL_SUMMER_SWING_HOSTS = [
   { id: "tee-lounge", name: "The Tee Lounge", place: "Logan", address: "", artwork: "tee-lounge", width: 237, height: 94, url: "https://www.theteeloungegolf.com/" },
   { id: "birdies", name: "Birdies Redland Bay", place: "Redland Bay", address: "", artwork: "birdies", width: 223, height: 94, url: "https://birdiesbayside.com.au/" },
@@ -14,7 +15,7 @@ export const CGL_SUMMER_SWING_HOSTS = [
 ] as const;
 
 export function summerSwingPrizeEvent<T extends { [key: string]: unknown }>(events: T[], preferredId = ""): T | undefined {
-  const officialEvents = CGL_SUMMER_SWING_EVENT_IDS.map((id) => events.find((event) => String(event.sgt_tournament_id) === id));
+  const officialEvents = CGL_SUMMER_SWING_ROUND_IDS.map((id) => events.find((event) => String(event.sgt_tournament_id) === id));
   return officialEvents.find((event) => event && String(event.sgt_tournament_id) === preferredId) ??
     officialEvents.find((event) => event && Array.isArray(event.scorecards) && event.scorecards.length > 0) ??
     officialEvents.find(Boolean);

@@ -28,9 +28,11 @@ async function read(url) {
 async function generate() {
   const {buildWeeklySnapshot,weeklyOptions,weeklyPlayerReport} = lib("cgl-weekly");
   const {renderCglWeekly} = lib("cgl-weekly-template");
-  const [{sgt}, prizes] = await Promise.all([
-    read("/api/cgl/live"),read("/api/cgl/sgt/event-stats?tournament=86496").catch(()=>null),
-  ]);
+  const {sgt} = await read("/api/cgl/live");
+  const {CGL_SUMMER_SWING_ROUND_IDS} = lib("cgl-summer-swing");
+  const prizes = Object.fromEntries(await Promise.all(CGL_SUMMER_SWING_ROUND_IDS.filter((id)=>sgt.tournaments.some(
+    (event)=>String(event.sgt_tournament_id)===id && event.scorecards?.length
+  )).map(async (id)=>[id,await read("/api/cgl/sgt/event-stats?tournament="+id).catch(()=>null)])));
   const snapshot = buildWeeklySnapshot(sgt,Date.now(),weeklyOptions(null),undefined,prizes);
   if (!snapshot) throw new Error("A reliable, current Summer Swing edition could not be built.");
   const featured = snapshot.players.find((p)=>p.name==="CGS_Butters");
@@ -38,18 +40,23 @@ async function generate() {
   if (!featured || !nobodyPlayed) throw new Error("Both approved preview circumstances must be available.");
   for (const [label,player] of [["butters",featured],["first-round",nobodyPlayed]]) {
     const report = weeklyPlayerReport(snapshot,player.ref);
-    const rendered = renderCglWeekly(report,{test:true});
+    const rendered = renderCglWeekly(report,{test:true,redactSetup:true});
     fs.writeFileSync(path.join(output,`cgl-weekly-${label}.html`),rendered.html);
     fs.writeFileSync(path.join(output,`cgl-weekly-${label}.txt`),rendered.text);
+    if (label === "butters") {
+      fs.writeFileSync(path.join(output,"cgl-weekly-mobile.html"),
+        '<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The CGL Weekly | Mobile preview</title><body style="margin:0;background:#dce6dd"><iframe title="Mobile email preview, 390 pixels" src="cgl-weekly-butters.html" style="width:min(100vw,390px);height:100vh;margin:auto;display:block;border:0" sandbox></iframe></body></html>');
+    }
     console.log(JSON.stringify({preview:label,player:player.name,week:snapshot.issue.week,
-      standardRounds:report.completed,bonusRounds:report.personal.filter(c=>c.round===null).length,
+      countableRounds:report.completed,bonusRounds:report.personal.filter(c=>c.round===null).length,
+      nettPlace:report.highlight?.nettRank ?? null, grossPlace:report.highlight?.grossRank ?? null,
       synced:snapshot.synced,bytes:Buffer.byteLength(rendered.html)}));
   }
 }
 if (process.argv[3] === "--serve") {
   http.createServer((request,response) => {
     const pathname = new URL(request.url,"http://localhost").pathname;
-    const allowed = /^\/cgl-weekly-(?:butters|first-round)\.(html|txt)$/.exec(pathname);
+    const allowed = /^\/cgl-weekly-(?:butters|first-round|mobile)\.(html|txt)$/.exec(pathname);
     if (!allowed) { response.writeHead(404).end(); return; }
     try { response.writeHead(200,{"Content-Type":`text/${allowed[1] === "html" ? "html" : "plain"}; charset=utf-8`,"Cache-Control":"no-store"}).end(fs.readFileSync(path.join(output,pathname.slice(1)))); }
     catch { response.writeHead(404).end(); }

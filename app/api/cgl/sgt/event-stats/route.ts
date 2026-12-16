@@ -1,11 +1,11 @@
 import { getSgtPublicEventStats } from "@/lib/cgl-sgt-event-stats-server";
-import { CGL_SUMMER_SWING_EVENT_IDS } from "@/lib/cgl-summer-swing";
+import { CGL_SUMMER_SWING_ROUND_IDS } from "@/lib/cgl-summer-swing";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("tournament") ?? "";
-  if (!CGL_SUMMER_SWING_EVENT_IDS.includes(id))
+  if (!CGL_SUMMER_SWING_ROUND_IDS.includes(id))
     return Response.json({ message: "Unknown Summer Swing tournament." }, { status: 404, headers: { "Cache-Control": "no-store" } });
   const result = await getSgtPublicEventStats(id);
   if (!result)

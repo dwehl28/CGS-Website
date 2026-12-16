@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { parseSgtPublicCtp, parseSgtPublicDistanceStats, type SgtPublicEventStats } from "./cgl-sgt-event-stats";
-import { CGL_SUMMER_SWING_EVENT_IDS } from "./cgl-summer-swing";
+import { CGL_SUMMER_SWING_ROUND_IDS } from "./cgl-summer-swing";
 
 const source = "https://simulatorgolftour.com";
 
@@ -29,7 +29,7 @@ const getDistances = unstable_cache(async (id: string) => {
 }, ["cgl-sgt-public-distances-v1"], { revalidate: 60 });
 
 export async function getSgtPublicEventStats(id: string): Promise<SgtPublicEventStats | null> {
-  if (!CGL_SUMMER_SWING_EVENT_IDS.includes(id)) return null;
+  if (!CGL_SUMMER_SWING_ROUND_IDS.includes(id)) return null;
   const [closest, stats] = await Promise.all([getCtp(id).catch(() => null), getDistances(id).catch(() => null)]);
   if (closest === null && stats === null) return null;
   return { closest, drivingDistance: stats?.drivingDistance ?? null, feetPuttsMade: stats?.feetPuttsMade ?? null };

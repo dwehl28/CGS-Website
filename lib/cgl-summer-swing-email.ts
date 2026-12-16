@@ -1,5 +1,5 @@
 import { isCglReminderAddress } from "./cgl-round-email";
-import { CGL_SUMMER_SWING_COMPETITION_STATS, CGL_SUMMER_SWING_EVENT_IDS, CGL_SUMMER_SWING_PATH, CGL_SUMMER_SWING_TOUR_ID } from "./cgl-summer-swing";
+import { CGL_SUMMER_SWING_COMPETITION_STATS, CGL_SUMMER_SWING_EVENT_IDS, CGL_SUMMER_SWING_PATH, CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID } from "./cgl-summer-swing";
 
 export const CGL_SUMMER_SWING_RECAP_SEND_AT = "2026-12-14T12:00:00+10:00";
 
@@ -15,7 +15,7 @@ const id = (value: unknown) => /^(?:[1-9]\d{0,14})$/.test(String(value)) ? Strin
 export function getSummerSwingRecapAudience(tour: Row | undefined, events: Row[]) {
   if (String(tour?.sgt_tour_id) !== CGL_SUMMER_SWING_TOUR_ID) return { registered: 0, recipients: [] };
   const registeredIds = new Set(events
-    .filter((event) => String(event.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID && CGL_SUMMER_SWING_EVENT_IDS.includes(String(event.sgt_tournament_id)))
+    .filter((event) => String(event.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID && CGL_SUMMER_SWING_ROUND_IDS.includes(String(event.sgt_tournament_id)))
     .flatMap((event) => rows(event.registrations).map((record) => id(record.user_id))).filter(Boolean));
   const candidates = rows(tour?.members).flatMap((member) => {
     const playerId = id(member.user_id);
@@ -59,7 +59,7 @@ export function renderSummerSwingRecap({ name, closingDay, roundOneCardCount, pe
   const results = roundOneCardCount !== null
     ? `Windaroo Lakes has ${roundOneCardCount} ${roundOneCardCount === 1 ? "scorecard" : "scorecards"} in SGT so far. View the nett and scratch standings and the current prize leaders for closest to the pin, driving distance and putts made distance.`
     : "View the nett and scratch standings and the current prize leaders for closest to the pin, driving distance and putts made distance.";
-  const format = "Play the six standard rounds in any order across participating host venues. Your best four scores count; you need at least four rounds to qualify.";
+  const format = "Play the seven rounds, including DPC Pebble, in any order across participating host venues. Your best four scores count; you need at least four rounds to qualify.";
   const deadline = closingDay ? `Play by ${closingDay} (Brisbane time). Check SGT for the event's closing time.` : "Check SGT for the official closing date and time.";
   const setup = "Need your number for the sim? Sign in to SGT and go to My Profile > Connect to GSPro.";
   const profile = profileRef && /^p_[A-Za-z0-9_-]{24}$/.test(profileRef) ? `${site}/cgl/players/sgt/${profileRef}` : null;
@@ -85,7 +85,7 @@ ${personalResults.length ? `<p><strong>Your completed SGT scorecards</strong></p
 ${profile ? `<p><a href="${profile}" style="color:#194f36;font-weight:bold">View your CGL player profile</a></p>` : ""}
 <p>${results}</p><a href="${seriesLink}" style="display:inline-block;padding:12px 16px;background:#efca55;color:#102b22;font-weight:bold;text-decoration:none">View standings &amp; prize stats</a>
 <p><a href="${roundLink}" style="color:#194f36">Open Windaroo Lakes Round 1</a></p>
-<div style="padding:16px;background:#edf4e7"><strong>Six rounds. Best four count.</strong><p style="margin:4px 0">${format}</p><p style="margin:4px 0">${escapeHtml(deadline)}</p>
+<div style="padding:16px;background:#edf4e7"><strong>Seven rounds. Best four count.</strong><p style="margin:4px 0">${format}</p><p style="margin:4px 0">${escapeHtml(deadline)}</p>
 <a href="${hubLink}" style="color:#194f36">See courses and venues</a></div>
 <p>${escapeHtml(setup)} <a href="https://simulatorgolftour.com/login" style="color:#194f36">Open SGT</a></p>
 <p style="color:#476051;font-size:13px">Crossodog Golf League | Summer Swing entrant update</p></td></tr>

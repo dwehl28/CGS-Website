@@ -1,172 +1,267 @@
+import { formatSgtToPar } from "./cgl-sgt-live";
 import { isCglSetupId } from "./cgl-round-email";
-import { CGL_WEEKLY_REQUIRED, weeklyDay, weeklyFreshness, weeklyTimestamp, type WeeklyCard, type WeeklyPlayerReport } from "./cgl-weekly";
-import { CGL_SUMMER_SWING_COMPETITION_STATS, CGL_SUMMER_SWING_PATH, CGL_SUMMER_SWING_TOUR_ID } from "./cgl-summer-swing";
-import { siteConfig, socialLinks } from "./site-content";
+import { weeklyDay, weeklyOrdinal, weeklyTimestamp, type WeeklyCard, type WeeklyPlayerReport } from "./cgl-weekly";
+import { CGL_SUMMER_SWING_COMPETITION_STATS, CGL_SUMMER_SWING_HOSTS, CGL_SUMMER_SWING_TOUR_ID } from "./cgl-summer-swing";
+import { siteConfig } from "./site-content";
 
 const site = "https://crossodoggolf.com";
-const official = "https://simulatorgolftour.com";
-const logo = `${site}/cgl/cgl-logo-official.jpg`;
-const instagram = socialLinks.find((link) => link.label === "Instagram")?.href;
+const logo = site + "/cgl/cgl-logo-official.jpg";
 const font = "Arial,Helvetica,sans-serif";
-const rows = 'role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"';
+const attrs = 'width="100%" cellspacing="0" cellpadding="0" border="0"';
 const e = (value: string | number) => String(value).replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[char]!);
-const href = (path: string) => `${site}${path}`;
-const roundHref = (event: string) => href(`/cgl/live?tour=${CGL_SUMMER_SWING_TOUR_ID}&tournament=${encodeURIComponent(event)}#live-board`);
-const allPrizes = [
-  ["nett", "Overall Nett Championship", "Odyssey TRTL putter"],
-  ["scratch", "Scratch Championship", "Lexus golf polo"],
-  ["drive", "King of the Tee", "Titleist Pro V1 balls and tees"],
-  ["putt", "Putting Master", "PuttView system"],
-  ["pin", "Pin Hunter", "A round at Kooralbyn"],
-] as const;
-
-const rankText = (rank: WeeklyPlayerReport["net"], completed: number) => !rank.current ? "Not yet ranked" :
-  `#${rank.current.position}${completed < CGL_WEEKLY_REQUIRED ? " provisional" : ""} · ${rank.current.value}${rank.move ? ` · ${rank.move > 0 ? "up" : "down"} ${Math.abs(rank.move)}` : ""}`;
-const wrapText = (items: (string | false | null | undefined)[]) => items.filter((item) => item !== false && item != null).join("\n");
+const target = site + CGL_SUMMER_SWING_COMPETITION_STATS;
+const eventLink = (id: string) => site + "/cgl/live?tour=" + CGL_SUMMER_SWING_TOUR_ID + "&tournament=" + encodeURIComponent(id) + "#live-board";
+const shortDate = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "Australia/Brisbane" });
+const shortDay = (iso: string) => shortDate.format(Date.parse(iso + "T12:00:00+10:00"));
+const lineBreak = " | ";
+const signupHelp = "mailto:" + siteConfig.email + "?subject=CGL%20Weekly%20email%20preferences";
+const textLines = (items: (string | undefined | false | null)[]) => items.filter((item) => typeof item === "string").join("\n");
+const number = (value: number) => value.toLocaleString("en-AU", { maximumFractionDigits: 1 });
+const labelCard = (card: WeeklyCard) => card.round === null ? "Round 7 (DPC Pebble)" : "Round " + card.round;
+const rankText = (position: number | null, count?: number) => position ? weeklyOrdinal(position) + (count ? " of " + count : "") : "";
+const scoringLabels = ["Eagle or better", "Birdies", "Pars", "Bogeys", "Double or worse"];
 
 export const CGL_WEEKLY_DEFAULT_BRAND = {
   title: "Crossodog Golf League", shortTitle: "CGL", partner: "", ink: "#0b1d38", accent: "#c4ec53", paper: "#eff2f5", tint: "#e8edf3",
 };
 export const CGL_WEEKLY_SUMMER_BRAND = {
-  title: "Summer Swing Series", shortTitle: "Summer Swing", partner: "Competition partner: The Tee Lounge",
+  title: "Summer Swing Series", shortTitle: "Summer Swing", partner: "In partnership with The Tee Lounge",
   ink: "#123729", accent: "#efc650", paper: "#f1eee3", tint: "#e9eee1",
 };
 
-export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, brand = CGL_WEEKLY_SUMMER_BRAND } = {}) {
-  const { snapshot: s, player, completed, needed, courses, available, personal, intro, newCards, weekKnown, stats, bands, spotlight, verified, daysLeft } = report;
-  const show = (section: typeof s.options.hidden[number]) => !s.options.hidden.includes(section);
-  const period = `${weeklyDay(s.issue.start)} to ${weeklyDay(s.issue.end)}`;
+export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, providerTest = false, redactSetup = false, brand = CGL_WEEKLY_SUMMER_BRAND } = {}) {
+  const { snapshot: s, player, completed, needed, courses, personal, newCards, stats, bands, spotlight, verified } = report;
+  const show = (key: typeof s.options.hidden[number]) => !s.options.hidden.includes(key);
   const week = String(s.issue.week).padStart(2, "0");
-  const subject = `${test ? "[Test] " : ""}The CGL Weekly | ${brand.shortTitle} - Week ${s.issue.week}`;
-  const preheader = completed ? "Your scorecards, qualification progress, prize race and next courses." :
-    "Your series entry, first-round checklist and places to play.";
-  const profile = href(`/cgl/players/sgt/${encodeURIComponent(player.ref)}`);
-  const venues = href(`${CGL_SUMMER_SWING_PATH}#summer-hosts`);
-  const target = href(CGL_SUMMER_SWING_COMPETITION_STATS);
+  const period = shortDay(s.issue.start) + " to " + weeklyDay(s.issue.end);
+  // Resend's dashboard adds its own [TEST]; direct sends need exactly one prefix here.
+  const subject = (test && !providerTest ? "[Test] " : "") + "The CGL Weekly | " + brand.shortTitle + " - Week " + s.issue.week;
+  const preheader = report.highlight ? report.score(report.highlight, "net") + " nett at " + report.highlight.course + ". Your standings, scores and next rounds." :
+    "Your Summer Swing entry, remaining courses and places to play.";
+  const profile = site + "/cgl/players/sgt/" + encodeURIComponent(player.ref);
+  const setup = !redactSetup && isCglSetupId(verified?.setupId) ? verified.setupId : null;
+  const setupNote = redactSetup ? "GSPro connection number is hidden in this review copy." :
+    "GSPro connection number not verified for this email. Contact CGL if you need help connecting.";
+  const handicap = verified?.handicap ? verified.handicap + " (" + (verified.handicapStatus ?? "unverified") + ")" : null;
+  const playing = report.highlight && (report.highlight.playingHandicap != null ? "Playing handicap: " + report.highlight.playingHandicap :
+    report.highlight.handicapIndex != null ? "SGT index on card: " + report.highlight.handicapIndex : null);
+  const credentials = [
+    ["SGT username", player.name],
+    ["GSPro connection number", setup],
+    [verified?.handicapLabel ?? "CGL handicap", handicap],
+    ["SGT tour custom handicap", verified?.tourCustomHandicap != null ? String(verified.tourCustomHandicap) : null],
+    ["SGT tour handicap index", verified?.tourHandicapIndex != null ? String(verified.tourHandicapIndex) : null],
+    ["Preferred facility", verified?.venue],
+  ].filter((pair): pair is [string, string] => typeof pair[1] === "string" && !!pair[1]);
+  const deadline = s.closesAt ? weeklyTimestamp(s.closesAt) : weeklyDay(s.closes) + " (Brisbane)";
+  const countdown = s.closesAt && Date.parse(s.closesAt) - Date.parse(s.captured) < 86_400_000 && Date.parse(s.closesAt) > Date.parse(s.captured)
+    ? Math.ceil((Date.parse(s.closesAt) - Date.parse(s.captured)) / 3_600_000) + " hours from this edition"
+    : report.daysLeft > 0 ? report.daysLeft + " calendar days from this edition" : "";
+  const courseWindow = (course: typeof courses[number]) => {
+    const opens = course.from !== courses[0]?.from ? "Opens " + shortDay(course.from) : "";
+    const closes = course.to !== s.closes || (course.closesAt && course.closesAt !== s.closesAt)
+      ? "Closes " + (course.closesAt ? weeklyTimestamp(course.closesAt) : shortDay(course.to)) : "";
+    const dates = [opens,closes].filter(Boolean).join(" | ");
+    return dates ? " | " + dates : "";
+  };
   const news = [
-    `${s.players.length} registered`, `${report.activePlayers} with a completed standard round`, `${report.standardCards} completed standard scorecards`,
+    report.league.registered + " registered", report.activePlayers + " active players", (report.standardCards + report.league.bonus) + " completed cards", report.league.holes + " holes posted", report.league.qualified + " met the four-round minimum",
+    report.league.newlyRecorded !== null && report.league.newlyRecorded + " new cards",
+  ].filter(Boolean).join("  /  ");
+  const source = "Standings current as at " + weeklyTimestamp(s.synced) + ".";
+  const qualification = report.qualification + " Your best four count, including DPC Pebble.";
+  const overall = (mode: "net" | "gross") => mode === "net" ? report.overallNet : report.overallGross;
+  const champion = (mode: "net" | "gross") => {
+    const row = overall(mode).find((entry) => entry.playerRef === player.ref);
+    return row?.position ? weeklyOrdinal(row.position) + " | " + formatSgtToPar(row.total) : null;
+  };
+  const progress = [
+    ["Rounds complete", completed + " / " + courses.length],
+    [champion("net") ? "Overall nett" : "Best round nett", champion("net") ?? rankText(report.bestNetRank)],
+    [champion("gross") ? "Overall gross" : "Best round scratch", champion("gross") ?? rankText(report.bestGrossRank)],
+  ].filter((pair) => pair[1]);
+  const boards: { label: string; rows: { position: number | null; playerRef: string | null; name: string; completed: number; value: string }[] }[] =
+    (["net", "gross"] as const).flatMap((mode) => {
+    const name = mode === "net" ? "Nett" : "Gross";
+    const standings = overall(mode);
+    if (!standings.length) return [];
+    return [{ label: "CGL overall | " + name, rows: standings.map((row) => ({
+      position: row.position, playerRef: row.playerRef, name: row.name, completed: row.completed,
+      value: formatSgtToPar(row.total),
+    })) }];
+  });
+  if (!report.overallNet.some((entry) => entry.qualified)) {
+    for (const board of [report.preferredRound,report.bonusBoard]) {
+      if (!board?.net.length || boards.some((item) => item.label === board.course + " | round nett")) continue;
+      boards.push({ label: board.course + " | round nett", rows: board.net.map((row) => ({
+        position:row.position, playerRef:row.playerRef, name:row.name, completed:0, value:row.value,
+      })) });
+    }
+  }
+  const leaders = (board: typeof boards[number]) => {
+    const top = board.rows.slice(0, 5);
+    const mine = board.rows.find((row) => row.playerRef === player.ref);
+    return mine && !top.includes(mine) ? [...top, mine] : top;
+  };
+  const fieldRound = (mode: "net" | "gross") => s.cards.filter((card) => card.round !== null && (mode === "net" ? card.nettToPar : card.grossToPar) !== null)
+    .toSorted((a,b) => (mode === "net" ? a.nettToPar! - b.nettToPar! : a.grossToPar! - b.grossToPar!))[0];
+  const leaderLabel = (mode: "net" | "gross") => {
+    const rows = overall(mode);
+    const leader = rows.find((entry) => entry.position === 1);
+    const mine = rows.find((entry) => entry.playerRef === player.ref && entry.position !== null);
+    return leader ? "Series leader: " + leader.name + " | " + formatSgtToPar(leader.total) +
+      (mine && mine.total > leader.total ? " | " + (mine.total - leader.total) + " strokes behind" : "") : "";
+  };
+  const highlights = [
+    report.league.mostPlayed && "Most played: " + report.league.mostPlayed.course + " (" + report.league.mostPlayed.net.length + " completed cards).",
+    ...(["net", "gross"] as const).flatMap((mode) => {
+      const card = fieldRound(mode);
+      const name = card && s.players.find((item) => item.ref === card.player)?.name;
+      return card && name ? ["Low " + (mode === "net" ? "nett" : "gross") + " standard round: " + name + ", " + report.score(card, mode) + " at " + card.course + "."] : [];
+    }),
+  ].filter(Boolean).join(" ");
+  const prizeText = [
+    { title: "Overall Nett Championship", award: "1st: Odyssey TRTL putter (A$650) | 2nd: A$180 CGL voucher | 3rd: A$150 participating simulator credit", detail: champion("net") ?? qualification,
+      leader: leaderLabel("net"), top: "" },
+    { title: "Scratch Championship", award: "Lexus golf polo", detail: champion("gross") ?? (report.bestGrossRank ? "Best round scratch finish: " + weeklyOrdinal(report.bestGrossRank) + "." : ""),
+      leader: leaderLabel("gross"), top: "" },
+    ...([
+      ["drive","King of the Tee","Titleist Pro V1 balls and tees","SGT driving distance"],
+      ["putt","Putting Master","PuttView system","distance of putts made in the round"],
+      ["pin","Pin Hunter","A round at Kooralbyn","closest to the pin"],
+    ] as const).map(([key,title,award,metric]) => {
+      const race = report.roundPrize(key);
+      const detail = race.mine ? "You: " + race.mine.value + " | " + weeklyOrdinal(race.mine.position) + " on this board" +
+        (race.gap ? " | " + race.gap + " to the leader" : race.mine.position === 1 ? " | leading mark" : "") :
+        race.measured ? "Your SGT round measurement: " + race.measured + " (no verified position on the published board)." : "";
+      return { title, award, detail, leader: race.leader ? race.course + " | " + metric + " | " + race.leader.name + ", " + race.leader.value +
+        (race.leader.detail ? " (" + race.leader.detail + ")" : "") : "", top: race.leaders.slice(1,3).map((row) => weeklyOrdinal(row.position) + " " + row.name + " " + row.value).join(" | ") };
+    }),
   ];
-  const setup = isCglSetupId(verified?.setupId) ? verified.setupId : null;
-  const handicap = verified?.handicap ?? "Unverified";
-  const handicapHint = verified?.handicap ? verified.handicapStatus ?? "Unverified" : "No verified value shown";
-  const qualification = needed ? `${needed} more standard ${needed === 1 ? "round" : "rounds"} to reach the minimum.` : "Four-round minimum met. Official eligibility still follows SGT and event rules.";
-  const next = available === 0 ? "Follow the official results." : completed === 0 ? "Book your first Summer Swing round." :
-    needed ? "Play your next standard round." : "Improve your best four scores.";
-  const highlightedCards = newCards.length ? newCards : personal;
-  const resultsHeading = newCards.length ? (newCards.every((card) => card.completedAt) ? "Your week in review" : "Newly recorded since last issue") : "Scorecards on file";
-  const recapNote = newCards.length && newCards.some((card) => !card.completedAt) ? "New to the snapshot, not a confirmed date played." :
-    !newCards.length && weekKnown ? "No new scorecards could be confirmed this week. Cumulative results are shown below." :
-    !newCards.length ? "SGT has not supplied play dates or a previous weekly snapshot for comparison. These are cumulative results." : "";
-  const leagueNote = "Official SGT series rankings are shown only when published. A rank before four standard rounds is provisional.";
-  const prizeText = allPrizes.map(([key, label, prize]) => {
-    if (key === "nett" || key === "scratch") return { label, prize, value: rankText(key === "nett" ? report.net : report.gross, completed) };
-    const race = s.prizes.find((stat) => stat.key === key);
-    const best = race?.leaders[0], mine = race?.leaders.find((entry) => entry.playerRef === player.ref);
-    return { label, prize, value: best
-      ? `${s.prizeCourse} leader: ${best.name}, ${best.value}${best.detail ? ` (${best.detail})` : ""}.${mine ? ` Your published round result: ${mine.value}.` : ""}`
-      : "No verified round leader in this snapshot." };
-  });
-  const podium = (table: typeof s.net) => table.slice(0, 3).map((row) => {
-    const meetsMinimum = row.playerRef && s.cards.filter((card) => card.player === row.playerRef && card.round !== null).length >= CGL_WEEKLY_REQUIRED;
-    return `#${row.position} ${row.name} · ${row.value}${meetsMinimum ? "" : " (provisional)"}`;
-  });
-  const source = `${weeklyFreshness(s.synced,Date.parse(s.captured)) === "cached" ? "Using last confirmed SGT data from" : "SGT checked"} ${weeklyTimestamp(s.synced)}. Edition compiled ${weeklyTimestamp(s.captured)}.`;
-  const courseText = (course: typeof courses[number]) => `Round ${course.round} · ${course.course} · ${course.status}${course.card ? ` · ${report.score(course.card, "net")} nett` : ""} · ${weeklyDay(course.from)} to ${weeklyDay(course.to)}`;
-  const cardLabel = (card: WeeklyCard) => card.round === null ? "Bonus round" : `Round ${String(card.round).padStart(2, "0")}`;
-  const cardDetails = (card: WeeklyCard) => [
-    card.completedAt ? `Recorded complete ${weeklyTimestamp(card.completedAt)}` : "",
-    card.nettRank ? `Round nett #${card.nettRank}` : "",
-    card.grossRank ? `Round scratch #${card.grossRank}` : "",
-  ].filter(Boolean).join(" · ");
-  const split = bands.map((value, i) => `${["Eagle or better","Birdie","Par","Bogey","Double or worse"][i]} ${value}`);
+  const cardMeta = (card: WeeklyCard) => {
+    const field = report.event(card);
+    return [
+      card.nettRank && rankText(card.nettRank, field?.net.length) + " nett", card.grossRank && rankText(card.grossRank, field?.gross.length) + " scratch",
+      card.playingHandicap != null ? "Playing handicap " + card.playingHandicap : card.handicapIndex != null ? "SGT index on card " + card.handicapIndex : "",
+      card.bands[0] > 0 && card.bands[0] + " eagle or better",
+      card.bands[1] + (card.bands[1] === 1 ? " birdie" : " birdies"), card.bands[2] + (card.bands[2] === 1 ? " par" : " pars"),
+      card.bands[3] + (card.bands[3] === 1 ? " bogey" : " bogeys"),
+    ].filter(Boolean).join(lineBreak);
+  };
+  const statsMeta = (stat: typeof stats[number]) => [stat.scope, stat.field && "Field avg " + stat.field,
+    stat.position && stat.sample && weeklyOrdinal(stat.position) + " of " + stat.sample + " on SGT stat board", stat.change].filter(Boolean).join(lineBreak);
+  const totalHoles = bands.reduce((sum, count) => sum + count, 0);
+  const split = totalHoles ? bands.map((value, index) => scoringLabels[index] + " " + value).join(lineBreak) +
+    " | " + number(100 * (bands[0] + bands[1] + bands[2]) / totalHoles) + "% par or better" : "";
+  const latest = report.lastCard;
+  const scoreRows = latest?.holes?.length ? [latest.holes.filter((hole) => hole.hole <= 9), latest.holes.filter((hole) => hole.hole > 9)].filter((row) => row.length) : [];
+  const cardTitle = latest ? latest.course + " | " + (latest.completedAt ? "Completed " + weeklyTimestamp(latest.completedAt) : "Featured scorecard") : "";
+  const next = (completed === courses.length ? "All seven courses complete. Your best four results count." : report.next) +
+    (report.playingNext.length ? " Available: " + report.playingNext.map((course) => course.course).join(", ") + "." : "");
 
-  const text = wrapText([
-    "THE CGL WEEKLY", `${brand.title} | WEEK ${week} | ${period}`, test && "Single-recipient test",
-    brand.partner, "", `Hi ${report.name},`, intro, "",
-    `SGT username: ${player.name}`, setup ? `GSPro / SGT setup number: ${setup}` : `Find your setup number: ${official}/login`,
-    `Handicap: ${handicap}${verified?.handicap ? ` (${handicapHint})` : ""}`, verified?.venue && `Preferred facility: ${verified.venue}`, "Keep this email handy for your next simulator session.",
-    `Your profile: ${profile}`, "",
-    "CHAMPIONSHIP AT A GLANCE",
-    `${completed} of ${courses.length} standard rounds completed. ${qualification}`,
-    `Nett championship: ${rankText(report.net, completed)}. Scratch championship: ${rankText(report.gross, completed)}.`, "",
-    ...(highlightedCards.length ? [resultsHeading.toUpperCase(), recapNote, ...highlightedCards.flatMap((card) => [
-      `${cardLabel(card)} / ${card.course}: ${report.score(card, "net")} nett | ${report.score(card, "gross")} gross`, cardDetails(card), roundHref(card.tournament),
-    ]), ""] : []),
-    ...(show("performance") && stats.length ? ["YOUR GAME IN NUMBERS", ...stats.map((stat) => `${stat.label}: ${stat.value} (${stat.scope})`), completed ? split.join(" · ") : "", ""] : []),
-    ...(show("prizes") ? ["THE PRIZE RACE", "Round leaders are reference results, not series prize positions.", ...prizeText.map((prize) => `${prize.label} | ${prize.prize} | ${prize.value}`), ""] : []),
-    ...(show("league") ? ["AROUND THE LEAGUE", news.join(" · "), s.options.announcement, leagueNote,
-      ...(s.net.length ? ["SGT nett top three", ...podium(s.net)] : []),
-      ...(s.gross.length ? ["SGT scratch top three", ...podium(s.gross)] : []),
-      ...(!s.net.length && !s.gross.length ? ["Series rankings not yet published by SGT."] : []), ""] : []),
-    ...(show("facility") && spotlight ? [`FACILITY SPOTLIGHT | ${spotlight.name} · ${spotlight.place}`, `Booking: ${spotlight.url}`, ""] : []),
-    ...(show("courses") ? ["YOUR STANDARD ROUNDS", "Play in any order. The bonus event is separate.", ...courses.flatMap((course) => [courseText(course), roundHref(course.tournament)]), ""] : []),
-    "WHAT'S NEXT", next, `${available} remaining available. ${daysLeft} days to the closing date.`,
-    `Scheduled close: ${weeklyDay(s.closes)} (Brisbane). Check SGT for the exact closing time.`,
-    `Competition stats: ${target}`, `Find a simulator: ${venues}`, "", source,
-    "Crossodog Golf League | Your Game. Your League.", `Event hub: ${href(CGL_SUMMER_SWING_PATH)}`,
-    instagram && `Instagram: ${instagram}`,
-    `Competition entrant update. Replies and preferences: ${siteConfig.email}.`,
+  const text = textLines([
+    "THE CGL WEEKLY", brand.title + " | Edition " + week + " | " + period, test && "Single-recipient test", brand.partner, "",
+    "Hi " + report.name + ",", report.intro, "",
+    "YOUR PLAYER DETAILS", ...credentials.map(([label,value]) => label + ": " + value),
+    !setup && setupNote,
+    verified?.handicapAt && handicap && "CGL handicap checked " + weeklyTimestamp(verified.handicapAt), playing, "Player profile: " + profile, "",
+    "CHAMPIONSHIP PROGRESS", ...progress.map(([label,value]) => label + ": " + value), qualification, "",
+    ...(!personal.length ? [] : ["YOUR SUMMER SWING RESULTS SO FAR",
+      s.issue.week > 1 && report.weekKnown && (newCards.length ? newCards.length + " results recorded since your last update." : "No new results recorded this edition."),
+      ...[...personal].sort((a,b) => (a.round ?? 99) - (b.round ?? 99)).map((card) => labelCard(card) + " | " + card.course + ": " + report.score(card,"net") + " nett | " + report.score(card,"gross") + " gross | " + cardMeta(card)),
+      ...scoreRows.flatMap((holes, index) => [index === 0 ? cardTitle : "", "Hole: " + holes.map((hole) => hole.hole).join(" "),
+        ...(["par", "gross", "net"] as const).map((key) => key + ": " + holes.map((hole) => hole[key]).join(" ") + " | " + holes.reduce((sum,hole) => sum + hole[key],0))]), ""]),
+    ...(show("performance") && stats.length ? ["YOUR GAME IN NUMBERS", ...stats.map((stat) => stat.label + ": " + stat.value + " | " + statsMeta(stat)), split, ""] : []),
+    ...(show("prizes") ? ["THE PERSONAL PRIZE RACE", "Distance results shown are round references, not series prize positions.",
+      ...prizeText.map((prize) => [prize.title, prize.award, prize.detail, prize.leader, prize.top].filter(Boolean).join(lineBreak)), ""] : []),
+    ...(show("league") ? ["AROUND THE LEAGUE", news, highlights, s.options.announcement,
+      ...boards.flatMap((board) => [board.label, ...leaders(board).map((entry) => (entry.position ? weeklyOrdinal(entry.position) : entry.completed + "/4 rounds") + " | " + entry.name + " | " + entry.value)]),
+      "Complete live leaderboard: " + target, ""] : []),
+    ...(show("facility") ? [spotlight && "FACILITY SPOTLIGHT | " + spotlight.name + " | " + spotlight.place,
+      "Book your simulator directly with a participating host.", ...CGL_SUMMER_SWING_HOSTS.map((host) => host.name + " | " + host.place + " | " + host.url), ""] : []),
+    ...(show("courses") ? ["YOUR SUMMER SWING CHECKLIST", "Play in any order.",
+      ...courses.map((course) => course.course + " | " + course.status + (course.card ? " | " + report.score(course.card,"net") + " nett" : "") + courseWindow(course)), ""] : []),
+    "YOUR NEXT MOVE", next, "Competition closes: " + deadline, countdown,
+    report.preferredVenue && "Book at " + report.preferredVenue.name + ": " + report.preferredVenue.url,
+    "", source, "Crossodog Golf League | Your Game. Your League.", "Contact CGL: " + siteConfig.email, "Email preferences and opt-out: " + signupHelp,
   ]);
 
-  const table = (body: string) => `<table ${rows}>${body}</table>`;
-  const section = (n: string, heading: string, body: string) => `<tr><td class="pad" bgcolor="#ffffff" style="padding:22px 28px;border-top:1px solid #d7e1d8;color:#172e25">
-<div style="font:700 11px/1.4 ${font};letter-spacing:2px;color:#456553">${n} / THE CGL WEEKLY</div>
-<h2 style="margin:4px 0 12px;color:${brand.ink};font:700 25px/1.12 ${font};letter-spacing:-.4px">${e(heading)}</h2>${body}</td></tr>`;
-  const p = (value: string) => `<p style="margin:8px 0;line-height:1.5">${e(value)}</p>`;
-  const link = (label: string, url: string) => `<a href="${e(url)}" style="color:#174f38;text-decoration:underline;font-weight:bold">${e(label)}</a>`;
-  const button = (label: string, url: string) => `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:12px 0"><tr><td bgcolor="${brand.accent}" style="mso-padding-alt:11px 15px"><a href="${e(url)}" style="display:inline-block;padding:11px 15px;color:#122a20;font-weight:bold;text-decoration:none">${e(label)} &rarr;</a></td></tr></table>`;
-  const tile = (value: string, label: string, hint = "") => `<td width="50%" bgcolor="${brand.tint}" style="vertical-align:top;padding:12px;border:2px solid #fff;color:${brand.ink}">
-<div style="font:700 11px/1.4 ${font};letter-spacing:.9px;text-transform:uppercase">${e(label)}</div><div style="font:700 24px/1.15 ${font};margin:4px 0">${e(value)}</div>
-${hint ? `<div style="font-size:12px;color:#3d5849">${e(hint)}</div>` : ""}</td>`;
-  const progress = `<table ${rows} aria-hidden="true"><tr>${courses.map((_, i) =>
-    `<td width="16%" height="10" bgcolor="${i < completed ? brand.ink : "#cad6c9"}" style="border-right:3px solid #fff;font-size:0;line-height:0">&nbsp;</td>`).join("")}</tr></table>`;
-  const tiles = stats.map((stat, i) => i % 2 === 0 ? `<tr>${tile(stat.value, stat.label, stat.scope)}${stats[i + 1] ? tile(stats[i+1].value, stats[i+1].label, stats[i+1].scope) : '<td width="50%"></td>'}</tr>` : "").join("");
-  const splitPaint = ["#14533e","#36775a","#91a78b","#c09c43","#7b4c38"];
-  const splitTotal = bands.reduce((sum, count) => sum + count, 0);
-  const html = `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light"><title>${e(subject)}</title>
-<style>@media screen and (max-width:480px){.pad{padding-left:16px!important;padding-right:16px!important}.mast{font-size:40px!important}.mini{font-size:12px!important}}</style></head>
-<body style="margin:0;background:${brand.paper};font:15px/1.5 ${font};color:#172e25">
+  const table = (body: string, decorative = true) => `<table ${decorative ? 'role="presentation" ' : ""}${attrs}>${body}</table>`;
+  const link = (label: string, url: string) => `<a href="${e(url)}" style="color:#174f38;font-weight:bold;text-decoration:underline">${e(label)}</a>`;
+  const button = (label: string, url: string) => `<p style="margin:15px 0 4px"><a href="${e(url)}" style="display:inline-block;background:${brand.accent};color:#17291f;padding:10px 14px;font-weight:bold;text-decoration:none">${e(label)} &rarr;</a></p>`;
+  const p = (value: string) => `<p style="margin:7px 0 10px">${e(value)}</p>`;
+  const note = (value: string) => `<span style="font-size:12px;line-height:1.4">${e(value)}</span>`;
+  const cap = (value: string, color: string) => `<div style="font:700 11px/1.4 ${font};letter-spacing:1.4px;text-transform:uppercase;color:${color}">${e(value)}</div>`;
+  const section = (tag: string, title: string, body: string, theme: "paper" | "dark" | "neutral" = "neutral") => {
+    const dark = theme === "dark", bg = dark ? brand.ink : theme === "paper" ? brand.tint : "#ffffff";
+    return `<tr><td class="pad" bgcolor="${bg}" style="padding:21px 26px;border-top:1px solid #d5e2d6;color:${dark ? "#f4f6ed" : "#192f25"}">${cap(tag,dark ? brand.accent : "#405f4e")}<h2 style="font-size:25px;letter-spacing:-.5px;line-height:1.13;margin:4px 0 11px;color:${dark ? "#ffffff" : brand.ink}">${e(title)}</h2>${body}</td></tr>`;
+  };
+  const cell = (body: string, header = false, align = "left") => `<${header ? 'th scope="col"' : "td"} align="${align}" style="padding:7px 5px;border-bottom:1px solid #d4e1d4;vertical-align:top">${body}</${header ? "th" : "td"}>`;
+  const row = (...cols: string[]) => "<tr>" + cols.join("") + "</tr>";
+  const sectionResults = (cards: WeeklyCard[], title: string) => cards.length ? `<h3 style="font-size:16px;margin:13px 0 5px">${e(title)}</h3>` +
+    table(row(cell("Course",true),cell("Nett",true,"right"),cell("Gross",true,"right")) + cards.map((card) => row(
+      cell(link(card.course,eventLink(card.tournament)) + "<br>" + note(labelCard(card) + " | " + cardMeta(card))),
+      cell("<strong>" + e(report.score(card,"net")) + "</strong>",false,"right"),cell(e(report.score(card,"gross")),false,"right"),
+    )).join(""), false) : "";
+  const scoreTable = scoreRows.map((holes) => `<table ${attrs} class="holes" style="font-size:12px;text-align:center;margin:6px 0">` +
+    row(cell("Hole",true), ...holes.map((hole) => cell(String(hole.hole),true,"center")), cell(holes[0].hole <= 9 ? "Out" : "In",true,"center")) +
+    (["par","gross","net"] as const).map((key) => row(cell({par:"Par",gross:"Gross",net:"Nett"}[key]), ...holes.map((hole) => cell(String(hole[key]),false,"center")),
+      cell(String(holes.reduce((sum,hole) => sum + hole[key],0)),false,"center"))).join("") + "</table>").join("");
+  const progressBar = table(row(...courses.map((_,index) => `<td width="${100 / courses.length}%" height="8" bgcolor="${index < completed ? brand.ink : "#bbccbf"}" style="border-right:3px solid ${brand.tint};font-size:0;line-height:0">&nbsp;</td>`)));
+  const venues = CGL_SUMMER_SWING_HOSTS.map((host) => row(cell(link(host.name,host.url)),cell(e(host.place) + (host.address ? "<br>" + note(host.address) : "")))).join("");
+  const beforeScores = s.issue.week > 1 && report.weekKnown ? p(newCards.length ? newCards.length + " results newly recorded in this edition." : "No new results recorded this edition.") : "";
+  const hot = report.highlight;
+  const hotTies = hot && report.event(hot)?.net.filter((entry) => entry.position === hot.nettRank).length;
+  const bandColours = ["#92b97d","#bcdb94","#f5efd7","#ebc650","#c1936a"];
+  const statsBar = totalHoles ? table(row(...bands.flatMap((value,index) => value ? [`<td height="9" width="${Math.round(100 * value / totalHoles)}%" bgcolor="${bandColours[index]}" style="font-size:0;line-height:0">&nbsp;</td>`] : []))) : "";
+  const html = `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${e(subject)}</title>
+<style>@media screen and (max-width:480px){.pad{padding-left:14px!important;padding-right:14px!important}.mast{font-size:37px!important}.holes td,.holes th{padding:5px 2px!important}}</style></head>
+<body style="margin:0;background:${brand.paper};font:15px/1.48 ${font};color:#192f25">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${e(preheader)}</div>
-<table ${rows} bgcolor="${brand.paper}"><tr><td align="center" style="padding:12px 6px">
-<!--[if mso]><table role="presentation" width="624" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
-<table ${rows} style="max-width:624px;text-align:left">
-<tr><td class="pad" bgcolor="${brand.ink}" style="padding:24px 28px;color:#fff;border-bottom:5px solid ${brand.accent}">
-<table ${rows}><tr><td><img src="${logo}" alt="Crossodog Golf League" width="104" style="width:104px;height:auto;background:#fff;display:block;border:0"></td><td align="right" style="color:${brand.accent};font:700 12px/1.4 ${font};letter-spacing:1px">WEEK ${week}${test ? "<br>TEST EDITION" : ""}</td></tr></table>
-<h1 class="mast" style="font:800 51px/.98 ${font};letter-spacing:-2.5px;margin:22px 0 7px;color:#fff">The CGL Weekly</h1>
-<div style="font-size:20px;font-weight:bold;color:${brand.accent}">${e(brand.title)}</div>
-<div style="margin:4px 0;color:#e9f1e8;font-size:13px">${e(period)} &middot; Brisbane${brand.partner ? `<br>${e(brand.partner)}` : ""}</div>
+<table role="presentation" ${attrs} bgcolor="${brand.paper}"><tr><td align="center" style="padding:8px 4px">
+<!--[if mso]><table role="presentation" width="624" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
+<table role="presentation" ${attrs} style="max-width:624px;text-align:left">
+<tr><td class="pad" bgcolor="${brand.ink}" style="padding:22px 26px 26px;border-bottom:5px solid ${brand.accent};color:#fff">
+${table(row(`<td><img src="${logo}" width="107" alt="Crossodog Golf League" style="width:107px;max-width:100%;height:auto;display:block;background:#fff;border:0"></td><td align="right">${cap("Edition " + week,brand.accent)}${note(period)}${test ? "<br>" + note("Test edition") : ""}</td>`))}
+<h1 class="mast" style="font-size:51px;line-height:.98;letter-spacing:-2px;margin:22px 0 6px;color:#fff">The CGL Weekly</h1><strong style="color:${brand.accent};font-size:19px">${e(brand.title)}</strong>${brand.partner ? "<br>" + note(brand.partner) : ""}
 </td></tr>
-${section("01", `Hi ${report.name},`, p(intro) + table(`<tr>${tile(player.name, "SGT username")}${tile(handicap, "Handicap", handicapHint)}</tr><tr>${tile(setup ?? "Find in SGT", "GSPro / SGT setup number", setup ? "Keep this email handy at the simulator" : "My Profile > Connect to GSPro")}${tile(verified?.venue ?? "See host venues", "Simulator facility")}</tr>`) + button("View my player profile", profile) + (!setup ? link("Open SGT to retrieve your number", `${official}/login`) : ""))}
-${section("02", "Championship at a glance", `<div style="font:800 42px/1.1 ${font};letter-spacing:-1.5px;color:${brand.ink}">${completed} / ${courses.length}</div><strong>Standard rounds complete</strong>` + p(qualification) + progress +
-table(`<tr>${tile(rankText(report.net, completed), "Overall nett")}${tile(rankText(report.gross, completed), "Overall scratch")}</tr>`) + p(`${courses.length - completed} standard rounds remaining. Your best four count; bonus rounds are separate.`))}
-${highlightedCards.length ? section("03", resultsHeading, (recapNote ? p(recapNote) : "") + highlightedCards.map((card) =>
-  `<div style="padding-top:12px;margin-top:9px;border-top:1px solid #cedbce"><div style="font:700 11px/1.5 ${font};letter-spacing:1px;color:#456553;text-transform:uppercase">${e(cardLabel(card))}</div>
-<div style="font:bold 19px/1.22 ${font};margin:2px 0 6px">${link(card.course, roundHref(card.tournament))}</div>` +
-table(`<tr>${tile(report.score(card, "net"), "Nett")}${tile(report.score(card, "gross"), "Gross")}</tr>`) + (cardDetails(card) ? p(cardDetails(card)) : "") + "</div>").join("")) : ""}
-${show("performance") && stats.length ? section("04", "Your game in numbers", table(tiles) + (splitTotal > 0 ?
-  `<p style="margin:12px 0 4px"><strong>Gross scoring mix</strong> &middot; ${splitTotal} standard holes</p>
-<table ${rows} aria-hidden="true"><tr>${bands.map((value,i) => value ? `<td width="${Math.round(value*100/splitTotal)}%" height="10" bgcolor="${splitPaint[i]}" style="font-size:0;line-height:0">&nbsp;</td>` : "").join("")}</tr></table><p style="font-size:12px;margin:4px 0">${e(split.join(" · "))}</p>` : "")) : ""}
-${show("prizes") ? section("05", "The prize race", p("Round leaders are reference results, not series prize positions.") + table(prizeText.map((line) =>
-  `<tr><td style="padding:9px 0;border-bottom:1px solid #e1e8de"><strong>${e(line.label)}</strong><span style="color:#456553"> &middot; ${e(line.prize)}</span><br>${e(line.value)}</td></tr>`).join("")) + button("View standings and prize stats", target)) : ""}
-${show("league") ? section("06", "Around the league", p(news.join(" · ")) + (s.options.announcement ? p(s.options.announcement) : "") +
-  (s.net.length ? `<strong>SGT nett top three</strong>${podium(s.net).map(p).join("")}` : "") +
-  (s.gross.length ? `<strong>SGT scratch top three</strong>${podium(s.gross).map(p).join("")}` : "") +
-  p(!s.net.length && !s.gross.length ? "Series rankings are not yet published by SGT." : leagueNote)) : ""}
-${show("facility") && spotlight ? section("07", "Facility spotlight",
-  `<table ${rows} bgcolor="${brand.tint}"><tr><td width="105" style="padding:12px"><img src="${href(`/cgl/summer-swing-${spotlight.artwork}.webp`)}" alt="${e(spotlight.name)}" width="104" style="width:104px;height:auto;display:block;border:0"></td>
-<td style="padding:12px;color:${brand.ink}"><strong>${e(spotlight.name)}</strong><br>${e(spotlight.place)}<br>${link("Book directly", spotlight.url)}</td></tr></table>`) : ""}
-${show("courses") ? section("08", "Your standard rounds", p("Play in any order. Bonus rounds do not count toward the minimum.") + table(courses.map((course) =>
-  `<tr><td style="padding:8px 0;border-bottom:1px solid #e1e8de"><span style="font-weight:bold">R${course.round}</span> &nbsp;${link(course.course, roundHref(course.tournament))}<br><span class="mini" style="color:#456553;font-size:13px">${e(course.status)}${course.card ? ` · ${e(report.score(course.card, "net"))} nett` : ""} · ${e(weeklyDay(course.from))} to ${e(weeklyDay(course.to))}</span></td></tr>`).join(""))) : ""}
-${section("09", "What's next?", `<strong style="font-size:19px">${e(next)}</strong>` + p(`${available} remaining available · ${daysLeft} days to the closing date`) +
-p(`Scheduled close: ${weeklyDay(s.closes)} (Brisbane). SGT lists the exact event closing time.`) + (available ? button("Find a simulator facility", venues) : link("Follow the official results", target)))}
-<tr><td class="pad" bgcolor="#edf1e9" style="padding:20px 28px;color:#385345;font-size:13px">
-<img src="${logo}" width="88" alt="Crossodog Golf League" style="width:88px;height:auto;background:#fff;display:block;border:0">
-<p><strong>Your Game. Your League.</strong><br>${e(source)}</p>
-${link("CGL website", site)} &middot; ${link("Summer Swing", href(CGL_SUMMER_SWING_PATH))}${instagram ? ` &middot; ${link("Instagram", instagram)}` : ""} &middot; ${link("Contact CGL", `mailto:${siteConfig.email}`)}
-<p>Competition entrant update, not a marketing subscription. Contact CGL to manage your competition email preferences.</p>
-</td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
+${section("The clubhouse opener","Hi " + report.name + ",",p(report.intro))}
+${section("The sim-ready strip","Your player details",table(credentials.map(([label,value]) => row(cell(e(label)),cell(`<strong style="font-size:${label === "GSPro connection number" ? 20 : 15}px;overflow-wrap:anywhere">${e(value)}</strong>`,false,"right"))).join("")) +
+  (setup ? "" : p(setupNote)) +
+  (verified?.handicapAt && handicap ? note("CGL handicap checked " + weeklyTimestamp(verified.handicapAt)) : "") + button("Explore your player profile",profile), "paper")}
+${hot ? section(hot.round === null ? "Round 7 spotlight" : "The score to remember", hot.course,
+  `<div style="font-size:42px;font-weight:bold;color:${brand.accent};line-height:1.05">${e(report.score(hot,"net"))} nett</div>` +
+  p([hot.nettRank ? (hotTies && hotTies > 1 ? "Tied " : "") + rankText(hot.nettRank, report.event(hot)?.net.length) + " on the round nett board" : "", playing].filter(Boolean).join(lineBreak)), "dark") : ""}
+${section("The chase for four","Championship progress",progressBar + table(row(...progress.map(([label,value]) =>
+  '<td style="padding:11px 6px 0 0;vertical-align:top">' + cap(label,"#405f4e") + '<strong style="font-size:18px">' + e(value) + '</strong></td>'))) + p(qualification),"paper")}
+${personal.length ? section("The scorebook","Your Summer Swing results so far",beforeScores + sectionResults([...personal].sort((a,b) => (a.round ?? 7) - (b.round ?? 7)),"Completed rounds") + (scoreTable ? '<h3 style="margin:17px 0 4px;font-size:15px">' + e(cardTitle) + '</h3>' + scoreTable +
+    note("Whole round | " + report.score(latest!,"net") + " nett | " + report.score(latest!,"gross") + " gross") : "")) : ""}
+${show("performance") && stats.length ? section("The numbers lab","Your game in numbers",table(stats.map((stat) => row(
+  '<td style="vertical-align:top;padding:7px 2px;border-bottom:1px solid #507363"><strong>' + e(stat.label) + '</strong><br>' + note(statsMeta(stat)) + '</td>',
+  '<td align="right" style="padding:7px 2px;border-bottom:1px solid #507363;color:' + brand.accent + ';font-size:21px;font-weight:bold">' + e(stat.value) + '</td>'
+)).join("")) + (statsBar ? p(split) + statsBar : ""), "dark") : ""}
+${show("prizes") ? section("The hardware","The personal prize race",note("Distance results are round references, not series prize positions.") + table(prizeText.map((prize) =>
+  row(cell(`<strong>${e(prize.title)}</strong><br>${note(prize.award)}${[prize.detail, prize.leader, prize.top].filter(Boolean).map((value) => "<br>" + e(value)).join("")}`))).join(""))) : ""}
+${show("league") ? section("The wire","Around the league",p(news) + (highlights ? p(highlights) : "") + (s.options.announcement ? p(s.options.announcement) : "") +
+  p("Ranked after four rounds. Unranked totals show scores played so far.") + boards.map((board) => '<h3 style="font-size:16px;margin:16px 0 4px">' + e(board.label) + '</h3>' + table(
+    row(cell("Pos",true),cell("Player",true),cell("To par",true,"right")) +
+    leaders(board).map((entry) => row(cell(entry.position ? weeklyOrdinal(entry.position) : entry.completed + "/4"),cell(entry.playerRef === player.ref ? "<strong>" + e(entry.name) + " (you)</strong>" : e(entry.name)),
+      cell(e(entry.value),false,"right"))).join(""),false)).join("") + button("View full leaderboard",target), "paper") : ""}
+${show("facility") ? section("Where to play","Your host facilities",(spotlight ? table(row(
+  `<td width="120" style="padding:5px 10px 5px 0"><img src="${site}/cgl/summer-swing-${spotlight.artwork}.webp" width="112" alt="${e(spotlight.name)} logo" style="width:112px;max-width:100%;height:auto;display:block;border:0"></td>`,
+  `<td>${cap("This week's spotlight","#405f4e")}<strong>${e(spotlight.name)}</strong><br>${e(spotlight.place)}${spotlight.address ? "<br>" + note(spotlight.address) : ""}</td>`
+)) : "") + p("Book your simulator directly with a participating host.") + table(venues,false)) : ""}
+${show("courses") ? section("Seven courses. Your order.","Your Summer Swing checklist",p("Play the available courses in any order.") +
+  table(row(cell("Course",true),cell("Status",true),cell("Nett",true,"right")) + courses.map((course) =>
+    row(cell(e(course.course) + (course.bonus ? "<br>" + note("Round 7") : "") + (courseWindow(course) ? "<br>" + note(courseWindow(course).slice(3)) : "")),
+      cell(course.status === "Completed" ? "<strong>Completed</strong>" : e(course.status)),cell(course.card ? e(report.score(course.card,"net")) : "&ndash;",false,"right"))).join(""),false)) : ""}
+${section("The finish line","Your next move",p(next) + '<strong style="font-size:19px;color:' + brand.accent + '">Competition closes: ' + e(deadline) + '</strong>' +
+  (countdown ? "<br>" + note(countdown) : "") + (report.playingNext.length && (report.preferredVenue ?? (show("facility") ? spotlight : undefined)) ?
+    button(report.preferredVenue ? "Book at " + report.preferredVenue.name : "Book your next simulator session",(report.preferredVenue ?? spotlight)!.url) : ""), "dark")}
+<tr><td class="pad" bgcolor="${brand.paper}" style="padding:16px 26px;color:#385345;font-size:13px"><strong>Crossodog Golf League | Your Game. Your League.</strong>
+${p(source)}${link("Contact CGL","mailto:" + siteConfig.email)} &middot; ${link("Email preferences or opt-out",signupHelp)}</td></tr>
+</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
   return { subject, preheader, html, text };
 }

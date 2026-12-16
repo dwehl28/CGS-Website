@@ -1,8 +1,9 @@
 import { CglApiError, cglApiFailure, getCglAdminActor, readCglBody, verifyCglOrigin } from "@/lib/cgl-platform";
-import { configuredWeeklyTest, queueCglWeeklyRetry, sendCglWeeklyTest, weeklyPreview, writeCglWeeklySettings } from "@/lib/cgl-weekly-server";
+import { configuredWeeklyTest, manualWeeklyDelivery, queueCglWeeklyRetry, sendCglWeeklyTest, weeklyPreview, writeCglWeeklySettings } from "@/lib/cgl-weekly-server";
 import { weeklyOptions } from "@/lib/cgl-weekly";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 90;
 const headers = { "Cache-Control": "no-store" };
 
 async function weeklyAdmin(request: Request) {
@@ -26,6 +27,14 @@ export async function POST(request: Request) {
   try {
     verifyCglOrigin(request);
     const actor = await weeklyAdmin(request), value = await readCglBody(request);
+    if (value.action === "review_one_off" || value.action === "send_one_off") {
+      if (actor.role !== "super_admin") throw new CglApiError("Super administrator access is required.",403);
+      if (value.action === "review_one_off") return Response.json(await manualWeeklyDelivery(),{headers});
+      if (value.approved !== true || typeof value.week !== "string" || typeof value.expires !== "number" ||
+        !Number.isSafeInteger(value.expires) || typeof value.token !== "string")
+        throw new CglApiError("Review and approve the exact current audience first.",409);
+      return Response.json(await manualWeeklyDelivery({week:value.week,expires:value.expires,token:value.token}),{headers});
+    }
     if (value.action === "test") {
       const config = actor.role === "super_admin" ? configuredWeeklyTest() : null;
       if (!config || value.player !== config.playerRef) throw new CglApiError("No current test approval for this selection.",409);

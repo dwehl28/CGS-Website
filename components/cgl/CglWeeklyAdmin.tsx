@@ -15,6 +15,8 @@ export default function CglWeeklyAdmin({ token }: { token: string }) {
   const [version, refresh] = useState(0);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [sendPlan, setSendPlan] = useState<CglRow>({});
+  const [approveBatch, setApproveBatch] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -83,8 +85,49 @@ export default function CglWeeklyAdmin({ token }: { token: string }) {
     finally {setSaving(false);}
   }
 
+  async function oneOff(send: boolean) {
+    if (send && !approveBatch) return;
+    setSaving(true);
+    setNotice("");
+    setApproveBatch(false);
+    try {
+      const post = async (payload: CglRow) => {
+        const response = await fetch("/api/cgl/admin/weekly-email", {
+          method:"POST", headers:{"Content-Type":"application/json",...(token ? {Authorization:`Bearer ${token}`} : {})},
+          body:JSON.stringify(payload),
+        });
+        if (!response.ok) throw new Error("The one-off delivery could not be confirmed.");
+        return row(await response.json());
+      };
+      if (!send) {
+        const plan = await post({action:"review_one_off"});
+        setSendPlan(plan.status === "review" ? plan : {});
+        setNotice(plan.status === "review" ? "Review the recipient totals and preview before sending." :
+          plan.status === "not_configured" ? "One-off sending requires the production sender and delivery ledger." : "No current audience is ready.");
+        return;
+      }
+      let accepted = 0, failed = 0;
+      const limit = Math.ceil(Number(sendPlan.pending) / 8);
+      for (let n = 0; n < limit; n++) {
+        const outcome = await post({action:"send_one_off",approved:true,week:sendPlan.week,expires:sendPlan.expires,token:sendPlan.token});
+        if (outcome.status === "complete") break;
+        if (outcome.status !== "processed") throw new Error(`Stopped after ${accepted} accepted. The current audience or edition changed; review it again.`);
+        accepted += Number(outcome.sent);
+        failed += Number(outcome.failed);
+        setNotice(`${accepted} accepted by Resend so far. ${failed} need review.`);
+        if (outcome.remaining === 0) break;
+      }
+      setNotice(`One-off send: ${accepted} accepted by Resend; ${failed} need review. Automatic sending was not changed.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Delivery was not confirmed. Check the ledger before retrying.");
+    } finally {
+      if (send) { setSendPlan({}); refresh((value) => value + 1); }
+      setSaving(false);
+    }
+  }
+
   const draft = row(data.draft), players = rows(data.players), settings = row(data.settings);
-  const issue = row(data.issue), audience = row(data.audience);
+  const issue = row(data.issue), audience = row(data.audience), completeness = row(data.completeness);
   return <section className={s.notice} aria-label="The CGL Weekly">
     <h3>The CGL Weekly</h3>
     <p><strong>{data.status === "enabled" ? "Automatic sending is enabled." : "Automatic sending is off."}</strong>{" "}
@@ -103,6 +146,16 @@ export default function CglWeeklyAdmin({ token }: { token: string }) {
       <p>Week {str(issue.week)} · SGT source checked {date(data.synced,true)} (Brisbane).
         {" "}Private setup numbers are not shown in this preview.</p>
       <p>{audience.matched === undefined ? "Recipient coverage cannot be verified." : `${str(audience.matched)} of ${str(audience.registered)} registered SGT entrants match a usable contact.`}</p>
+      <details open>
+        <summary>Data completeness for the selected player</summary>
+        <p><strong>{completeness.blocked ? "Delivery blocked for this player" : "Review before delivery"}</strong>
+          {" | "}{completeness.setupReady ? "GSPro setup number verified (not shown)" : "GSPro setup number not cleared"}
+          {" | "}{completeness.hasPerformance ? "Completed scorecards available" : "No completed scorecard yet"}</p>
+        {Array.isArray(completeness.issues) && <ul>
+          {completeness.issues.map((item) => <li key={String(item)}>{String(item)}</li>)}
+        </ul>}
+        <p>Use CGL Members and the existing SGT verification workflow to resolve account or handicap issues. Optional missing stats do not block delivery.</p>
+      </details>
       <details>
         <summary>Review recipient matches and delivery</summary>
         <ul>{players.map((player) => <li key={str(player.ref)}>{str(player.name)}: {player.matched ? "matched" : "not in eligible contact roster"}</li>)}</ul>
@@ -116,10 +169,20 @@ export default function CglWeeklyAdmin({ token }: { token: string }) {
         <p><strong>Subject:</strong> {str(draft.subject)}</p>
         <button type="button" aria-pressed={width===624} onClick={() => setWidth(624)}>Desktop preview</button>{" "}
         <button type="button" aria-pressed={width===390} onClick={() => setWidth(390)}>Mobile preview</button>
-        {data.testReady === true && !selection.week && <button type="button" disabled={saving} onClick={() => void sendTest()}>Send to approved test inbox</button>}
+        {data.testReady === true && !selection.week && <button type="button" disabled={saving || completeness.blocked === true} onClick={() => void sendTest()}>Send to approved test inbox</button>}
         <iframe title="The CGL Weekly email preview" srcDoc={str(draft.html)} sandbox="" width={width} height="640" style={{display:"block",maxWidth:"100%",marginTop:12,border:0}} />
         <details><summary>Plain-text email</summary><pre style={{whiteSpace:"pre-wrap"}}>{str(draft.text)}</pre></details>
       </> : <p>Select a matched player to preview the edition.</p>}
+      <details>
+        <summary>Send the latest edition once</summary>
+        <p>One-off delivery uses the existing ledger. It never enables the Monday schedule or resends a previously attempted recipient.</p>
+        <button type="button" disabled={saving} onClick={()=>void oneOff(false)}>Review one-off audience</button>
+        {sendPlan.status === "review" && <>
+          <p>{str(sendPlan.pending)} ready to send; {str(sendPlan.excluded)} excluded; {Number(sendPlan.eligible) - Number(sendPlan.pending)} already attempted for the edition starting {date(sendPlan.week)}.</p>
+          <label><input type="checkbox" checked={approveBatch} onChange={(event)=>setApproveBatch(event.target.checked)} /> Send this edition to the reviewed recipients only</label>
+          <button type="button" disabled={saving || !approveBatch || Number(sendPlan.pending) === 0} onClick={()=>void oneOff(true)}>Send once</button>
+        </>}
+      </details>
       <details>
         <summary>Manage the next issue</summary>
         <form onSubmit={save}>

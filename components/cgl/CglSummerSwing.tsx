@@ -25,7 +25,7 @@ const hosts = CGL_SUMMER_SWING_HOSTS;
 const steps = [
   ["Confirm your entry", "Ask your host how to enter the official SGT events."],
   ["Book a simulator", "Book a bay directly with a participating venue."],
-  ["Play four or more", "Play up to six solo rounds in any order. Your best four count."],
+  ["Play four or more", "Play up to seven solo rounds in any order, including DPC Pebble. Your best four count."],
   ["Follow the scores", "Check the series table, scorecards and stats in the live centre."],
 ];
 const prizes = [
@@ -87,7 +87,7 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
           <div className={s.heroTitle}>
             <p className={s.heroStatus}><i />{status} <span>{start} &ndash; {end} &middot; AEST</span></p>
             <h1 id="summer-title" aria-label={`${CGL_SUMMER_SWING_NAME} Series`}>Summer <em>Swing</em><span>Series</span></h1>
-            <p className={s.lede}>Six courses. Four scores. One summer champion.</p>
+            <p className={s.lede}>Seven courses. Four scores. One summer champion.</p>
             <div className={s.actions}>
               <Link href={CGL_SUMMER_SWING_STANDINGS} className={s.primary}>View leaderboards <ArrowRight size={18} aria-hidden="true" /></Link>
               <Link href={CGL_SUMMER_SWING_COMPETITION_STATS} className={s.heroLink}>Competition stats <ArrowUpRight size={16} aria-hidden="true" /></Link>
@@ -102,7 +102,7 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
       </section>
 
       <div className={`${layout.wide} ${s.facts}`} aria-label="Competition at a glance">
-        <div><strong>06</strong><span>Individual rounds</span></div>
+        <div><strong>07</strong><span>Individual rounds</span></div>
         <div><strong>04</strong><span>Best scores count</span></div>
         <div><strong>{String(hosts.length).padStart(2, "0")}</strong><span>Host venues</span></div>
         <div><strong>05</strong><span>Championship categories</span></div>
@@ -119,8 +119,8 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
 
       <section id="summer-courses" className={`${layout.wide} ${s.section}`}>
         <div className={layout.intro}>
-          <div><p className={s.eyebrow}>01 / The courses</p><h2>Six destinations.<br />Your four best count.</h2></div>
-          <p className={layout.reading}>Every course is available from day one. Play them in any order, then open the official round for leaderboards, scorecards and stats.</p>
+          <div><p className={s.eyebrow}>01 / The courses</p><h2>Seven destinations.<br />Your four best count.</h2></div>
+          <p className={layout.reading}>Play the open rounds in any order. DPC Pebble counts just like the other six. Open any round to see its SGT leaderboard, scorecards and stats.</p>
         </div>
         {officialFourth?.course_name ? <p className={s.scheduleNote}><strong>Official SGT draw:</strong> Round 4 is {officialFourth.course_name}. The series closes {end} (Brisbane time). Use the SGT listing if earlier promotional artwork differs.</p> : null}
         {gallery.length ? (
@@ -133,9 +133,9 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
                   <Link className={`${s.round}${photo ? ` ${s.roundWithPhoto}` : ""}${photo && !photo.landscape ? ` ${s.roundPortrait}` : ""}`} href={cglSummerSwingRoundLink(round.sgt_tournament_id)}>
                     {photo ? <span className={s.roundVisual}>
                       <Image src={photo.image} alt="" fill sizes="(max-width: 500px) 92vw, (max-width: 880px) 46vw, 850px" />
-                    </span> : <span className={s.roundNumber} aria-hidden="true">{bonus ? "+" : String(index + 1).padStart(2, "0")}</span>}
+                    </span> : <span className={s.roundNumber} aria-hidden="true">{bonus ? "07" : String(index + 1).padStart(2, "0")}</span>}
                     <span className={s.roundLabel}>{round.name.replace(/^(?:Round\s+\d+|Bonus Round)\s*-\s*/i, "") || "Summer Swing"}</span>
-                    <span className={s.roundName}><small>{bonus ? "Bonus round" : `Round ${index + 1}`}</small><strong>{round.course_name || "Course to be confirmed in SGT"}</strong></span>
+                    <span className={s.roundName}><small>{bonus ? "Round 7 | Counts toward the series" : `Round ${index + 1}`}</small><strong>{round.course_name || "Course to be confirmed in SGT"}</strong></span>
                     <ArrowUpRight className={s.roundArrow} size={23} aria-hidden="true" />
                   </Link>
                 </li>

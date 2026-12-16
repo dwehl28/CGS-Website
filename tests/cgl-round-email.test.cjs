@@ -96,8 +96,9 @@ test("Summer Swing recap uses only active registered SGT accounts with unique pr
     { sgt_tour_id: 4357, sgt_tournament_id: 86496, registrations: [1, 2, 3, 4, 6].map((user_id) => ({ user_id })) },
     { sgt_tour_id: 4357, sgt_tournament_id: 88190, registrations: [{ user_id: 7 }] },
   ]);
-  assert.equal(audience.registered, 5);
-  assert.deepEqual(audience.recipients, [{ playerId: "1", email: "one@club.invalid.au", name: "Fixture golfer" }]);
+  assert.equal(audience.registered, 6);
+  assert.deepEqual(audience.recipients, [{ playerId: "1", email: "one@club.invalid.au", name: "Fixture golfer" },
+    { playerId: "7", email: "bonus@club.invalid.au", name: "Fixture player" }]);
 });
 
 test("Summer Swing preview personalises safely and distinguishes a week recap from final results", () => {

@@ -26,9 +26,16 @@ function compileModule(relative, overrides = {}) {
 }
 
 const summerSwing = compileModule("lib/cgl-summer-swing.ts");
+const live = compileModule("lib/cgl-sgt-live.ts");
+const publicSgt = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, "./cgl-sgt-live": live });
+const observations = compileModule("lib/cgl-weekly-observation.ts", {
+  "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing,
+});
 const sgt = compileModule("lib/cgl-sgt.ts", {
   "server-only": {},
   "@/lib/cgl-summer-swing": summerSwing,
+  "@/lib/cgl-sgt-public": publicSgt,
+  "@/lib/cgl-weekly-observation": observations,
   "@/lib/supabase-admin": {
     getSupabaseAdmin: () => {
       throw new Error("Database access is not expected in this unit test");
@@ -36,8 +43,6 @@ const sgt = compileModule("lib/cgl-sgt.ts", {
   },
 });
 
-const live = compileModule("lib/cgl-sgt-live.ts");
-const publicSgt = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, "./cgl-sgt-live": live });
 const profiles = compileModule("lib/cgl-sgt-player.ts", { "./cgl-sgt-live": live });
 const banner = compileModule("lib/cgl-sgt-banner.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
 const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live });
@@ -333,14 +338,14 @@ test("SGT distances use metric presentation without changing scores or short dis
   assert.equal(format(8, " pts"), "8.00 pts");
 });
 
-test("series prize cards default to the first scored standard round rather than the newest bonus event", () => {
+test("series prize cards default to the first scored round and can switch to DPC Pebble", () => {
   const bonus = { sgt_tournament_id: 88190, scorecards: [{}] };
   const first = { sgt_tournament_id: 86496, scorecards: [{}] };
   const second = { sgt_tournament_id: 86497, scorecards: [] };
   assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first]), first);
   assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first], "86497"), second);
-  assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first], "88190"), first);
-  assert.equal(summerSwing.summerSwingPrizeEvent([bonus]), undefined);
+  assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first], "88190"), bonus);
+  assert.equal(summerSwing.summerSwingPrizeEvent([bonus]), bonus);
 });
 
 test("read only the official SGT round CTP leader and reject malformed or wrong-unit summaries", () => {
