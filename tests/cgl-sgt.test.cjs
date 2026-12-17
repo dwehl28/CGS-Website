@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
+const { createElement } = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
 
 function compileModule(relative, overrides = {}) {
   const sourcePath = path.resolve(__dirname, "..", relative);
@@ -18,6 +20,7 @@ function compileModule(relative, overrides = {}) {
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2020,
         esModuleInterop: true,
+        jsx: ts.JsxEmit.ReactJSX,
       },
     }).outputText,
     sourcePath,
@@ -324,8 +327,52 @@ test("Summer Swing competition stats show verified round distances without inven
   const aligned = competition.buildSummerCompetitionMetrics({ ...data, publicStats });
   assert.equal(aligned[2].leaders[0].detail, "Hole 11");
   assert.equal(aligned[2].leaders[0].value, "6.05 m");
+  assert.equal(aligned[2].coverage, "round-leaders");
   assert.equal(aligned[3].leaders[0].value, "281.14 m");
+  assert.equal(aligned[3].coverage, "preview");
   assert.equal(aligned[4].leaders[0].value, "25.3 m");
+});
+
+test("expand the distance preview only when the published values match a uniquely identified full field", () => {
+  const registrations = ["Leader", "Runner", "Third", "Fourth"].map((user_name, index) => ({ user_name, player_ref: "p_" + String(index + 1).repeat(24) }));
+  const distances = [307.46, 302.37, 271.12, 250];
+  const event = { registrations };
+  const publicStats = { closest: null, drivingDistance: distances.slice(0, 3).map((value, index) => ({ value, name: registrations[index].user_name })), feetPuttsMade: null };
+  const build = (results) => competition.buildSummerCompetitionMetrics({
+    course: "Windaroo Lakes", event, series: false, roundStats: live.buildSgtStatCategories({ drivingDistance: results }), publicStats,
+  }).find((row) => row.key === "drive");
+  const rows = registrations.map((player, index) => ({ ...player, longest_drive: distances[index] }));
+  const full = build(rows);
+  assert.equal(full.coverage, undefined);
+  assert.deepEqual(full.leaders.map((leader) => leader.name), ["Leader", "Runner", "Third", "Fourth"]);
+  const partial = build(rows.map((row, index) => index === 3 ? { ...row, player_ref: rows[2].player_ref } : row));
+  assert.equal(partial.coverage, "preview");
+  assert.equal(partial.leaders.length, 3);
+});
+
+test("competition stats preview highlights tied leaders and exposes a uniquely labelled result list per card", () => {
+  const View = compileModule("components/cgl/CglSummerCompetitionStats.tsx", {
+    "next/link": ({ href, children }) => createElement("a", { href }, children),
+    "@/lib/cgl-sgt-live": live,
+    "@/lib/cgl-summer-competition": competition,
+    "./CglSgtLive.module.css": {},
+  }).default;
+  const leader = (name, position, value) => ({ name, key: name, playerRef: null, position, value });
+  const metrics = [
+    { key: "nett", title: "Overall Championship", metric: "Handicap / Nett", scope: "Across all rounds", leaders: [
+      leader("First golfer", 1, "-4"), leader("Another leader", 1, "-4"), leader("Third golfer", 3, "-2"), leader("Extended list entry", 4, "-1"),
+    ] },
+    { key: "drive", title: "King of the Tee", metric: "Driving distance", scope: "Windaroo Lakes", coverage: "preview", leaders: [leader("Longest", 1, "281 m")] },
+    { key: "pin", title: "Pin Hunter", metric: "Closest to the pin", scope: "Windaroo Lakes", coverage: "round-leaders", leaders: [leader("Nearest", 1, "95 cm")] },
+    { key: "putt", title: "Putting Master", metric: "Putts made distance", scope: "Windaroo Lakes", leaders: [], empty: "Pending putting stats" },
+  ];
+  const html = renderToStaticMarkup(createElement(View, { metrics, roundStats: [], course: "Windaroo Lakes", tournament: "86496" }));
+  assert.match(html, /View all results for Overall Championship \(4\)/);
+  assert.match(html, /View recorded results for King of the Tee \(1\)/);
+  assert.match(html, /View round leaders for Pin Hunter \(1\)/);
+  assert.equal([...html.matchAll(/aria-label="Tied for position 1"/g)].length, 2);
+  assert.doesNotMatch(html, /Extended list entry|results for Putting Master/);
+  assert.match(html, /Pending putting stats/);
 });
 
 test("SGT distances use metric presentation without changing scores or short distances to zero", () => {

@@ -683,7 +683,7 @@ export default function CglSgtLive({
                   <strong>{summer ? seriesRows?.length ?? 0 : filteredStandings.length} competitors</strong>
                 </header>
                 {summer ? <>
-                  <p className={s.noData}>Lowest combined score to par leads. Your best four completed rounds count, including Round 7 (DPC Pebble). Positions with fewer than four cards are provisional; four cards are still needed to qualify for prizes.</p>
+                  <p className={s.seriesNote}>Lowest combined score to par leads. Your best four completed rounds count, including Round 7 (DPC Pebble). Positions with fewer than four cards are provisional; four cards are still needed to qualify for prizes.</p>
                   {seriesRows?.length ? <div className={s.tableWrap}><table className={s.tourTable}>
                     <thead><tr><th scope="col">Pos</th><th scope="col">Player</th><th scope="col">Rounds</th><th scope="col">To par</th><th scope="col" className={s.tourDetail}>Counting scores</th></tr></thead>
                     <tbody>{seriesRows.map((entry) => <tr key={entry.playerRef}>

@@ -10,6 +10,7 @@ type Leader = { name: string; playerRef: string | null; value: string; position:
 export type CompetitionMetric = {
   key: "nett" | "scratch" | "pin" | "drive" | "putt";
   title: string; metric: string; scope: string; leaders: Leader[]; empty: string;
+  coverage?: "preview" | "round-leaders";
 };
 
 export function officialLeaders(tour: SgtRow | undefined, mode: SgtScoreMode): Leader[] {
@@ -32,7 +33,7 @@ function roundLeaders(board: SgtLeaderboardEntry[]): Leader[] {
   });
 }
 
-function statisticLeaders(category: SgtStatCategory | undefined): Leader[] {
+export function statisticLeaders(category: SgtStatCategory | undefined): Leader[] {
   if (!category) return [];
   let rank = 0;
   let previous: number | null = null;
@@ -84,20 +85,21 @@ export function buildSummerCompetitionMetrics({
   const officialPin = publicStats?.closest;
   const statsDrive = publicStats?.drivingDistance;
   const statsPutting = publicStats?.feetPuttsMade;
-  const distanceBoard = (summary: SgtPublicStatLeader[] | null | undefined, category: SgtStatCategory | undefined, unit: " ft" | " yd") => {
+  const distanceBoard = (summary: SgtPublicStatLeader[] | null | undefined, category: SgtStatCategory | undefined, unit: " ft" | " yd"): Pick<CompetitionMetric, "leaders" | "coverage"> => {
     const full = statisticLeaders(category);
-    if (!summary) return full;
+    if (!summary) return { leaders: full };
     const head = fromSgtPage(summary, unit);
     // The public Statistics tab returns a preview. Expand it only if the API agrees on the published leaders and their measurements.
     const matching = head.length > 0 && head.every((row, index) => row.playerRef && row.playerRef === full[index]?.playerRef &&
       row.metricValue !== undefined && full[index].metricValue !== undefined && Math.abs(row.metricValue - full[index].metricValue!) <= 0.011);
-    return matching && full.every((row) => row.playerRef) && new Set(full.map((row) => row.playerRef)).size === full.length ? full : head;
+    return matching && full.every((row) => row.playerRef) && new Set(full.map((row) => row.playerRef)).size === full.length ?
+      { leaders: full } : { leaders: head, coverage: "preview" };
   };
   return [
     scoring("net", "nett", "Overall Championship", "Handicap / Nett"),
     scoring("gross", "scratch", "Scratch Championship", "Scratch / Gross"),
-    { key: "pin", title: "Pin Hunter", metric: "Closest to the pin", scope: `${course} | SGT round leader`, leaders: officialPin ? fromSgtPage(officialPin, " ft", (row) => `Hole ${row.hole}`) : statisticLeaders(pin), empty: officialPin?.length === 0 ? "SGT has not recorded a qualifying shot yet." : "Waiting for verified closest-to-pin results." },
-    { key: "drive", title: "King of the Tee", metric: "Driving distance", scope: `${course} | SGT round statistic`, leaders: distanceBoard(statsDrive, drive, " yd"), empty: "Waiting for SGT driving distance results." },
-    { key: "putt", title: "Putting Master", metric: "Putts made distance", scope: `${course} | SGT per-round distance`, leaders: distanceBoard(statsPutting, putting, " ft"), empty: "Waiting for SGT putts made distance. Not a series total." },
+    { key: "pin", title: "Pin Hunter", metric: "Closest to the pin", scope: `${course} | SGT round leader`, leaders: officialPin ? fromSgtPage(officialPin, " ft", (row) => `Hole ${row.hole}`) : statisticLeaders(pin), coverage: officialPin ? "round-leaders" : undefined, empty: officialPin?.length === 0 ? "SGT has not recorded a qualifying shot yet." : "Waiting for verified closest-to-pin results." },
+    { key: "drive", title: "King of the Tee", metric: "Driving distance", scope: `${course} | SGT round statistic`, ...distanceBoard(statsDrive, drive, " yd"), empty: "Waiting for SGT driving distance results." },
+    { key: "putt", title: "Putting Master", metric: "Putts made distance", scope: `${course} | SGT per-round distance`, ...distanceBoard(statsPutting, putting, " ft"), empty: "Waiting for SGT putts made distance. Not a series total." },
   ];
 }

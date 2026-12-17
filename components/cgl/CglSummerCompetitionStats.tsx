@@ -1,10 +1,61 @@
+"use client";
+
 import Link from "next/link";
-import { ArrowUpRight, CircleDot, Flag, Gauge, Target, Trophy } from "lucide-react";
-import { sgtProfileHref, formatSgtStatValue, type SgtStatCategory } from "@/lib/cgl-sgt-live";
-import type { CompetitionMetric } from "@/lib/cgl-summer-competition";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, ArrowUpRight, CircleDot, Flag, Gauge, Search, Target, Trophy, X } from "lucide-react";
+import { sgtProfileHref, type SgtStatCategory } from "@/lib/cgl-sgt-live";
+import { statisticLeaders, type CompetitionMetric } from "@/lib/cgl-summer-competition";
 import s from "./CglSgtLive.module.css";
 
-const icons = { nett: Trophy, scratch: Gauge, pin: Target, drive: Flag, putt: CircleDot };
+type StatBoard = Omit<CompetitionMetric, "key"> & {
+  key: CompetitionMetric["key"] | "drivingAccuracy" | "greenAccuracy";
+};
+type Leader = StatBoard["leaders"][number];
+
+const icons = { nett: Trophy, scratch: Gauge, pin: Target, drive: Flag, putt: CircleDot, drivingAccuracy: Flag, greenAccuracy: Target };
+const scoring = (board: StatBoard) => board.key === "nett" || board.key === "scratch";
+const positionCounts = (leaders: Leader[]) => {
+  const counts = new Map<number, number>();
+  for (const leader of leaders) counts.set(leader.position, (counts.get(leader.position) ?? 0) + 1);
+  return counts;
+};
+
+function Rank({ position, tied }: { position: number; tied: boolean }) {
+  return <span className={s.metricRank} data-first={position === 1} aria-label={`${tied ? "Tied for position" : "Position"} ${position}`}>
+    {tied ? `T${position}` : position}
+  </span>;
+}
+
+function Player({ leader }: { leader: Leader }) {
+  return <>{leader.playerRef ? <Link href={sgtProfileHref(leader.playerRef)}>{leader.name}</Link> : leader.name}
+    {leader.detail && <small className={s.metricDetail}>{leader.detail}</small>}</>;
+}
+
+function StatCard({ board, onOpen }: { board: StatBoard; onOpen: (key: StatBoard["key"]) => void }) {
+  const Icon = icons[board.key];
+  const counts = positionCounts(board.leaders);
+  const action = board.coverage === "round-leaders" ? "View round leaders" : board.coverage === "preview" ? "View recorded results" : "View all results";
+
+  return <article className={s.competitionCard} data-scoring={scoring(board)}>
+    <header className={s.metricCardHeader}>
+      <div><p className={s.metricTag}>{board.metric}</p><h3>{board.title}</h3></div>
+      <span className={s.metricIcon}><Icon size={22} aria-hidden="true" /></span>
+    </header>
+    <p className={s.metricScope}>{board.scope}</p>
+    {board.leaders.length ? <>
+      <ol className={s.prizeLeaders} aria-label={`${board.title} leaders`}>
+        {board.leaders.slice(0, 3).map((leader) => <li key={leader.key} data-leader={leader.position === 1}>
+          <Rank position={leader.position} tied={(counts.get(leader.position) ?? 0) > 1} />
+          <div className={s.metricPlayer}><Player leader={leader} /></div>
+          <strong className={s.metricValue}>{leader.value}</strong>
+        </li>)}
+      </ol>
+      <button type="button" className={s.metricAction} aria-haspopup="dialog" aria-label={`${action} for ${board.title} (${board.leaders.length})`} onClick={() => onOpen(board.key)}>
+        <span>{action}</span><span className={s.metricCount}>{board.leaders.length}</span><ArrowRight size={17} aria-hidden="true" />
+      </button>
+    </> : <p className={s.prizePending}>{board.empty}</p>}
+  </article>;
+}
 
 export default function CglSummerCompetitionStats({ metrics, roundStats, course, tournament, showingOtherRound, onShowRound }: {
   metrics: CompetitionMetric[];
@@ -14,44 +65,75 @@ export default function CglSummerCompetitionStats({ metrics, roundStats, course,
   showingOtherRound?: boolean;
   onShowRound?: () => void;
 }) {
-  const extra = roundStats.filter(({ key }) => key === "drivingAccuracy" || key === "greenAccuracy");
+  const [selected, setSelected] = useState<StatBoard["key"] | null>(null);
+  const [search, setSearch] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dialogHeading = useId();
+  const extra: StatBoard[] = roundStats.flatMap((category) => category.key === "drivingAccuracy" || category.key === "greenAccuracy" ? [{
+    key: category.key, title: category.label, metric: category.key === "drivingAccuracy" ? "Fairways hit" : "Greens hit",
+    scope: `${course} | SGT round statistic`, leaders: statisticLeaders(category), empty: "Waiting for recorded results.",
+  }] : []);
+  const active = [...metrics, ...extra].find((board) => board.key === selected);
+  const hasActive = Boolean(active);
+  const visibleLeaders = active?.leaders.filter((leader) => leader.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
+  const counts = positionCounts(active?.leaders ?? []);
+  const sgtUrl = /^[0-9]{1,12}$/.test(tournament) ? `https://simulatorgolftour.com/tournament/${tournament}` : null;
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (hasActive && !element.open) element.showModal();
+    if (!hasActive && element.open) element.close();
+  }, [hasActive]);
+
+  const openList = (key: StatBoard["key"]) => { setSearch(""); setSelected(key); };
+
   return <section id="competition-stats" className={s.competitionStats} aria-labelledby="competition-stats-title">
     <header className={s.competitionHeader}>
       <div><p>Summer Swing / The prize race</p><h2 id="competition-stats-title">Competition stats</h2></div>
       <div className={s.competitionLinks}>
         {onShowRound && <a href="#live-board" onClick={onShowRound}>See round leaderboard <ArrowUpRight size={16} aria-hidden="true" /></a>}
-        {/^[0-9]{1,12}$/.test(tournament) && <a href={`https://simulatorgolftour.com/tournament/${tournament}`} target="_blank" rel="noopener noreferrer">Open official SGT results <ArrowUpRight size={16} aria-hidden="true" /></a>}
+        {sgtUrl && <a href={sgtUrl} target="_blank" rel="noopener noreferrer">Open official SGT results <ArrowUpRight size={16} aria-hidden="true" /></a>}
       </div>
     </header>
-    <p className={s.competitionIntro}><strong>Prize round: {course}.</strong>{" "}{showingOtherRound
-      ? "The selected event is shown separately below. "
-      : ""}Round leaders are provisional, not series winners. Distances are shown in metres and centimetres; SGT rankings are unchanged.</p>
+    <p className={s.competitionIntro}>See who is leading, then open any board with results to find your position. <strong>Prize round: {course}.</strong>{" "}
+      {showingOtherRound && "The selected event is shown separately below. "}Round leads are provisional. Distances use metres and centimetres.</p>
     <div className={s.competitionGrid}>
-      {metrics.map((item) => {
-        const Icon = icons[item.key];
-        return <article className={s.competitionCard} key={item.key} data-scoring={item.key === "nett" || item.key === "scratch"}>
-          <p className={s.metricTag}><Icon size={17} aria-hidden="true" />{item.metric}</p>
-          <h3>{item.title}</h3><p className={s.metricScope}>{item.scope}</p>
-          {item.leaders.length ? <ol className={s.prizeLeaders}>
-            {item.leaders.slice(0, 3).map((leader) => <li key={leader.key}>
-              <span>{leader.position}</span>
-              {leader.playerRef ? <Link href={sgtProfileHref(leader.playerRef)}>{leader.name}</Link> : <span>{leader.name}</span>}
-              <b>{leader.value}{leader.detail && <small>{leader.detail}</small>}</b>
-            </li>)}
-          </ol> : <p className={s.prizePending}>{item.empty}</p>}
-        </article>;
-      })}
+      {metrics.map((board) => <StatCard key={board.key} board={board} onOpen={openList} />)}
     </div>
     {extra.length > 0 && <details className={s.competitionExtra}>
-      <summary>More recorded stats <span>{course} / not used as prize substitutes</span></summary>
-      <div className={s.competitionExtraGrid}>{extra.map((category) => <article key={category.key}>
-        <h3>{category.label}</h3>
-        <ol className={s.prizeLeaders}>{category.entries.slice(0, 3).map((entry, index) => <li key={entry.playerRef ?? index}>
-          <span>{index + 1}</span>
-          {entry.playerRef ? <Link href={sgtProfileHref(entry.playerRef)}>{entry.name}</Link> : <span>{entry.name}</span>}
-          <b>{formatSgtStatValue(entry.value, category)}</b>
-        </li>)}</ol>
-      </article>)}</div>
+      <summary>More recorded stats <span>{course} / not used for prizes</span></summary>
+      <div className={s.competitionExtraGrid}>{extra.map((board) => <StatCard key={board.key} board={board} onOpen={openList} />)}</div>
     </details>}
+
+    <dialog ref={dialog} className={s.metricDialog} aria-labelledby={dialogHeading} onClose={() => setSelected(null)}>
+      {active && <div className={s.metricDialogBody}>
+        <header className={s.metricDialogHeader}>
+          <div><p className={s.metricTag}>{active.metric}</p><h3 id={dialogHeading}>{active.title}</h3><p>{active.scope}</p></div>
+          <button type="button" className={s.metricClose} aria-label="Close results" onClick={() => dialog.current?.close()}><X size={22} aria-hidden="true" /></button>
+        </header>
+        <div className={s.metricListTools}>
+          {active.coverage && <p className={s.metricCoverage}>
+            {active.coverage === "round-leaders" ? "This list contains SGT’s published round leaders, not every shot." : "CGL has the verified SGT preview for this stat, not the full field."}{" "}
+            {sgtUrl && <a href={sgtUrl} target="_blank" rel="noopener noreferrer">See the official SGT event <ArrowUpRight size={14} aria-hidden="true" /></a>}
+          </p>}
+          {(active.leaders.length > 3 || search) && <label className={s.metricSearch}>
+            <Search size={19} aria-hidden="true" />
+            <input type="search" aria-label="Find a player in these results" placeholder="Find a player" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </label>}
+          <p className={s.metricResultCount} role="status">{search.trim() ? `${visibleLeaders.length} of ` : ""}{active.leaders.length} {active.leaders.length === 1 ? "result" : "results"}</p>
+        </div>
+        {visibleLeaders.length ? <div className={s.metricTableWrap}>
+          <table className={s.metricTable} aria-label={`${active.title} results`}>
+            <thead><tr><th scope="col">Pos</th><th scope="col">Player</th><th scope="col">Result</th></tr></thead>
+            <tbody>{visibleLeaders.map((leader) => <tr key={leader.key} data-leader={leader.position === 1}>
+              <td><Rank position={leader.position} tied={(counts.get(leader.position) ?? 0) > 1} /></td>
+              <th scope="row"><Player leader={leader} /></th>
+              <td className={s.metricValue}>{leader.value}</td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <p className={s.metricNoMatches}>{search.trim() ? "No players match that search." : active.empty}</p>}
+      </div>}
+    </dialog>
   </section>;
 }
