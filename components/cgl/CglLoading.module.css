@@ -1,0 +1,44 @@
+.loading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 100svh;
+  padding: 32px 16px;
+  background: radial-gradient(ellipse at center, white 30%, #f3f8eb 100%);
+  color: #061a38;
+  font: 600 1rem/1.4 var(--font-space-grotesk, "Trebuchet MS"), sans-serif;
+  text-align: center;
+}
+
+:global(#cgl-main) > .loading { min-height: calc(100svh - 80px); }
+:global(.stream-shell) .loading { display: none; }
+
+.loading img { width: min(64vw, 320px); height: auto; mix-blend-mode: multiply; }
+.loading strong { font-size: clamp(1.25rem, 4vw, 2rem); letter-spacing: -.04em; }
+
+.track {
+  width: min(48vw, 224px);
+  height: 5px;
+  margin-top: 8px;
+  background: #061a38;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.track::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: #a5e100;
+  transform: translateX(75%) skewX(-30deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .track::after { animation: drive 1.25s ease-in-out infinite; }
+  @keyframes drive {
+    from { transform: translateX(-100%) skewX(-30deg); }
+    to { transform: translateX(250%) skewX(-30deg); }
+  }
+}

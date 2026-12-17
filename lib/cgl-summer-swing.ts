@@ -14,11 +14,12 @@ export const CGL_SUMMER_SWING_HOSTS = [
   { id: "swingers", name: "Swingers Golf Studio", place: "Bokarina, Sunshine Coast", address: "The Sports Hub, Level 1, 26 Main Drive", artwork: "swingers", width: 400, height: 170, url: "https://albaplay.com/en/venue/swingers-golf-studio" },
 ] as const;
 
-export function summerSwingPrizeEvent<T extends { [key: string]: unknown }>(events: T[], preferredId = ""): T | undefined {
-  const officialEvents = CGL_SUMMER_SWING_ROUND_IDS.map((id) => events.find((event) => String(event.sgt_tournament_id) === id));
-  return officialEvents.find((event) => event && String(event.sgt_tournament_id) === preferredId) ??
-    officialEvents.find((event) => event && Array.isArray(event.scorecards) && event.scorecards.length > 0) ??
-    officialEvents.find(Boolean);
+export function summerSwingCourses<T extends { sgt_tournament_id?: unknown; sgt_tour_id?: unknown }>(events: T[]) {
+  return CGL_SUMMER_SWING_ROUND_IDS.flatMap((id, index) => {
+    const event = events.find((item) =>
+      String(item.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID && String(item.sgt_tournament_id) === id);
+    return event ? [{ id, number: index + 1, event }] : [];
+  });
 }
 
 const featureFrom = "2026-12-03";

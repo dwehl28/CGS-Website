@@ -34,3 +34,13 @@ export async function getSgtPublicEventStats(id: string): Promise<SgtPublicEvent
   if (closest === null && stats === null) return null;
   return { closest, drivingDistance: stats?.drivingDistance ?? null, feetPuttsMade: stats?.feetPuttsMade ?? null };
 }
+
+export async function getSummerCoursePins(): Promise<SgtPublicEventStats | null> {
+  // Share the individual course caches. A failed read isn't a course with zero shots.
+  const results = await Promise.all(CGL_SUMMER_SWING_ROUND_IDS.map(async (tournament) => {
+    const leaders = await getCtp(tournament).catch(() => null);
+    return leaders ? [{ tournament, leaders }] : [];
+  }));
+  const coursePins = results.flat();
+  return coursePins.length ? { coursePins, closest: null, drivingDistance: null, feetPuttsMade: null } : null;
+}

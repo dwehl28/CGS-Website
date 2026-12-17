@@ -1,6 +1,7 @@
 export type SgtPublicStatLeader = { name: string; value: number };
 export type SgtPublicCtpLeader = SgtPublicStatLeader & { hole: number; round: number };
 export type SgtPublicEventStats = {
+  coursePins?: { tournament: string; leaders: SgtPublicCtpLeader[] }[];
   closest: SgtPublicCtpLeader[] | null;
   drivingDistance: SgtPublicStatLeader[] | null;
   feetPuttsMade: SgtPublicStatLeader[] | null;

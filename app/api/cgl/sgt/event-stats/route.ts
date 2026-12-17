@@ -1,13 +1,15 @@
-import { getSgtPublicEventStats } from "@/lib/cgl-sgt-event-stats-server";
-import { CGL_SUMMER_SWING_ROUND_IDS } from "@/lib/cgl-summer-swing";
+import { getSgtPublicEventStats, getSummerCoursePins } from "@/lib/cgl-sgt-event-stats-server";
+import { CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID } from "@/lib/cgl-summer-swing";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const id = new URL(request.url).searchParams.get("tournament") ?? "";
-  if (!CGL_SUMMER_SWING_ROUND_IDS.includes(id))
+  const query = new URL(request.url).searchParams;
+  const id = query.get("tournament") ?? "";
+  const series = !id && query.get("tour") === CGL_SUMMER_SWING_TOUR_ID;
+  if (!series && !CGL_SUMMER_SWING_ROUND_IDS.includes(id))
     return Response.json({ message: "Unknown Summer Swing tournament." }, { status: 404, headers: { "Cache-Control": "no-store" } });
-  const result = await getSgtPublicEventStats(id);
+  const result = await (series ? getSummerCoursePins() : getSgtPublicEventStats(id));
   if (!result)
     return Response.json({ closest: null, drivingDistance: null, feetPuttsMade: null }, { status: 503, headers: { "Cache-Control": "no-store" } });
   return Response.json(result, { headers: {

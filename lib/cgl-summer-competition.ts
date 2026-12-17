@@ -1,5 +1,5 @@
 import {
-  buildSgtTournamentLeaderboard, formatSgtStatValue, formatSgtToPar, sgtExtractRows,
+  buildSgtStatCategories, buildSgtTournamentLeaderboard, formatSgtStatValue, formatSgtToPar, sgtExtractRows,
   sgtFirst, sgtNumber, sgtPlayerName, sgtPlayerRef, type SgtLeaderboardEntry,
   type SgtRow, type SgtScoreMode, type SgtStatCategory,
 } from "./cgl-sgt-live";
@@ -45,14 +45,15 @@ export function statisticLeaders(category: SgtStatCategory | undefined): Leader[
 }
 
 export function buildSummerCompetitionMetrics({
-  tour, event, course, series, roundStats, publicStats, overall,
+  tour, event, course, series, roundStats, publicStats, overall, courseNames,
 }: { tour: SgtRow | undefined; event: SgtRow | undefined; course: string; series: boolean; roundStats: SgtStatCategory[]; publicStats?: SgtPublicEventStats | null;
+  courseNames?: ReadonlyMap<string, string>;
   overall?: { net: ReturnType<typeof aggregateSummerSeries>; gross: ReturnType<typeof aggregateSummerSeries> } }): CompetitionMetric[] {
   const cards = sgtExtractRows(event?.scorecards, ["scorecards", "results", "rows"]);
   const registrations = sgtExtractRows(event?.registrations, ["registrations", "results", "rows"]);
   const board = (mode: SgtScoreMode) => roundLeaders(buildSgtTournamentLeaderboard(cards, mode, false, { event, registrations }));
   const scoring = (mode: SgtScoreMode, key: "nett" | "scratch", title: string, metric: string): CompetitionMetric => {
-    if (series && overall) return { key, title, metric, scope: "Live score positions | Four rounds to qualify", empty: "Waiting for completed round scores.",
+    if (series && overall) return { key, title, metric, scope: "Best four scores to par", empty: "Waiting for completed round scores.",
       leaders: overall[mode].map((row) => ({ name: row.name, playerRef: row.playerRef, value: formatSgtToPar(row.total), position: row.position,
         key: row.playerRef, metricValue: row.total, detail: row.qualified ? undefined : `${row.completed}/${SUMMER_COUNTING_ROUNDS} rounds` })) };
     const official = series ? officialLeaders(tour, mode) : [];
@@ -60,6 +61,43 @@ export function buildSummerCompetitionMetrics({
       scope: official.length ? "Official SGT series standings" : `${course} | Completed cards only`,
       empty: series ? "Awaiting official series ranks or completed round scores." : "Waiting for completed round scores." };
   };
+  if (series && overall) {
+    // SGT's round measurements aren't interchangeable with tour statistics.
+    const stats = buildSgtStatCategories(tour?.stats);
+    const boards: CompetitionMetric[] = [
+      scoring("net", "nett", "Overall Championship", "Handicap / Nett"),
+      scoring("gross", "scratch", "Scratch Championship", "Scratch / Gross"),
+    ];
+    const categories = [
+      ["pin", "Pin Hunter", "Closest to the pin", ["closestToPin"]],
+      ["drive", "King of the Tee", "Driving distance", ["drivingDistance"]],
+      ["putt", "Putting Master", "Putting distance per round", ["feetPuttsMade", "puttsFtPerRND"]],
+    ] as const;
+    for (const [key, title, metric, keys] of categories) {
+      const category = stats.find((item) => keys.some((id) => item.key === id));
+      if (category) boards.push({ key, title, metric, scope: "SGT series statistic", leaders: statisticLeaders(category), empty: "" });
+      else if (key === "pin" && courseNames?.size && publicStats?.coursePins) {
+        const reports = publicStats.coursePins.filter(({ tournament }) => courseNames.has(tournament));
+        const shots = reports.flatMap(({ tournament, leaders }) =>
+          leaders.map((shot) => ({ ...shot, tournament }))).sort((a, b) => a.value - b.value);
+        let position = 0;
+        boards.push({
+          key, title, metric, coverage: "round-leaders",
+          scope: `Course leaders · ${reports.length}/${courseNames.size} courses reporting`,
+          empty: "No closest-to-pin shots published for the reporting courses.",
+          leaders: shots.map((shot, index) => {
+            if (shot.value !== shots[index - 1]?.value) position = index + 1;
+            return {
+              name: shot.name, playerRef: null, key: `${shot.tournament}-${shot.round}`, position,
+              value: formatSgtStatValue(shot.value, { precision: 2, signed: false, unit: "ft" }),
+              detail: `${courseNames.get(shot.tournament)} · Hole ${shot.hole}`,
+            };
+          }),
+        });
+      }
+    }
+    return boards;
+  }
   const pin = roundStats.find((category) => category.key === "closestToPin");
   const drive = roundStats.find((category) => category.key === "drivingDistance");
   const putting = roundStats.find((category) => category.key === "feetPuttsMade");
@@ -96,8 +134,8 @@ export function buildSummerCompetitionMetrics({
       { leaders: full } : { leaders: head, coverage: "preview" };
   };
   return [
-    scoring("net", "nett", "Overall Championship", "Handicap / Nett"),
-    scoring("gross", "scratch", "Scratch Championship", "Scratch / Gross"),
+    scoring("net", "nett", series ? "Overall Championship" : "Nett leaderboard", "Handicap / Nett"),
+    scoring("gross", "scratch", series ? "Scratch Championship" : "Gross leaderboard", "Scratch / Gross"),
     { key: "pin", title: "Pin Hunter", metric: "Closest to the pin", scope: `${course} | SGT round leader`, leaders: officialPin ? fromSgtPage(officialPin, " ft", (row) => `Hole ${row.hole}`) : statisticLeaders(pin), coverage: officialPin ? "round-leaders" : undefined, empty: officialPin?.length === 0 ? "SGT has not recorded a qualifying shot yet." : "Waiting for verified closest-to-pin results." },
     { key: "drive", title: "King of the Tee", metric: "Driving distance", scope: `${course} | SGT round statistic`, ...distanceBoard(statsDrive, drive, " yd"), empty: "Waiting for SGT driving distance results." },
     { key: "putt", title: "Putting Master", metric: "Putts made distance", scope: `${course} | SGT per-round distance`, ...distanceBoard(statsPutting, putting, " ft"), empty: "Waiting for SGT putts made distance. Not a series total." },

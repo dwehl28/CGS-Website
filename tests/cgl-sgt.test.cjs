@@ -386,14 +386,73 @@ test("SGT distances use metric presentation without changing scores or short dis
   assert.equal(format(8, " pts"), "8.00 pts");
 });
 
-test("series prize cards default to the first scored round and can switch to DPC Pebble", () => {
-  const bonus = { sgt_tournament_id: 88190, scorecards: [{}] };
-  const first = { sgt_tournament_id: 86496, scorecards: [{}] };
-  const second = { sgt_tournament_id: 86497, scorecards: [] };
-  assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first]), first);
-  assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first], "86497"), second);
-  assert.equal(summerSwing.summerSwingPrizeEvent([bonus, second, first], "88190"), bonus);
-  assert.equal(summerSwing.summerSwingPrizeEvent([bonus]), bonus);
+test("Summer Swing offers every synced course in stable order without picking a weekly event", () => {
+  const courses = summerSwing.summerSwingCourses([
+    { sgt_tour_id: 4357, sgt_tournament_id: 88190 },
+    { sgt_tour_id: 4357, sgt_tournament_id: 86499 },
+    { sgt_tour_id: 4357, sgt_tournament_id: 86499 },
+    { sgt_tour_id: 999, sgt_tournament_id: 86497 },
+    { sgt_tour_id: 4357, sgt_tournament_id: 123 },
+  ]);
+  assert.deepEqual(courses.map(({ id, number }) => [id, number]), [["86499", 3], ["88190", 7]]);
+});
+
+test("all-course summary counts verified cards, not just counting scores, and never uses a round as the tour", () => {
+  const ref = "p_" + "a".repeat(24);
+  const makeCard = (change) => ({
+    player_ref: ref, player_name: "Player one", activeHole: 19,
+    total_gross: 72, total_net: 72 + change, toPar_gross: 0, toPar_net: change,
+    ...Object.fromEntries(Array.from({ length: 18 }, (_, i) => i + 1)
+      .flatMap(h => [[`hole${h}_gross`, 4], [`hole${h}_net`, h === 1 ? 4 + change : 4], [`h${h}_Par`, 4]])),
+  });
+  const events = summerSwing.CGL_SUMMER_SWING_ROUND_IDS.map((id, index) => ({
+    sgt_tournament_id: id, sgt_tour_id: 4357, number_holes: 18,
+    scorecards: index === 0 ? [] : [{ ...makeCard(index === 6 ? -2 : -1), kicked: index === 1 }],
+  })).reverse();
+  const summary = series.summerSeriesSnapshot([...events, events[0]]);
+  assert.equal(summary.cards, 5);
+  assert.equal(summary.qualified, 1);
+  assert.equal(summary.net.length, 1);
+  assert.equal(summary.net[0].total, -5);
+  assert.equal(summary.gross[0].total, 0);
+  assert.equal(summary.courseTotals.get("88190"), 1);
+  assert.equal(summary.net[0].counting[0].id, "88190");
+  assert.equal(summary.gross[0].counting.some(({ id }) => id === "88190"), false);
+  const metrics = competition.buildSummerCompetitionMetrics({
+    series: true, overall: summary, course: "Windaroo Lakes", roundStats: [],
+    publicStats: { closest: [{ name: "One course", value: 1, hole: 5 }] },
+    tour: { stats: { feetPuttsMade: [{ user_name: "Tour player", putts_feet_per_round: 30 }] } },
+  });
+  assert.deepEqual(metrics.map(({ key }) => key), ["nett", "scratch", "putt"]);
+  assert.equal(metrics[0].leaders[0].value, "-5");
+  assert.equal(metrics[2].leaders[0].name, "Tour player");
+  assert.doesNotMatch(JSON.stringify(metrics), /Windaroo|One course/);
+  const View = compileModule("components/cgl/CglSummerStandings.tsx", {
+    "next/link": ({ href, children }) => createElement("a", { href }, children),
+    "@/lib/cgl-sgt-live": live, "@/lib/cgl-summer-series": series, "@/lib/cgl-summer-swing": summerSwing,
+    "./CglSgtLive.module.css": {},
+  }).default;
+  const render = (mode) => renderToStaticMarkup(createElement(View, { mode, rows: summary[mode], courses: new Map() }));
+  const html = render("net");
+  assert.match(html, /tournament=88190&amp;view=scorecards&amp;player=p_a{24}#live-board/);
+  assert.equal([...html.matchAll(/view=scorecards/g)].length, 4);
+  assert.doesNotMatch(render("gross"), /tournament=88190/);
+});
+
+test("series pin results compare reported course winners and identify missing courses without merging names", () => {
+  const report = (tournament, value) => ({ tournament, leaders: [{ name: "Same name", hole: 4, round: 1, value }] });
+  const metrics = competition.buildSummerCompetitionMetrics({
+    series: true, overall: { net: [], gross: [] }, roundStats: [],
+    courseNames: new Map([["86496", "Windaroo Lakes"], ["86497", "Royal Queensland"], ["88190", "DPC Pebble"]]),
+    publicStats: { coursePins: [report("86496", 8), report("88190", 2), report("unrelated", 1)] },
+  });
+  const pin = metrics.find((item) => item.key === "pin");
+  assert.match(pin.scope, /2\/3 courses reporting/);
+  assert.equal(pin.coverage, "round-leaders");
+  assert.equal(pin.leaders.length, 2);
+  assert.equal(pin.leaders[0].value, "61 cm");
+  assert.match(pin.leaders[0].detail, /DPC Pebble/);
+  assert.equal(pin.leaders[0].playerRef, null);
 });
 
 test("read only the official SGT round CTP leader and reject malformed or wrong-unit summaries", () => {

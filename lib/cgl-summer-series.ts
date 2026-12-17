@@ -47,7 +47,7 @@ export function aggregateSummerSeries(players: Entrant[], cards: EntryCard[], mo
   });
 }
 
-export function summerSeriesFromFeed(events: SgtRow[], mode: SgtScoreMode) {
+function summerFeedCards(events: SgtRow[]) {
   const cards: EntryCard[] = [], roster = new Map<string, Entrant>();
   const uniqueEvents = new Set<string>();
   for (const event of events) {
@@ -70,5 +70,24 @@ export function summerSeriesFromFeed(events: SgtRow[], mode: SgtScoreMode) {
       cards.push({ player:ref,tournament,nettToPar:score.nettToPar,grossToPar:score.grossToPar });
     }
   }
-  return aggregateSummerSeries([...roster.values()], cards, mode);
+  return { players: [...roster.values()], cards };
+}
+
+export function summerSeriesFromFeed(events: SgtRow[], mode: SgtScoreMode) {
+  const { players, cards } = summerFeedCards(events);
+  return aggregateSummerSeries(players, cards, mode);
+}
+
+export function summerSeriesSnapshot(events: SgtRow[]) {
+  const { players, cards } = summerFeedCards(events);
+  const totals = new Map<string, number>();
+  for (const card of cards) totals.set(card.tournament, (totals.get(card.tournament) ?? 0) + 1);
+  const net = aggregateSummerSeries(players, cards, "net");
+  return {
+    net,
+    gross: aggregateSummerSeries(players, cards, "gross"),
+    cards: cards.length,
+    qualified: net.filter((row) => row.qualified).length,
+    courseTotals: totals,
+  };
 }

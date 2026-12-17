@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Flag, MapPin } from "lucide-react";
 import layout from "@/components/PublicLayout.module.css";
+import { getSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
 import {
   CGL_SUMMER_SWING_NAME,
   CGL_SUMMER_SWING_STANDINGS,
   CGL_SUMMER_SWING_COMPETITION_STATS,
   CGL_SUMMER_SWING_BONUS_ID,
+  CGL_SUMMER_SWING_ROUND_IDS,
   CGL_SUMMER_SWING_HOSTS,
   CGL_SUMMER_SWING_VERIFIED_WINDOW,
   CGL_SUMMER_SWING_TOUR_ID,
@@ -15,6 +17,7 @@ import {
   cglSgtEventIsCurrent,
   cglSummerSwingPhase,
   cglSummerSwingRoundLink,
+  summerSwingCourses,
   type SummerSwingSchedule,
 } from "@/lib/cgl-summer-swing";
 import { CglSgtSearchForm, CglSummerSwingTopFive } from "./CglSgtPlayerExperience";
@@ -68,14 +71,31 @@ function displayDate(date: string | null | undefined, fallback: string) {
   return dates.format(Date.parse(date || "") || Date.parse(fallback));
 }
 
-export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwingSchedule; now: number }) {
+async function courseGallery(schedule: SummerSwingSchedule) {
+  const scheduled = summerSwingCourses(schedule.rounds);
+  if (scheduled.length === CGL_SUMMER_SWING_ROUND_IDS.length) return scheduled;
+
+  // Use the same cached feed as the top five if the lightweight schedule is incomplete.
+  const snapshot = await getSharedSgtSnapshot().catch(() => null);
+  const text = (value: unknown) => typeof value === "string" ? value : null;
+  const fallback = summerSwingCourses(snapshot?.sgt.tournaments ?? []).map(({ id, event }) => ({
+    sgt_tournament_id: Number(id), sgt_tour_id: Number(CGL_SUMMER_SWING_TOUR_ID),
+    name: text(event.name) ?? "Summer Swing", course_name: text(event.course_name),
+    start_date: text(event.start_date), end_date: text(event.end_date), status: text(event.status),
+  }));
+  return summerSwingCourses([...schedule.rounds, ...fallback]);
+}
+
+export default async function CglSummerSwing({ schedule, now }: { schedule: SummerSwingSchedule; now: number }) {
   const start = displayDate(schedule.tour?.start_date, CGL_SUMMER_SWING_VERIFIED_WINDOW.start_date);
   const end = displayDate(schedule.tour?.end_date, CGL_SUMMER_SWING_VERIFIED_WINDOW.end_date);
   const phase = cglSummerSwingPhase(now, schedule.tour);
-  const inPlay = schedule.rounds.some((round) => cglSgtEventIsCurrent(round, cglBrisbaneDay(now)));
+  const courses = await courseGallery(schedule);
+  const inPlay = courses.some(({ event }) => cglSgtEventIsCurrent(event, cglBrisbaneDay(now)));
   const status = phase === "closed" ? "Playing window closed" : phase === "upcoming" ? "Opening soon" : inPlay ? "Series in play" : "Check SGT for status";
-  const officialFourth = schedule.rounds.find((round) => round.sgt_tournament_id === 86500);
-  const gallery = schedule.rounds.map((round) => ({ round, photo: coursePhoto(round.course_name) }));
+  const officialFourth = courses.find(({ number }) => number === 4)?.event;
+  const gallery = courses.map(({ event: round, number }) =>
+    ({ round, number, photo: coursePhoto(round.course_name) }));
   const photoCredits = [...new Set(gallery.flatMap(({ photo }) => photo ? [photo] : []))];
 
   return (
@@ -87,9 +107,9 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
           <div className={s.heroTitle}>
             <p className={s.heroStatus}><i />{status} <span>{start} &ndash; {end} &middot; AEST</span></p>
             <h1 id="summer-title" aria-label={`${CGL_SUMMER_SWING_NAME} Series`}>Summer <em>Swing</em><span>Series</span></h1>
-            <p className={s.lede}>Seven courses. Four scores. One summer champion.</p>
+            <p className={s.lede}>Play any course, in any order. Your best four scores count.</p>
             <div className={s.actions}>
-              <Link href={CGL_SUMMER_SWING_STANDINGS} className={s.primary}>View leaderboards <ArrowRight size={18} aria-hidden="true" /></Link>
+              <Link href={CGL_SUMMER_SWING_STANDINGS} className={s.primary}>Overall standings <ArrowRight size={18} aria-hidden="true" /></Link>
               <Link href={CGL_SUMMER_SWING_COMPETITION_STATS} className={s.heroLink}>Competition stats <ArrowUpRight size={16} aria-hidden="true" /></Link>
               <a href="#summer-results" className={s.heroLink}>Find my result</a>
               <a href={phase === "closed" ? "#summer-courses" : "#summer-format"} className={s.heroLink}>
@@ -110,7 +130,7 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
 
       <section className={`${s.results} ${s.playerResults}`} aria-labelledby="summer-results">
         <div className={`${layout.wide} ${s.split}`}>
-          <div><p className={s.eyebrow}>Player centre / Official SGT data</p><h2 id="summer-results">Find your result.</h2><p>Open your SGT profile for round history, scorecards and the published series rankings.</p>
+          <div><p className={s.eyebrow}>Player centre / Official SGT data</p><h2 id="summer-results">Find your result.</h2><p>See your overall position, the four scores that count and your individual SGT scorecards.</p>
             <CglSgtSearchForm tour={CGL_SUMMER_SWING_TOUR_ID} />
           </div>
           <Suspense fallback={<p role="status">Checking official standings...</p>}><CglSummerSwingTopFive /></Suspense>
@@ -120,22 +140,22 @@ export default function CglSummerSwing({ schedule, now }: { schedule: SummerSwin
       <section id="summer-courses" className={`${layout.wide} ${s.section}`}>
         <div className={layout.intro}>
           <div><p className={s.eyebrow}>01 / The courses</p><h2>Seven destinations.<br />Your four best count.</h2></div>
-          <p className={layout.reading}>Play the open rounds in any order. DPC Pebble counts just like the other six. Open any round to see its SGT leaderboard, scorecards and stats.</p>
+          <p className={layout.reading}>Play any time during the series. The round numbers identify courses, not weeks. DPC Pebble counts just like the other six. Choose a course for its leaderboard, scorecards and stats.</p>
         </div>
         {officialFourth?.course_name ? <p className={s.scheduleNote}><strong>Official SGT draw:</strong> Round 4 is {officialFourth.course_name}. The series closes {end} (Brisbane time). Use the SGT listing if earlier promotional artwork differs.</p> : null}
         {gallery.length ? (
           <>
             <ol className={s.gallery}>
-              {gallery.map(({ round, photo }, index) => {
+              {gallery.map(({ round, photo, number }) => {
                 const bonus = String(round.sgt_tournament_id) === CGL_SUMMER_SWING_BONUS_ID;
                 return (
                 <li key={round.sgt_tournament_id}>
                   <Link className={`${s.round}${photo ? ` ${s.roundWithPhoto}` : ""}${photo && !photo.landscape ? ` ${s.roundPortrait}` : ""}`} href={cglSummerSwingRoundLink(round.sgt_tournament_id)}>
                     {photo ? <span className={s.roundVisual}>
                       <Image src={photo.image} alt="" fill sizes="(max-width: 500px) 92vw, (max-width: 880px) 46vw, 850px" />
-                    </span> : <span className={s.roundNumber} aria-hidden="true">{bonus ? "07" : String(index + 1).padStart(2, "0")}</span>}
+                    </span> : <span className={s.roundNumber} aria-hidden="true">{String(number).padStart(2, "0")}</span>}
                     <span className={s.roundLabel}>{round.name.replace(/^(?:Round\s+\d+|Bonus Round)\s*-\s*/i, "") || "Summer Swing"}</span>
-                    <span className={s.roundName}><small>{bonus ? "Round 7 | Counts toward the series" : `Round ${index + 1}`}</small><strong>{round.course_name || "Course to be confirmed in SGT"}</strong></span>
+                    <span className={s.roundName}><small>{bonus ? "Round 7 | Counts toward the series" : `Round ${number}`}</small><strong>{round.course_name || "Course to be confirmed in SGT"}</strong></span>
                     <ArrowUpRight className={s.roundArrow} size={23} aria-hidden="true" />
                   </Link>
                 </li>

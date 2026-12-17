@@ -57,13 +57,12 @@ function StatCard({ board, onOpen }: { board: StatBoard; onOpen: (key: StatBoard
   </article>;
 }
 
-export default function CglSummerCompetitionStats({ metrics, roundStats, course, tournament, showingOtherRound, onShowRound }: {
+export default function CglSummerCompetitionStats({ metrics, roundStats, course, tournament, series }: {
   metrics: CompetitionMetric[];
   roundStats: SgtStatCategory[];
   course: string;
   tournament: string;
-  showingOtherRound?: boolean;
-  onShowRound?: () => void;
+  series: boolean;
 }) {
   const [selected, setSelected] = useState<StatBoard["key"] | null>(null);
   const [search, setSearch] = useState("");
@@ -90,17 +89,22 @@ export default function CglSummerCompetitionStats({ metrics, roundStats, course,
 
   return <section id="competition-stats" className={s.competitionStats} aria-labelledby="competition-stats-title">
     <header className={s.competitionHeader}>
-      <div><p>Summer Swing / The prize race</p><h2 id="competition-stats-title">Competition stats</h2></div>
+      <div><p>Summer Swing / {series ? "All courses" : course}</p><h2 id="competition-stats-title">{series ? "Competition stats" : "Course stats"}</h2></div>
       <div className={s.competitionLinks}>
-        {onShowRound && <a href="#live-board" onClick={onShowRound}>See round leaderboard <ArrowUpRight size={16} aria-hidden="true" /></a>}
+        <a href="#live-board">{series ? "Full best-four standings" : "Round leaderboard"} <ArrowUpRight size={16} aria-hidden="true" /></a>
         {sgtUrl && <a href={sgtUrl} target="_blank" rel="noopener noreferrer">Open official SGT results <ArrowUpRight size={16} aria-hidden="true" /></a>}
       </div>
     </header>
-    <p className={s.competitionIntro}>See who is leading, then open any board with results to find your position. <strong>Prize round: {course}.</strong>{" "}
-      {showingOtherRound && "The selected event is shown separately below. "}Round leads are provisional. Distances use metres and centimetres.</p>
+    <p className={s.competitionIntro}>{series ? <>
+      <strong>Seven courses. Any order. Best four count.</strong> Nett and Gross are ranked separately by score to par.
+      Positions are provisional until four rounds are complete.
+    </> : <>
+      Results for <strong>{course}</strong> only. Round leads are provisional. Distances use metres and centimetres.
+    </>}</p>
     <div className={s.competitionGrid}>
       {metrics.map((board) => <StatCard key={board.key} board={board} onOpen={openList} />)}
     </div>
+    {series && <a className={s.courseLink} href="#summer-rounds">Explore all rounds and prize stats <ArrowRight size={17} aria-hidden="true" /></a>}
     {extra.length > 0 && <details className={s.competitionExtra}>
       <summary>More recorded stats <span>{course} / not used for prizes</span></summary>
       <div className={s.competitionExtraGrid}>{extra.map((board) => <StatCard key={board.key} board={board} onOpen={openList} />)}</div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Flag, Search, Trophy } from "lucide-react";
-import { formatSgtStatValue, formatSgtToPar, sgtNumber, sgtPlayerName, sgtPlayerRef, sgtProfileHref, sgtRows, type SgtRow } from "@/lib/cgl-sgt-live";
+import { formatSgtStatValue, formatSgtToPar, sgtNumber, sgtProfileHref, type SgtRow } from "@/lib/cgl-sgt-live";
 import { summerSeriesFromFeed } from "@/lib/cgl-summer-series";
 import { getSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
 import type { sgtPlayerPerformance } from "@/lib/cgl-sgt-player";
@@ -30,9 +30,9 @@ export async function CglSummerSwingTopFive() {
   const tables = (["net","gross"] as const).map((mode) =>
     ({ label: mode === "net" ? "Nett" : "Gross", rows: summerSeriesFromFeed(events, mode).slice(0,5) }));
   return <div className={s.topFive}>
-    <h3><Trophy size={19} aria-hidden="true" /> Summer Swing <small>Live overall standings</small></h3>
+    <h3><Trophy size={19} aria-hidden="true" /> Summer Swing <small>Overall standings</small></h3>
     {tables[0].rows.length ? <>
-      <p>Lowest score to par leads. Best four count, including DPC Pebble. Four rounds are needed for prize eligibility, not a live position.</p>
+      <p>Your four lowest scores to par count across all seven courses. Positions are provisional until you finish four rounds.</p>
       {tables.map(({label,rows}) => <table key={label} aria-label={label + " overall standings"}>
         <thead><tr><th scope="col">Pos</th><th scope="col">Player</th><th scope="col">Rounds</th><th scope="col">{label} to par</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.playerRef}>
