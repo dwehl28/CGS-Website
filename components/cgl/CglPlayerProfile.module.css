@@ -23,7 +23,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 700;
   text-decoration: none;
   color: var(--cgl-muted, #52666c);
@@ -37,7 +37,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--cgl-muted, #52666c);
 }
@@ -79,7 +79,7 @@
   box-shadow: 0 0 0 7px #e8eee9;
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 1.5px;
   text-transform: uppercase;
@@ -88,7 +88,7 @@
 }
 .eyebrow span {
   font-weight: 500;
-  color: #71847b;
+  color: #415b50;
 }
 .identity h1 {
   font-size: clamp(30px, 4vw, 48px);
@@ -103,11 +103,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #52666c;
 }
 .playerMeta span:first-child {
-  font-size: 10px;
+  font-size: 0.8125rem;
   letter-spacing: 0.5px;
   font-weight: 800;
   color: #23483c;
@@ -128,7 +128,7 @@
   gap: 3px;
 }
 .handicap > span {
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #52666c;
 }
@@ -139,7 +139,7 @@
   letter-spacing: -2px;
 }
 .handicap small {
-  font-size: 10px;
+  font-size: 0.8125rem;
   color: #52666c;
 }
 .seasonSummary {
@@ -168,7 +168,7 @@
   color: #c9f36b;
 }
 .seasonSummary span {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #c4d3d1;
 }
 .seasonSummary strong {
@@ -182,13 +182,13 @@
   color: #d0f58b;
 }
 .seasonSummary small {
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: 0;
   color: #c4d3d1;
 }
 .summaryNote {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #52666c;
   margin: 13px 0 45px;
 }
@@ -211,7 +211,7 @@
   margin: 0;
 }
 .periodLabel {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #52666c;
   margin: 15px 0;
 }
@@ -229,7 +229,7 @@
   min-height: 150px;
 }
 .stat h3 {
-  font-size: 12px;
+  font-size: 0.8125rem;
   line-height: 1.5;
   font-weight: 650;
   color: #52666c;
@@ -248,10 +248,10 @@
   font-weight: 500;
   letter-spacing: -0.3px;
   margin-left: 5px;
-  color: #72857c;
+  color: #415b50;
 }
 .statDetail {
-  font-size: 10px;
+  font-size: 0.8125rem;
   line-height: 1.5;
   color: #52666c;
   margin: 10px 0 0;
@@ -276,7 +276,7 @@
   color: #2d8d80;
 }
 .dataNote {
-  font-size: 10px;
+  font-size: 0.8125rem;
   line-height: 1.6;
   margin: 12px 0;
   color: #52666c;
@@ -296,7 +296,7 @@
   margin: 0 0 7px;
 }
 .empty p {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: #52666c;
   max-width: 500px;
   line-height: 1.6;
@@ -316,7 +316,7 @@
   align-self: center;
 }
 .formIntro p:not(.eyebrow) {
-  font-size: 12px;
+  font-size: 0.875rem;
   line-height: 1.6;
   color: #52666c;
   max-width: 220px;
@@ -326,7 +326,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
+  font-size: 0.8125rem;
   color: #52666c;
 }
 .formKey i {
@@ -376,26 +376,26 @@
   background: #43917d;
 }
 .chartPending {
-  font-size: 9px;
+  font-size: 0.8125rem;
   line-height: 1.4;
   text-align: center;
   color: #52666c;
   padding-bottom: 8px;
 }
 .chartLabel {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 650;
   color: #52666c;
   margin-top: 9px;
 }
 .historyCount {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #52666c;
   white-space: nowrap;
   padding-bottom: 3px;
 }
 .historyIntro {
-  font-size: 11px;
+  font-size: 0.8125rem;
   line-height: 1.6;
   color: #52666c;
   margin: 14px 0 20px;
@@ -428,7 +428,7 @@
   border-radius: 8px;
 }
 .roundNumber {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 800;
   color: #3d6458;
   border: 1px solid #dce6dc;
@@ -454,7 +454,7 @@
 .roundCourse > small,
 .unplayedRound p {
   display: block;
-  font-size: 10px;
+  font-size: 0.875rem;
   color: #52666c;
   line-height: 1.5;
   margin: 5px 0 0;
@@ -467,7 +467,7 @@
 }
 .roundScore small,
 .roundPoints small {
-  font-size: 9px;
+  font-size: 0.8125rem;
   color: #52666c;
 }
 .roundScore strong,
@@ -481,7 +481,7 @@
   color: #247363;
 }
 .scorecardLabel {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #52666c;
   display: flex;
@@ -499,7 +499,7 @@
   border-radius: 0 0 8px 8px;
 }
 .scorecardNote {
-  font-size: 10px;
+  font-size: 0.75rem;
   color: #52666c;
   line-height: 1.6;
   margin: 0 0 10px;
@@ -516,12 +516,12 @@
   border-collapse: collapse;
   text-align: center;
   color: #3b564c;
-  font-size: 11px;
+  font-size: 0.75rem;
   background: #fff;
 }
 .scorecard caption {
   text-align: left;
-  font-size: 10px;
+  font-size: 0.875rem;
   font-weight: 750;
   color: #52666c;
   padding: 5px 0 8px;
@@ -553,7 +553,7 @@
   gap: 20px;
   align-items: center;
   flex-wrap: wrap;
-  font-size: 10px;
+  font-size: 0.75rem;
   color: #52666c;
   padding-top: 3px;
 }
@@ -575,7 +575,7 @@
   background: #f7f9f5;
 }
 .unplayedLabel {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   margin-left: auto;
   text-align: right;
@@ -584,7 +584,7 @@
 }
 .unplayedLabel small {
   display: block;
-  font-size: 9px;
+  font-size: 0.75rem;
   font-weight: 400;
   margin-top: 5px;
 }
@@ -602,7 +602,7 @@
   font-weight: 750;
 }
 .profileFooter p {
-  font-size: 11px;
+  font-size: 0.875rem;
   line-height: 1.6;
   color: #52666c;
   margin: 5px 0 0;
@@ -612,7 +612,7 @@
   gap: 8px;
   align-items: center;
   text-decoration: none;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 750;
   white-space: nowrap;
   color: #176b5d;
@@ -657,7 +657,7 @@
     display: none;
   }
   .seasonSummary span {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .roundDetails summary {
     grid-template-columns: 34px minmax(100px, 1fr) 42px 42px 54px 20px;
@@ -676,7 +676,7 @@
     padding: 20px 18px;
   }
   .stat h3 {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .statValue {
     font-size: 34px;
@@ -691,7 +691,7 @@
     gap: 5px;
   }
   .roundSelect select {
-    font-size: 11px;
+    font-size: 1rem;
     max-width: 220px;
   }
   .formPanel {
@@ -699,7 +699,7 @@
     padding: 25px;
   }
   .formIntro p:not(.eyebrow) {
-    font-size: 11px;
+    font-size: 0.875rem;
   }
   .handicap strong {
     font-size: 37px;
@@ -715,19 +715,19 @@
     align-items: flex-start;
   }
   .backLink {
-    font-size: 11px;
+    font-size: 0.875rem;
     margin-top: 12px;
   }
   .playerSelect {
     flex-direction: column;
     align-items: flex-start;
     gap: 5px;
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .playerSelect select {
     padding: 8px 23px 8px 9px;
     max-width: 160px;
-    font-size: 11px;
+    font-size: 1rem;
   }
   .playerHeader {
     align-items: flex-start;
@@ -751,15 +751,15 @@
     margin-bottom: 10px;
   }
   .eyebrow {
-    font-size: 9px;
+    font-size: 0.8125rem;
     letter-spacing: 1px;
   }
   .playerMeta {
     gap: 6px;
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .playerMeta span:first-child {
-    font-size: 9px;
+    font-size: 0.8125rem;
     padding: 4px 6px;
   }
   .playerMeta span + span:before {
@@ -775,7 +775,7 @@
     gap: 4px;
   }
   .handicap > span {
-    font-size: 8px;
+    font-size: 0.8125rem;
     max-width: 75px;
     line-height: 1.5;
   }
@@ -803,13 +803,13 @@
     font-size: 30px;
   }
   .seasonSummary span {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .seasonSummary small {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .summaryNote {
-    font-size: 10px;
+    font-size: 0.8125rem;
     line-height: 1.6;
     margin: 12px 0 31px;
   }
@@ -834,7 +834,7 @@
     margin-left: 8px;
   }
   .periodLabel {
-    font-size: 10px;
+    font-size: 0.75rem;
     margin-top: 12px;
   }
   .statsGrid {
@@ -846,7 +846,7 @@
     min-height: 140px;
   }
   .stat h3 {
-    font-size: 10px;
+    font-size: 0.8125rem;
     min-height: 30px;
     margin-bottom: 7px;
   }
@@ -859,7 +859,7 @@
     margin-left: 3px;
   }
   .statDetail {
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .statIcon {
     display: none;
@@ -868,7 +868,7 @@
     margin-top: 10px;
   }
   .dataNote {
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .performance {
     margin-bottom: 25px;
@@ -884,7 +884,7 @@
     margin: 10px 0 12px;
   }
   .formKey {
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .chart {
     height: 145px;
@@ -894,19 +894,19 @@
     height: 95px;
   }
   .chartNumber {
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .chartPending {
-    font-size: 8px;
+    font-size: 0.8125rem;
   }
   .history .sectionHeading {
     gap: 10px;
   }
   .historyCount {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .historyIntro {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .roundDetails summary {
     grid-template-columns: 30px minmax(0, 1fr) 20px;
@@ -917,7 +917,7 @@
   .roundNumber {
     width: 28px;
     height: 28px;
-    font-size: 9px;
+    font-size: 0.75rem;
     grid-row: 1;
   }
   .roundCourse {
@@ -927,11 +927,11 @@
   }
   .roundCourse strong,
   .unplayedRound h3 {
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
   .roundCourse > small,
   .unplayedRound p {
-    font-size: 9px;
+    font-size: 0.875rem;
   }
   .roundScore {
     grid-row: 2;
@@ -959,7 +959,7 @@
   }
   .roundScore small,
   .roundPoints small {
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .roundScore strong,
   .roundPoints strong {
@@ -973,11 +973,11 @@
     padding: 12px 14px 17px;
   }
   .scorecardNote {
-    font-size: 9px;
+    font-size: 0.75rem;
   }
   .scorecardTotals {
     gap: 12px;
-    font-size: 9px;
+    font-size: 0.75rem;
   }
   .scorecardTotals > span:first-child {
     width: 100%;
@@ -993,11 +993,11 @@
     min-width: 130px;
   }
   .unplayedLabel {
-    font-size: 10px;
+    font-size: 0.75rem;
     max-width: 90px;
   }
   .unplayedLabel small {
-    font-size: 8px;
+    font-size: 0.75rem;
     white-space: normal;
   }
   .profileFooter {
@@ -1007,10 +1007,10 @@
     margin-top: 26px;
   }
   .profileFooter strong {
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
   .profileFooter p {
-    font-size: 10px;
+    font-size: 0.875rem;
   }
   .empty {
     padding: 25px;
@@ -1019,6 +1019,6 @@
     font-size: 20px;
   }
   .empty p {
-    font-size: 12px;
+    font-size: 0.875rem;
   }
 }

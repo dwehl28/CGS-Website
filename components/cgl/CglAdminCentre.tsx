@@ -317,7 +317,7 @@ function PublishBlock({
           .map((w) => (
             <label
               key={str(w.id)}
-              style={{ display: "flex", gap: 10, fontSize: 12 }}
+              style={{ display: "flex", gap: 10, fontSize: "0.9375rem" }}
             >
               <input type="checkbox" name="week" value={str(w.id)} />
               {str(w.name)} · {str(w.status)}

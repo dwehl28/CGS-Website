@@ -2,11 +2,13 @@
   --navy: #061d43;
   --sky: #9cea00;
   --gold: #9cea00;
-  --muted: #607086;
+  --muted: #415570;
   color: var(--navy);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 .eyebrow {
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -99,7 +101,10 @@
   border-radius: 0;
   padding: 13px 20px;
   font-weight: 750;
-  font-size: 13px;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: center;
+  max-width: 100%;
   cursor: pointer;
   min-height: 45px;
   border: 1px solid transparent;
@@ -113,10 +118,17 @@
 .primary:hover {
   background: #b4ff22;
 }
+.primary:focus-visible {
+  clip-path: none;
+}
 .secondary {
-  border-color: #cbd6de;
+  border-color: #72849a;
   background: white;
   color: var(--navy);
+}
+.secondary:hover {
+  background: #eaf3fc;
+  color: #061d43;
 }
 .hero .secondary {
   border-color: #465765;
@@ -124,7 +136,7 @@
   color: white;
 }
 .smallButton {
-  font-size: 12px;
+  font-size: 0.875rem;
   padding: 8px 13px;
   min-height: 38px;
   background: #edf7fc;
@@ -135,7 +147,10 @@
 .secondary:disabled,
 .smallButton:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  color: #46586d;
+  background: #e4eaf0;
+  border-color: #a2afbd;
+  opacity: 1;
 }
 .heroAside {
   position: relative;
@@ -175,8 +190,8 @@
   margin: 5px 0;
 }
 .seasonTop small {
-  color: #a6b9c8;
-  font-size: 10px;
+  color: #d2e2f2;
+  font-size: 0.8125rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -184,7 +199,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -204,8 +219,8 @@
 }
 .seasonDetail span {
   display: block;
-  color: #9cabb9;
-  font-size: 11px;
+  color: #d2e2f2;
+  font-size: 0.8125rem;
   margin-bottom: 5px;
 }
 .seasonDetail strong {
@@ -214,7 +229,7 @@
 }
 .seasonCard > a {
   color: var(--sky);
-  font-size: 12px;
+  font-size: 0.8125rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -251,7 +266,7 @@
   font-size: 13px;
 }
 .formatBar span {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #b9c6d6;
 }
 .section {
@@ -271,7 +286,7 @@
   margin: 0;
 }
 .sectionHead p {
-  font-size: 13px;
+  font-size: 0.9375rem;
   color: var(--muted);
   margin-top: 8px;
   max-width: 650px;
@@ -279,7 +294,7 @@
 }
 .textLink {
   min-height: 42px;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 750;
   color: #116688;
   display: inline-flex;
@@ -289,12 +304,12 @@
 }
 .grid3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 15px;
 }
 .grid2 {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 .award {
@@ -313,8 +328,8 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 10px;
-  color: #60717c;
+  font-size: 0.8125rem;
+  color: #435973;
   font-weight: 750;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -328,7 +343,7 @@
   font-weight: 750;
 }
 .award p {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: var(--muted);
   line-height: 1.7;
 }
@@ -339,7 +354,7 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .awardFooter strong {
   color: #14516b;
@@ -355,16 +370,18 @@
 .panel h3 {
   font-size: 20px;
   font-weight: 800;
+  line-height: 1.26;
+  letter-spacing: -0.015em;
   margin-bottom: 12px;
 }
 .panel p {
-  font-size: 13px;
+  font-size: 0.9375rem;
   color: var(--muted);
-  line-height: 1.8;
+  line-height: 1.6;
 }
 .panel li {
-  font-size: 13px;
-  line-height: 1.8;
+  font-size: 0.9375rem;
+  line-height: 1.6;
   margin-bottom: 7px;
 }
 .panel ul,
@@ -398,14 +415,15 @@
   margin: 0 0 7px;
 }
 .empty p {
-  font-size: 12px;
-  color: #657583;
+  font-size: 0.875rem;
+  color: #435973;
   line-height: 1.75;
   max-width: 440px;
   margin: auto;
 }
 .tableWrap {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
   border: 1px solid #dae3ea;
   border-radius: 4px;
@@ -421,7 +439,7 @@
   padding: 11px 14px;
   color: #52667b;
   background: #eef6e6;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -437,14 +455,14 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 0.9375rem;
   text-align: left;
   white-space: nowrap;
 }
 .table th {
   background: #edf3f6;
   color: #5a6d79;
-  font-size: 12px;
+  font-size: 0.9375rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-weight: 750;
@@ -472,7 +490,7 @@
   text-align: left;
   padding: 14px 17px;
   color: #526b7c;
-  font-size: 13px;
+  font-size: 0.9375rem;
 }
 .filters {
   display: flex;
@@ -485,32 +503,44 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  font-size: 11px;
+  font-size: 0.9375rem;
   font-weight: 750;
   flex: 1;
-  min-width: 140px;
+  min-width: min(140px, 100%);
+  max-width: 100%;
 }
 .field input,
 .field select,
 .field textarea {
-  border: 1px solid #c9d5dd;
+  border: 1px solid #77899c;
   background: #fff;
   color: #112c3c;
   padding: 11px 12px;
   border-radius: 3px;
-  font-size: 13px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
   width: 100%;
   min-height: 43px;
+}
+.field :is(input, textarea)::placeholder {
+  color: #51647b;
+  opacity: 1;
+}
+.field :is(input, select, textarea):disabled {
+  background: #edf1f6;
+  color: #415570;
+  opacity: 1;
 }
 .field textarea {
   min-height: 110px;
   font-family: ui-monospace, monospace;
 }
 .field small {
-  color: #677986;
+  color: #405572;
   font-weight: 400;
-  font-size: 11px;
-  line-height: 1.7;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 .tabs {
   display: flex;
@@ -524,7 +554,7 @@
 .tabs a {
   padding: 10px 15px;
   color: #556b7a;
-  font-size: 12px;
+  font-size: 0.9375rem;
   font-weight: 750;
   border-radius: 3px;
   white-space: nowrap;
@@ -539,7 +569,7 @@
   display: inline-flex;
   padding: 4px 7px;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 750;
   color: #335c70;
   background: #e6f4fb;
@@ -550,9 +580,12 @@
   padding: 13px 17px;
   background: #fff8e5;
   color: #6c5318;
-  font-size: 12px;
-  line-height: 1.8;
+  font-size: 0.9375rem;
+  line-height: 1.6;
   margin: 20px 0;
+}
+.notice p {
+  color: inherit;
 }
 .paymentReview {
   scroll-margin-block: 18vh;
@@ -591,8 +624,22 @@
 .guestAssurance strong {
   color: #fff;
 }
+.guestAssurance .eyebrow {
+  color: #d2ff82;
+  margin-block: 10px 18px;
+  letter-spacing: 0.09em;
+}
+.guestAssurance .secondary {
+  color: var(--navy);
+  background: #fff;
+  border-color: #fff;
+}
+.guestAssurance .secondary:is(:hover, :focus-visible) {
+  background: #d9ff96;
+  border-color: #d9ff96;
+}
 .guestAssurance p {
-  color: rgba(255, 255, 255, 0.78);
+  color: #e1edfc;
 }
 .guestPoint {
   display: grid;
@@ -625,8 +672,8 @@
   background: rgba(255, 255, 255, 0.72);
 }
 .guestSummary dt {
-  color: #61718a;
-  font-size: 0.72rem;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -638,15 +685,15 @@
   text-transform: capitalize;
 }
 .reviewStep {
-  color: #167ba5;
-  font-size: 11px;
+  color: #095b78;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.14em;
 }
 .reviewHint {
   margin-top: 18px;
   color: #526b7c;
-  font-size: 12px;
+  font-size: 0.9375rem;
   font-weight: 650;
 }
 .resumeCheckout {
@@ -659,13 +706,13 @@
   color: #17384a;
 }
 .resumeCheckout strong {
-  color: #147da7;
-  font-size: 11px;
+  color: #095b78;
+  font-size: 0.8125rem;
   letter-spacing: 0.12em;
 }
 .resumeCheckout p {
   margin-top: 7px;
-  font-size: 13px;
+  font-size: 0.9375rem;
   line-height: 1.65;
 }
 .termsConfirmation {
@@ -679,7 +726,7 @@
   background: #fff;
   color: #17384a;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 0.9375rem;
   font-weight: 700;
   line-height: 1.55;
 }
@@ -698,7 +745,7 @@
 .termsPrompt {
   margin-top: 12px;
   color: #6c5318;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 750;
 }
 .error {
@@ -720,8 +767,8 @@
   margin-bottom: 14px;
 }
 .heading p {
-  color: #607583;
-  font-size: 14px;
+  color: #435973;
+  font-size: 1rem;
   line-height: 1.85;
   max-width: 720px;
 }
@@ -750,20 +797,20 @@
   margin: 20px 0 0;
 }
 .price small {
-  font-size: 11px;
+  font-size: 0.875rem;
   letter-spacing: 0;
   font-weight: 500;
-  color: #607584;
+  color: #435973;
 }
 .plan p {
-  font-size: 11px;
+  font-size: 0.9375rem;
   line-height: 1.85;
-  color: #617380;
+  color: #435973;
   margin: 12px 0;
 }
 .plan ul {
   padding: 14px 0 20px;
-  font-size: 12px;
+  font-size: 0.9375rem;
   line-height: 2.3;
   list-style: none;
   border-top: 1px solid #e2eaf0;
@@ -787,7 +834,7 @@
   left: 18px;
   background: #08779e;
   color: white;
-  font-size: 9px;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.1em;
   padding: 4px 10px;
@@ -801,8 +848,8 @@
 }
 .step > span {
   font-weight: 850;
-  color: #197b9c;
-  font-size: 12px;
+  color: #095b78;
+  font-size: 0.8125rem;
   background: #e2f4fc;
   border-radius: 100%;
   width: 35px;
@@ -831,8 +878,8 @@
   border-radius: 4px;
 }
 .metric span {
-  font-size: 10px;
-  color: #5f7380;
+  font-size: 0.875rem;
+  color: #435973;
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -844,8 +891,8 @@
   margin: 9px 0 4px;
 }
 .metric small {
-  font-size: 11px;
-  color: #718490;
+  font-size: 0.875rem;
+  color: #435973;
 }
 .progress {
   display: flex;
@@ -875,8 +922,8 @@
   padding-top: 13px;
 }
 .muted {
-  font-size: 12px;
-  color: #667c89;
+  font-size: 0.875rem;
+  color: #435973;
   line-height: 1.8;
 }
 .full {
@@ -884,7 +931,7 @@
 }
 .formGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 17px;
 }
 .vertical {
@@ -903,7 +950,7 @@
   gap: 20px;
 }
 .authToggle button {
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 750;
   padding: 10px 0;
   cursor: pointer;
@@ -928,7 +975,7 @@
 .scheduleRow > strong {
   font-size: 27px;
   font-weight: 800;
-  color: #247b9a;
+  color: #095b78;
 }
 .scheduleRow h3 {
   font-size: 16px;
@@ -936,18 +983,18 @@
   margin-bottom: 6px;
 }
 .scheduleRow p {
-  font-size: 12px;
-  color: #657887;
+  font-size: 0.875rem;
+  color: #435973;
 }
 .fine {
-  font-size: 10px;
+  font-size: 0.875rem;
   line-height: 1.8;
-  color: #758793;
+  color: #435973;
   margin-top: 15px;
 }
 .adminLayout {
   display: grid;
-  grid-template-columns: 190px 1fr;
+  grid-template-columns: 210px minmax(0, 1fr);
   gap: 30px;
 }
 .adminNav {
@@ -959,28 +1006,101 @@
   padding: 11px 13px;
   text-align: left;
   font-weight: 650;
-  font-size: 12px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  min-height: 44px;
   cursor: pointer;
   border-radius: 3px;
-  color: #586d7c;
+  color: #243e5f;
+}
+.adminNav button:hover {
+  background: #e3ecf6;
 }
 .adminNav button[aria-current="page"] {
-  background: #d9f1fc;
-  color: #0c5475;
+  background: var(--navy);
+  color: #fff;
+  border-inline-start: 4px solid var(--gold);
 }
 .adminContent {
   min-width: 0;
 }
+.adminContent input[type="checkbox"] {
+  accent-color: #135b86;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+.weeklyControls {
+  margin-block: 20px;
+  border-inline-start: 4px solid var(--gold);
+}
+.weeklyControls :is(p, details, fieldset, ul) {
+  margin-block: 14px;
+}
+.weeklyControls :is(summary, legend) {
+  color: var(--navy);
+  font-weight: 750;
+}
+.weeklyControls summary {
+  padding-block: 10px;
+  cursor: pointer;
+  border-block-start: 1px solid #cbd6de;
+}
+.weeklyControls label {
+  display: block;
+  margin-block: 10px;
+  color: #243e5f;
+  font-weight: 600;
+}
+.weeklyControls :is(select, textarea, input[type="time"]) {
+  display: block;
+  margin-top: 6px;
+  min-height: 44px;
+  width: min(100%, 34rem);
+  padding: 8px 12px;
+  font-size: 1rem;
+  color: var(--navy);
+  background: white;
+  border: 1px solid #70869a;
+}
+.weeklyControls button {
+  margin: 4px 8px 4px 0;
+  padding: 9px 14px;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--navy);
+  background: #edf4fa;
+  border: 1px solid #70869a;
+  cursor: pointer;
+}
+.weeklyControls button:is([aria-pressed="true"], :hover) {
+  color: white;
+  background: var(--navy);
+}
+.weeklyControls button:disabled {
+  color: #46586d;
+  background: #e4eaf0;
+  border-color: #a2afbd;
+  cursor: not-allowed;
+}
 .json {
   max-height: 340px;
   overflow: auto;
-  font-size: 11px;
+  font-size: 0.875rem;
   padding: 15px;
   border: 1px solid #d8e2e8;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 @media (max-width: 1000px) {
+  .guestCheckout,
+  .adminContent :is(.grid2, .grid3) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guestAssurance {
+    position: static;
+  }
   .hero {
     padding: 30px;
     gap: 25px;
@@ -994,7 +1114,7 @@
     gap: 8px;
   }
   .formatBar span {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .miniStats {
     grid-template-columns: repeat(2, 1fr);
@@ -1009,7 +1129,7 @@
     font-size: 49px;
   }
   .hero p {
-    font-size: 13px;
+    font-size: 0.875rem;
   }
   .heroAside {
     margin-top: 7px;
@@ -1037,7 +1157,7 @@
     font-size: 23px;
   }
   .sectionHead .textLink {
-    font-size: 12px;
+    font-size: 0.875rem;
   }
   .panel {
     padding: 21px;
@@ -1057,14 +1177,11 @@
   .formGrid {
     grid-template-columns: 1fr;
   }
-  .guestAssurance {
-    position: static;
-  }
   .guestSummary {
     grid-template-columns: 1fr 1fr;
   }
   .adminLayout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
   .adminNav {
@@ -1088,14 +1205,6 @@
   }
   .metric {
     padding: 16px;
-  }
-
-  .tableWrap {
-    overflow-x: clip;
-  }
-
-  .table {
-    font-size: 13px;
   }
 
   .table th,
@@ -1170,7 +1279,7 @@
   display: block;
   margin-bottom: 10px;
   color: #cfff72;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 900;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -1251,7 +1360,7 @@
   gap: 7px 18px;
   margin-top: 17px;
   color: #bdcbe0;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -1320,7 +1429,8 @@
 
 .countdownDigits dt {
   color: #cbd9e9;
-  font-size: clamp(.55rem, 1vw, .68rem);
+  font-size: 0.75rem;
+  letter-spacing: normal;
   font-weight: 850;
 }
 
@@ -1336,15 +1446,17 @@
 .countdownNote {
   margin: 3px 0 0;
   color: #cbd9e9;
-  font-size: .76rem;
+  font-size: 0.8125rem;
 }
 
 .heroImageNote {
   position: absolute;
   right: 18px;
   bottom: 12px;
-  color: rgba(255, 255, 255, 0.62);
-  font-size: 0.62rem;
+  color: white;
+  background: #061a38e6;
+  padding: 3px 8px;
+  font-size: 0.8125rem;
 }
 
 .seasonOverview {
@@ -1368,7 +1480,7 @@
 
 .howCard > span {
   color: #9ce600;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1390,7 +1502,7 @@
 
 .howCard > div > b {
   color: #9ce600;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .howCard p {
@@ -1398,7 +1510,7 @@
   gap: 4px;
   margin: 0;
   color: #b9c7da;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .howCard p strong {
@@ -1412,7 +1524,7 @@
   align-items: center;
   margin-top: 20px;
   color: #cfff72;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 850;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -1436,7 +1548,7 @@
   padding: 7px 11px;
   color: #27415e;
   background: #edf4e6;
-  font-size: 0.71rem;
+  font-size: 0.8125rem;
   font-weight: 800;
 }
 
@@ -1454,7 +1566,7 @@
 
 .membershipTeaserCopy > span {
   color: #9ce600;
-  font-size: 0.71rem;
+  font-size: 0.8125rem;
   font-weight: 900;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1494,7 +1606,7 @@
 
 .membershipOptions span {
   color: #9ce600;
-  font-size: 0.66rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -1524,8 +1636,8 @@
 }
 
 .presenterBand span {
-  color: #5f8e10;
-  font-size: 0.72rem;
+  color: #395e16;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1540,7 +1652,7 @@
 .presenterBand p {
   max-width: 770px;
   margin: 0;
-  color: #5f7187;
+  color: #435973;
 }
 
 .presenterBand > div > a {
@@ -1549,7 +1661,7 @@
   align-items: center;
   margin-top: 18px;
   color: #355f00;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 850;
   text-decoration: underline;
   text-decoration-color: #9ce600;
@@ -1575,7 +1687,7 @@
 
 .calendarIntro > div:first-child > span {
   color: #9ce600;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1609,7 +1721,7 @@
 
 .calendarDates span {
   color: #aebed1;
-  font-size: 0.67rem;
+  font-size: 0.8125rem;
   font-weight: 750;
   text-transform: uppercase;
 }
@@ -1628,8 +1740,8 @@
 
 .seasonRoadmapIntro > span,
 .creditExplainer > div > span {
-  color: #5f8e10;
-  font-size: 0.7rem;
+  color: #395e16;
+  font-size: 0.8125rem;
   font-weight: 900;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1644,7 +1756,7 @@
 .seasonRoadmapIntro p,
 .creditExplainer p {
   margin: 0;
-  color: #5e7185;
+  color: #435973;
 }
 
 .seasonRoadmapGrid {
@@ -1664,8 +1776,8 @@
 }
 
 .seasonRoadmapGrid article > span {
-  color: #6a7b8c;
-  font-size: 0.67rem;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -1679,15 +1791,15 @@
 
 .seasonRoadmapGrid article > p {
   margin: 8px 0 0;
-  color: #657688;
-  font-size: 0.78rem;
+  color: #435973;
+  font-size: 0.875rem;
 }
 
 .seasonRoadmapGrid article > small {
   align-self: end;
   margin-top: 20px;
-  color: #6d7d8c;
-  font-size: 0.66rem;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -1705,7 +1817,7 @@
   align-items: center;
   margin-top: 16px;
   color: #315c00;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 850;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -1723,13 +1835,13 @@
   min-width: 760px;
   border-collapse: collapse;
   color: #203a58;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .membershipCompare caption {
   padding: 16px 20px 9px;
-  color: #687a8c;
-  font-size: 0.7rem;
+  color: #435973;
+  font-size: 0.875rem;
   font-weight: 800;
   text-align: left;
   text-transform: uppercase;
@@ -1746,7 +1858,7 @@
 .membershipCompare thead th {
   color: white;
   background: #061a38;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
 }
 
@@ -1757,7 +1869,7 @@
 .membershipCompare tbody th {
   color: #061a38;
   background: #f3f7f1;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .membershipCompare tbody tr:last-child th,
@@ -1791,8 +1903,8 @@
 }
 
 .creditExplainer dt {
-  color: #638b27;
-  font-size: 0.67rem;
+  color: #395e16;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1816,8 +1928,8 @@
 }
 
 .miniFormat span {
-  color: #67798c;
-  font-size: 0.67rem;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -1827,7 +1939,7 @@
 }
 
 .miniFormat b {
-  color: #76af00;
+  color: #395e16;
 }
 
 .entryChecklist ul {
@@ -1878,7 +1990,7 @@
   justify-content: center;
   padding: 9px 14px;
   color: #52677c;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -1910,8 +2022,8 @@
 }
 
 .playerDirectoryIntro span {
-  color: #687a8b;
-  font-size: 0.7rem;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -1920,7 +2032,7 @@
   max-width: 780px;
   margin: 0;
   color: #596d82;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .playerDirectory {
@@ -1970,13 +2082,13 @@
 }
 
 .playerDirectory small {
-  color: #6f8091;
-  font-size: 0.7rem;
+  color: #435973;
+  font-size: 0.875rem;
 }
 
 .playerDirectory b {
-  color: #5f8e10;
-  font-size: 0.72rem;
+  color: #395e16;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 
@@ -2000,7 +2112,7 @@
 
 .prizeSchedule article > span {
   color: #b8c6d7;
-  font-size: 0.67rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;

@@ -9,8 +9,8 @@
 }
 .eyebrow {
   display: block;
-  color: #587469;
-  font-size: 10px;
+  color: #415b50;
+  font-size: 0.8125rem;
   font-weight: 750;
   letter-spacing: 1.6px;
 }
@@ -30,11 +30,11 @@
   background: #edf4e7;
   padding: 7px 11px;
   color: #3d6248;
-  font-size: 12px;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 .description {
-  color: #5f7468;
+  color: #415b50;
   font-size: 13px;
   line-height: 1.7;
   margin: 11px 0 20px;
@@ -72,12 +72,12 @@
   border-radius: 50%;
   background: #e8efde;
   color: #385f48;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 750;
 }
 .identityLabel {
-  color: #64796c;
-  font-size: 9px;
+  color: #415b50;
+  font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 1px;
 }
@@ -90,7 +90,7 @@
   overflow-wrap: anywhere;
 }
 .identity h3 a:hover {
-  color: #007c7c;
+  color: #095b78;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -109,7 +109,7 @@
   align-items: center;
   min-height: 44px;
   gap: 6px;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 650;
   color: #285b4a;
 }
@@ -125,7 +125,7 @@
 }
 .profileLink:hover,
 .scorecardLink:hover {
-  color: #007c7c;
+  color: #095b78;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -141,8 +141,8 @@
   align-items: center;
   margin: 0;
   border-top: 1px solid #edf1e9;
-  color: #67766b;
-  font-size: 11px;
+  color: #415b50;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
 .empty {
@@ -153,7 +153,7 @@
   border: 1px solid #dce4d8;
   border-radius: 7px;
   background: #f6f8f2;
-  color: #607759;
+  color: #395e16;
 }
 .empty h3 {
   font-size: 14px;
@@ -162,8 +162,8 @@
   margin: 0;
 }
 .empty p {
-  color: #62735e;
-  font-size: 12px;
+  color: #415b50;
+  font-size: 0.875rem;
   line-height: 1.7;
   margin: 5px 0 0;
 }
@@ -215,6 +215,6 @@
     justify-content: flex-start;
   }
   .pending {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
 }

@@ -7,7 +7,7 @@
   justify-content: space-between;
   gap: 14px;
   margin-bottom: 24px;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .backLink {
   display: inline-flex;
@@ -21,7 +21,7 @@
 }
 .sampleLabel {
   color: #5d694d;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 0.025em;
 }
@@ -45,10 +45,10 @@
   border-radius: 4px 22px 4px 4px;
 }
 .roundEmblem > span {
-  font-size: 11px;
+  font-size: 0.8125rem;
   letter-spacing: 2px;
   font-weight: 650;
-  color: #a4b8bb;
+  color: #d2e2f2;
 }
 .roundEmblem > strong {
   font-size: 42px;
@@ -68,7 +68,7 @@
   color: var(--cgl-muted);
   text-transform: uppercase;
   letter-spacing: 1.55px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 750;
   margin: 0 0 8px;
 }
@@ -82,7 +82,7 @@
   flex-wrap: wrap;
   gap: 8px 14px;
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .courseMeta > span {
   display: flex;
@@ -95,7 +95,7 @@
 }
 .roundStatus {
   width: 183px;
-  font-size: 11px;
+  font-size: 0.75rem;
   flex-shrink: 0;
   align-self: center;
 }
@@ -105,7 +105,7 @@
   gap: 6px;
   background: #e6eddf;
   color: #3a5336;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 750;
   padding: 5px 9px;
   border-radius: 4px;
@@ -149,7 +149,7 @@
   min-width: 0;
   padding: 14px 16px 13px;
   border-right: 1px solid var(--cgl-line);
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: var(--cgl-ink);
 }
 .roundNav > :last-child {
@@ -170,7 +170,7 @@
   justify-content: space-between;
   align-items: center;
   font-weight: 750;
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 .roundNavNumber svg {
   color: #728b70;
@@ -180,20 +180,20 @@
 }
 .roundNav small {
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .roundNav > a[aria-current="page"] small {
   color: #c6d5d3;
 }
 .lockedRound {
   background: #f1f4f1;
-  color: #697b75;
+  color: #415b50;
 }
 .pageJumps {
   display: flex;
   gap: 23px;
   padding: 15px 0 27px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 650;
   color: var(--cgl-muted);
 }
@@ -205,10 +205,10 @@
 .pageJumps a::after {
   content: "↘";
   color: #688275;
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .pageJumps a:hover {
-  color: #007d8e;
+  color: #095b78;
 }
 .sectionHeading {
   display: flex;
@@ -222,11 +222,11 @@
   margin: 0;
 }
 .sectionHeading h2 > span {
-  color: #16808b;
+  color: #095b78;
 }
 .provisionalBadge {
-  color: #637268;
-  font-size: 11px;
+  color: #415b50;
+  font-size: 0.75rem;
   white-space: nowrap;
   border: 1px solid #d4dfd7;
   border-radius: 20px;
@@ -234,7 +234,7 @@
 }
 .sectionCopy {
   color: var(--cgl-muted);
-  font-size: 12px;
+  font-size: 0.8125rem;
   margin: 12px 0 19px;
   max-width: 750px;
 }
@@ -261,7 +261,7 @@
 }
 .achievementTop h3 {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 650;
   letter-spacing: 0;
 }
@@ -280,7 +280,7 @@
 }
 .achievementValue > span {
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -295,7 +295,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 750;
   min-height: 29px;
 }
@@ -311,7 +311,7 @@
 .achievementDetail {
   margin: auto 0 0;
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
 .netCard {
@@ -361,13 +361,13 @@
   color: #476947;
 }
 .birdieRibbon h3 {
-  font-size: 11px;
+  font-size: 0.8125rem;
   margin: 0 0 2px;
   letter-spacing: 0;
   font-weight: 650;
 }
 .birdieRibbon p {
-  font-size: 11px;
+  font-size: 0.875rem;
   margin: 0;
   color: #51634b;
 }
@@ -385,13 +385,13 @@
   white-space: nowrap;
 }
 .birdieRibbon > strong > span {
-  font-size: 11px;
+  font-size: 0.8125rem;
   letter-spacing: 0;
   color: #4b6148;
 }
 .birdieDetail {
   color: #5e7058;
-  font-size: 11px;
+  font-size: 0.8125rem;
   border-left: 1px solid #c8d6c4;
   padding-left: 20px;
   margin-left: 9px;
@@ -400,7 +400,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   margin: 12px 0 0;
   color: var(--cgl-muted);
 }
@@ -426,7 +426,7 @@
   padding: 24px 23px 22px;
 }
 .boardHeading .eyebrow {
-  font-size: 11px;
+  font-size: 0.8125rem;
   margin-bottom: 7px;
 }
 .boardHeading h2 {
@@ -446,7 +446,7 @@
   border: 0;
   background: transparent;
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: 650;
   min-height: 33px;
   min-width: 56px;
@@ -470,7 +470,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 650;
   color: var(--cgl-muted);
 }
@@ -484,7 +484,7 @@
   padding: 8px 9px;
   height: 37px;
   color: var(--cgl-ink);
-  font-size: 11px;
+  font-size: 1rem;
 }
 .searchControl {
   flex: 1;
@@ -505,7 +505,7 @@
   border: 0;
   background: transparent;
   outline: none;
-  font-size: 11px;
+  font-size: 1rem;
   color: var(--cgl-ink);
   font-weight: 400;
 }
@@ -518,7 +518,7 @@
   background: transparent;
   color: var(--cgl-muted);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 0.8125rem;
   padding: 0 2px;
 }
 .tableMeta {
@@ -528,7 +528,7 @@
   gap: 9px;
   padding: 12px 23px;
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .tableMeta p {
   margin: 0;
@@ -557,9 +557,9 @@
 .table thead th {
   padding-top: 11px;
   padding-bottom: 11px;
-  color: #65746d;
+  color: #415b50;
   font-weight: 550;
-  font-size: 11px;
+  font-size: 0.8125rem;
   border-top: 1px solid #e4eae4;
   border-bottom: 1px solid #e4eae4;
 }
@@ -573,7 +573,7 @@
   border-bottom: 0;
 }
 .table tbody td {
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .table .rankColumn {
   text-align: center;
@@ -592,7 +592,7 @@
   align-items: center;
   background: #e1edcf;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 750;
 }
 .table .playerColumn {
@@ -611,7 +611,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .playerInfo {
@@ -621,15 +621,15 @@
 }
 .playerInfo > strong {
   font-weight: 650;
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .playerInfo > small {
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 400;
 }
 .playerInfo > small > span {
-  color: #7d8982;
+  color: #415b50;
 }
 .playerColumn > a:hover .playerInfo > strong {
   text-decoration: underline;
@@ -637,7 +637,7 @@
 }
 .hcpColumn,
 .secondaryScore {
-  color: #718078;
+  color: #415b50;
 }
 .scoreColumn > strong {
   font-weight: 700;
@@ -654,7 +654,7 @@
   min-height: 25px;
   background: #f0f4ef;
   border-radius: 3px;
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 .parColumn .underPar {
   background: #e9f1e3;
@@ -673,7 +673,7 @@
   justify-content: center;
   height: 32px;
   width: 26px;
-  color: #617b69;
+  color: #415b50;
 }
 .leaderRow {
   background: #f5f8ef;
@@ -685,8 +685,8 @@
   margin: 0;
   padding: 14px 23px;
   background: #f9faf7;
-  color: #607165;
-  font-size: 11px;
+  color: #415b50;
+  font-size: 0.875rem;
   line-height: 1.55;
   border-top: 1px solid #e3eae1;
 }
@@ -703,8 +703,8 @@
   gap: 12px;
   padding: 18px 23px;
   cursor: pointer;
-  font-size: 11px;
-  color: #627267;
+  font-size: 0.8125rem;
+  color: #415b50;
   list-style: none;
 }
 .waitingPlayers summary::-webkit-details-marker {
@@ -734,19 +734,19 @@
 .waitingPlayers > div > a {
   display: flex;
   flex-direction: column;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .waitingPlayers > div > a:hover > span {
   text-decoration: underline;
 }
 .waitingPlayers small {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: var(--cgl-muted);
 }
 .waitingPlayers > div > p {
   grid-column: 1/-1;
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.875rem;
   margin: 3px 0 0;
 }
 .emptyResults {
@@ -763,7 +763,7 @@
   font-weight: 600;
 }
 .emptyResults p {
-  font-size: 11px;
+  font-size: 0.875rem;
   margin: 0 0 16px;
 }
 .emptyResults button {
@@ -773,7 +773,7 @@
   border-radius: 4px;
   min-height: 39px;
   padding: 8px 15px;
-  font-size: 11px;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 .leagueSnapshot {
@@ -790,7 +790,7 @@
   color: #52704f;
 }
 .leagueHeading > span {
-  font-size: 11px;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 1px;
   font-weight: 700;
@@ -803,11 +803,11 @@
   line-height: 1.05;
 }
 .leagueSnapshot h2 > span {
-  color: #31867b;
+  color: #085e52;
 }
 .leagueIntro {
-  font-size: 11px;
-  color: #62705c;
+  font-size: 0.8125rem;
+  color: #415b50;
   line-height: 1.65;
   margin: 0 0 21px;
 }
@@ -826,8 +826,8 @@
 }
 .seasonRank {
   width: 17px;
-  color: #687962;
-  font-size: 11px;
+  color: #415b50;
+  font-size: 0.75rem;
   flex-shrink: 0;
 }
 .seasonList a {
@@ -837,13 +837,13 @@
   min-width: 0;
 }
 .seasonList a > strong {
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 .seasonList a > small {
-  font-size: 11px;
-  color: #6a7763;
+  font-size: 0.8125rem;
+  color: #415b50;
 }
 .seasonList a:hover > strong {
   text-decoration: underline;
@@ -856,15 +856,15 @@
 }
 .seasonPoints > small {
   display: block;
-  font-size: 11px;
-  color: #6a7763;
+  font-size: 0.8125rem;
+  color: #415b50;
   font-weight: 400;
 }
 .fullLeagueLink {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: 700;
   margin: 20px 0 10px;
 }
@@ -872,8 +872,8 @@
   text-decoration: underline;
 }
 .leagueNote {
-  color: #697760;
-  font-size: 11px;
+  color: #415b50;
+  font-size: 0.8125rem;
   margin: 0;
   line-height: 1.6;
 }
@@ -892,16 +892,16 @@
   gap: 4px;
 }
 .deadline span {
-  color: #65775c;
-  font-size: 11px;
+  color: #395e16;
+  font-size: 0.8125rem;
 }
 .deadline strong {
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 650;
 }
 .deadline p {
-  font-size: 11px;
-  color: #65775c;
+  font-size: 0.875rem;
+  color: #395e16;
   margin: 2px 0 0;
 }
 .previewFootnote {
@@ -912,7 +912,7 @@
   display: flex;
   align-items: baseline;
   gap: 23px;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .previewFootnote > span {
   font-weight: 700;
@@ -952,7 +952,7 @@
     padding: 16px;
   }
   .achievementTop h3 {
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
   .achievementValue {
     font-size: 35px;
@@ -1005,7 +1005,7 @@
     gap: 3px;
   }
   .roundNav small {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .resultsGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -1068,7 +1068,7 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 16px;
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .sampleLabel {
     display: none;
@@ -1085,7 +1085,7 @@
     border-top-right-radius: 16px;
   }
   .roundEmblem > span {
-    font-size: 11px;
+    font-size: 0.8125rem;
     letter-spacing: 1.5px;
   }
   .roundEmblem > strong {
@@ -1096,7 +1096,7 @@
     height: 14px;
   }
   .eyebrow {
-    font-size: 11px;
+    font-size: 0.8125rem;
     letter-spacing: 1.15px;
     margin-bottom: 8px;
   }
@@ -1106,7 +1106,7 @@
   }
   .courseMeta {
     gap: 4px 8px;
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .courseMeta > span:first-child {
     width: 100%;
@@ -1124,10 +1124,10 @@
     width: 100%;
     gap: 10px;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .openBadge {
-    font-size: 11px;
+    font-size: 0.75rem;
     padding: 4px 7px;
   }
   .progressTrack {
@@ -1135,19 +1135,19 @@
   }
   .roundNav > a,
   .lockedRound {
-    font-size: 11px;
+    font-size: 0.8125rem;
     padding: 10px 9px;
   }
   .roundNavNumber {
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .roundNav small {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .pageJumps {
     justify-content: space-between;
     gap: 8px;
-    font-size: 11px;
+    font-size: 0.8125rem;
     padding: 14px 0 18px;
   }
   .sectionHeading {
@@ -1159,12 +1159,12 @@
     max-width: 215px;
   }
   .provisionalBadge {
-    font-size: 11px;
+    font-size: 0.75rem;
     padding: 4px 7px;
     margin-top: 20px;
   }
   .sectionCopy {
-    font-size: 11px;
+    font-size: 0.8125rem;
     margin: 10px 0 16px;
     line-height: 1.65;
   }
@@ -1179,7 +1179,7 @@
     gap: 5px;
   }
   .achievementTop h3 {
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
   .achievementIcon svg {
     width: 14px;
@@ -1192,19 +1192,19 @@
     gap: 4px;
   }
   .achievementValue > span {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .achievementLeaders {
     gap: 6px;
     margin-bottom: 7px;
   }
   .achievementLeaders a {
-    font-size: 12px;
+    font-size: 0.8125rem;
     gap: 3px;
     min-height: 35px;
   }
   .achievementDetail {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .birdieRibbon {
     padding: 12px 13px;
@@ -1221,16 +1221,16 @@
   }
   .birdieRibbon h3,
   .birdieRibbon p {
-    font-size: 11px;
+    font-size: 0.875rem;
   }
   .birdieRibbon > strong {
     font-size: 23px;
   }
   .birdieRibbon > strong > span {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .achievementNote {
-    font-size: 11px;
+    font-size: 0.8125rem;
     gap: 6px;
     align-items: flex-start;
   }
@@ -1244,13 +1244,13 @@
     padding: 20px 15px 18px;
   }
   .boardHeading .eyebrow {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .boardHeading h2 {
     font-size: 22px;
   }
   .scoringToggle button {
-    font-size: 11px;
+    font-size: 0.875rem;
     min-width: 44px;
     min-height: 33px;
   }
@@ -1269,7 +1269,7 @@
   }
   .searchWrap input,
   .divisionSelect select {
-    font-size: 11px;
+    font-size: 1rem;
   }
   .clearFilters {
     margin-top: -5px;
@@ -1277,7 +1277,7 @@
   }
   .tableMeta {
     padding: 12px 15px;
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .table th,
   .table td {
@@ -1293,24 +1293,24 @@
     width: 38px;
   }
   .rankColumn > strong {
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .rankColumn .leadingRank {
     width: 24px;
     height: 24px;
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .table thead th {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .avatar {
     display: none;
   }
   .playerInfo > strong {
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
   .playerInfo > small {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .playerInfo > small > span {
     display: none;
@@ -1319,12 +1319,12 @@
     font-size: 13px;
   }
   .table tbody .pointsColumn {
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .mobilePar {
     display: block;
-    font-size: 11px;
-    color: #6d8071;
+    font-size: 0.8125rem;
+    color: #415b50;
   }
   .table .cardColumn {
     width: 25px;
@@ -1336,11 +1336,11 @@
   }
   .boardFoot {
     padding: 12px 15px;
-    font-size: 11px;
+    font-size: 0.875rem;
   }
   .waitingPlayers summary {
     padding: 16px 15px;
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .waitingPlayers > div {
     padding-left: 15px;
@@ -1371,19 +1371,19 @@
   }
   .leagueIntro {
     margin-bottom: 17px;
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .seasonList > li {
     padding: 12px 0;
   }
   .seasonList a > strong {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .seasonPoints {
     font-size: 15px;
   }
   .fullLeagueLink {
-    font-size: 11px;
+    font-size: 0.875rem;
     min-height: 28px;
   }
   .deadline {
@@ -1394,7 +1394,7 @@
   .previewFootnote {
     flex-direction: column;
     gap: 6px;
-    font-size: 11px;
+    font-size: 0.8125rem;
     margin-top: 23px;
   }
 }

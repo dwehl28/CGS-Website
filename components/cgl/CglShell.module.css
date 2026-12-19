@@ -6,7 +6,7 @@
   --cgl-blue: #195794;
   --cgl-lime: #9ce600;
   --cgl-lime-dark: #69a900;
-  --cgl-muted: #64748a;
+  --cgl-muted: #415670;
   --cgl-bg: #f3f6f0;
   --cgl-paper: #ffffff;
   --cgl-line: #d5ded1;
@@ -15,29 +15,27 @@
   overflow-x: clip;
   background: #f7f9f3;
   color: var(--cgl-ink);
+  color-scheme: light;
   font-family: var(--font-space-grotesk), "Trebuchet MS", sans-serif;
   font-size: 16px;
   line-height: 1.55;
   isolation: isolate;
 }
 
-.shell h1,
-.shell h2,
-.shell h3,
-.shell h4 {
+/* Shell defaults must never override a component's text/background pair. */
+:where(.shell) :is(h1, h2, h3, h4) {
   color: inherit;
   font-family: inherit;
-  letter-spacing: -0.045em;
-  line-height: 1.04;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
 }
 
-.shell button,
-.shell input,
-.shell select {
+:where(.shell) :is(button, input, select, textarea) {
   font: inherit;
 }
 
-.shell a {
+:where(.shell) a {
   color: inherit;
   text-decoration: none;
 }
@@ -47,13 +45,10 @@
   transform: none;
 }
 
-.shell a:focus-visible,
-.shell button:focus-visible,
-.shell select:focus-visible,
-.shell input:focus-visible,
-.shell summary:focus-visible {
-  outline: 3px solid var(--cgl-lime);
-  outline-offset: 4px;
+.shell :is(a, button, select, input, textarea, summary):focus-visible {
+  outline: 3px solid #135baf;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 6px #fff;
 }
 
 .shell svg {
@@ -204,7 +199,7 @@
   background: #eef4e6;
   border-bottom: 1px solid #dfe6db;
   color: #29450a;
-  font-size: 0.79rem;
+  font-size: 0.8125rem;
 }
 
 .launchStatus {
@@ -216,7 +211,7 @@
 }
 
 .launch strong {
-  font-size: 0.79rem;
+  font-size: 0.8125rem;
 }
 
 .launch a {
@@ -241,7 +236,7 @@
   align-items: center;
   min-height: 42px;
   color: #244409;
-  font-size: 0.79rem;
+  font-size: 0.8125rem;
 }
 
 .preview strong {
@@ -309,7 +304,7 @@
 .footerNav strong {
   margin-bottom: 4px;
   color: var(--cgl-navy);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -341,7 +336,7 @@
 
 .presenter span {
   color: var(--cgl-muted);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -360,7 +355,7 @@
   gap: 24px;
   border-top: 1px solid var(--cgl-line);
   padding-top: 18px;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
 }
 
 .footerBase p {
@@ -475,7 +470,7 @@
     grid-column: 1 / -1;
     margin: 0 0 2px;
     color: #355331;
-    font-size: 0.68rem;
+    font-size: 0.875rem;
     font-weight: 850;
     letter-spacing: 0.11em;
     text-transform: uppercase;
@@ -538,11 +533,11 @@
   .launch {
     min-height: 44px;
     padding-inline: 16px;
-    font-size: 0.72rem;
+    font-size: 0.8125rem;
   }
 
   .launch strong {
-    font-size: 0.72rem;
+    font-size: 0.8125rem;
   }
 
   .preview > div {

@@ -42,14 +42,14 @@ export default function SiteChrome({ children }: SiteChromeProps) {
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
-      <nav className="page-shell flex flex-wrap items-center gap-5 py-5 font-semibold text-white" aria-label="League navigation">
+      <nav className="page-shell flex flex-wrap items-center gap-5 py-5 font-semibold" aria-label="League navigation">
         <Link className="mr-auto" href="/cgl">Crossodog Golf League</Link>
         <Link href="/cgl/live">Live results</Link>
         <Link href="/cgl/memberships">Memberships</Link>
         <Link href="/cgl/dashboard">My clubhouse</Link>
       </nav>
       <div id="main-content">{children}</div>
-      <footer className="page-shell flex flex-wrap gap-5 py-6 text-white">
+      <footer className="page-shell flex flex-wrap gap-5 py-6">
         <Link href="/contact">Contact CGL</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/cgl/terms">Membership policies</Link>

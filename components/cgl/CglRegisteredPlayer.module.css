@@ -9,7 +9,7 @@
   align-items: center;
   align-self: flex-start;
   min-height: 36px;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 650;
   color: #3f685a;
 }
@@ -52,8 +52,8 @@
 }
 .eyebrow {
   display: block;
-  color: #5f7869;
-  font-size: 10px;
+  color: #415b50;
+  font-size: 0.8125rem;
   font-weight: 750;
   letter-spacing: 1.5px;
 }
@@ -72,7 +72,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #e5efcf;
 }
 .sgtLink {
@@ -85,7 +85,7 @@
   border: 1px solid #7d9c81;
   border-radius: 4px;
   color: #f0f6e9;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 .sgtLink:hover {
@@ -109,8 +109,8 @@
   color: #173e32;
 }
 .historyLabel {
-  font-size: 11px;
-  color: #60765f;
+  font-size: 0.75rem;
+  color: #415b50;
   padding: 6px 10px;
   border-radius: 20px;
   background: #eaf0e2;
@@ -119,7 +119,7 @@
 .description {
   margin: 12px 0 21px;
   font-size: 13px;
-  color: #5c7465;
+  color: #415b50;
   line-height: 1.7;
 }
 .scorecard {
@@ -145,8 +145,8 @@
   color: #4b7251;
 }
 .cardHeading span {
-  color: #5c765e;
-  font-size: 9px;
+  color: #395e16;
+  font-size: 0.8125rem;
   letter-spacing: 1.3px;
   font-weight: 700;
 }
@@ -162,7 +162,7 @@
   align-items: center;
   min-height: 44px;
   color: #2d6551;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 650;
 }
 .cardHeading a:hover,
@@ -182,8 +182,8 @@
   padding: 13px 22px;
   margin: 0;
   border-top: 1px solid #e2e9dc;
-  color: #64735e;
-  font-size: 11px;
+  color: #415b50;
+  font-size: 0.8125rem;
   line-height: 1.7;
   background: #fafbf7;
 }
@@ -222,8 +222,8 @@
 .empty p {
   max-width: 560px;
   margin: 11px 0 0;
-  color: #62725d;
-  font-size: 13px;
+  color: #415b50;
+  font-size: 0.875rem;
   line-height: 1.8;
 }
 .empty a {
@@ -233,7 +233,7 @@
   min-height: 44px;
   margin-top: 10px;
   color: #2d6651;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 .page a:focus-visible {
@@ -284,7 +284,7 @@
     font-size: 25px;
   }
   .historyLabel {
-    font-size: 10px;
+    font-size: 0.75rem;
   }
   .cardHeading {
     align-items: flex-start;
@@ -295,11 +295,11 @@
     font-size: 15px;
   }
   .cardHeading span {
-    font-size: 8px;
+    font-size: 0.8125rem;
   }
   .cardHeading > a {
     min-width: 78px;
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .embed {
     height: 760px;
@@ -321,6 +321,6 @@
     font-size: 17px;
   }
   .empty p {
-    font-size: 12px;
+    font-size: 0.875rem;
   }
 }

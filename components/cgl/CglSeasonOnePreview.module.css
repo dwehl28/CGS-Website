@@ -20,7 +20,7 @@
   border: 1px solid #cddb9b;
   background: #f3ffd1;
   color: #34440b;
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 
 .reviewBar span {
@@ -28,7 +28,7 @@
   padding: 5px 8px;
   background: var(--ink);
   color: white;
-  font-size: 9px;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -97,7 +97,7 @@
   gap: 14px;
   margin-bottom: 48px;
   color: #a9bfcb;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -116,7 +116,7 @@
 .kicker,
 .eyebrow {
   color: #39505a;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -182,7 +182,7 @@
   padding: 13px 19px;
   border: 1px solid transparent;
   border-radius: 3px;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 800;
 }
 
@@ -199,8 +199,8 @@
 .heroFinePrint {
   max-width: 620px;
   margin: 20px 0 0;
-  color: #8098a7;
-  font-size: 10px;
+  color: #d2e2f2;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
@@ -236,8 +236,8 @@
 
 .dogBadge span {
   margin-bottom: 7px;
-  color: #89a2b1;
-  font-size: 9px;
+  color: #d2e2f2;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -264,7 +264,7 @@
 .milestone > span {
   margin-bottom: 8px;
   color: var(--sky);
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -279,8 +279,8 @@
 
 .milestone > small {
   margin-top: 5px;
-  color: #9eb1bd;
-  font-size: 11px;
+  color: #d2e2f2;
+  font-size: 0.8125rem;
 }
 
 .dateGrid {
@@ -305,8 +305,8 @@
 
 .dateBlock span {
   margin-bottom: 6px;
-  color: #7f98a7;
-  font-size: 8px;
+  color: #d2e2f2;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -314,7 +314,7 @@
 
 .dateBlock time {
   color: white;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 750;
 }
 
@@ -353,7 +353,7 @@
 
 .statRail span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -437,8 +437,8 @@
 }
 
 .courseTile span {
-  color: #117d9d;
-  font-size: 9px;
+  color: #095b78;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -454,7 +454,7 @@
 .courseTile small {
   margin-top: 9px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 0.8125rem;
 }
 
 .totalTile {
@@ -470,13 +470,13 @@
 }
 
 .totalTile small {
-  color: #a8bcc8;
+  color: #d2e2f2;
 }
 
 .operator {
   display: flex;
   align-items: center;
-  color: #75909d;
+  color: #435973;
   font-size: 28px;
   font-weight: 400;
 }
@@ -498,8 +498,8 @@
 }
 
 .phaseHeader span {
-  color: #1585a4;
-  font-size: 9px;
+  color: #095b78;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -515,7 +515,7 @@
   max-width: 620px;
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.875rem;
   line-height: 1.7;
 }
 
@@ -551,15 +551,15 @@
 
 .roundTop span {
   color: #0a6c89;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 900;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .roundTop time {
-  color: #607177;
-  font-size: 10px;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -582,7 +582,7 @@
   border-radius: 50%;
   background: var(--navy);
   color: var(--lime);
-  font-size: 9px;
+  font-size: 0.75rem;
   font-weight: 900;
 }
 
@@ -594,8 +594,8 @@
 }
 
 .courseLine small {
-  color: #809096;
-  font-size: 9px;
+  color: #435973;
+  font-size: 0.8125rem;
 }
 
 .matchup {
@@ -606,7 +606,7 @@
 }
 
 .plus {
-  color: #9cabaf;
+  color: #435973;
   font-size: 19px;
   font-weight: 500;
 }
@@ -627,7 +627,7 @@
   padding: 5px 7px;
   background: #edf5f4;
   color: #40595f;
-  font-size: 8px;
+  font-size: 0.8125rem;
   font-weight: 750;
   text-transform: uppercase;
 }
@@ -638,8 +638,8 @@
   align-items: center;
   gap: 6px;
   margin-top: 15px;
-  color: #927000;
-  font-size: 9px;
+  color: #755300;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -654,7 +654,7 @@
 .conditionsTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 
@@ -676,13 +676,13 @@
 .conditionsTable thead th {
   background: var(--navy);
   color: #b5c7d0;
-  font-size: 9px;
+  font-size: 0.8125rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .conditionsTable tbody th {
-  color: #0c7897;
+  color: #095b78;
   font-weight: 900;
 }
 
@@ -738,8 +738,8 @@
 
 .ruleGrid p {
   margin: 0;
-  color: #9fb3bf;
-  font-size: 11px;
+  color: #d2e2f2;
+  font-size: 0.875rem;
   line-height: 1.75;
 }
 
@@ -761,7 +761,7 @@
 
 .membershipCard > div:first-child span {
   color: #26738a;
-  font-size: 9px;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -787,14 +787,14 @@
 }
 
 .price s {
-  color: #8c999d;
-  font-size: 12px;
+  color: #435973;
+  font-size: 0.8125rem;
 }
 
 .membershipCard p {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.875rem;
   line-height: 1.7;
 }
 
@@ -822,8 +822,8 @@
 }
 
 .casualBand div span {
-  color: #32748a;
-  font-size: 8px;
+  color: #095b78;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -835,12 +835,12 @@
 }
 
 .casualBand div small {
-  color: #69818a;
-  font-size: 9px;
+  color: #435973;
+  font-size: 0.8125rem;
 }
 
 .casualBand .casualPlus {
-  color: #6f8b95;
+  color: #435973;
   font-size: 25px;
 }
 
@@ -849,7 +849,7 @@
   padding-left: 22px;
   border-left: 1px solid #c3dce4;
   color: #506b74;
-  font-size: 10px;
+  font-size: 0.875rem;
   line-height: 1.7;
 }
 
@@ -879,7 +879,7 @@
   padding: 13px 0;
   border-bottom: 1px solid #e6ece7;
   color: #354a52;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -910,8 +910,8 @@
   justify-content: center;
   gap: 9px;
   padding: 28px 12px 4px;
-  color: #6c7d82;
-  font-size: 10px;
+  color: #435973;
+  font-size: 0.8125rem;
 }
 
 .previewFooter p {
@@ -1239,12 +1239,12 @@
 }
 
 .brandMeta strong {
-  font-size: 10px;
+  font-size: 0.8125rem;
 }
 
 .brandMeta small {
   color: var(--lime);
-  font-size: 8px;
+  font-size: 0.8125rem;
   font-weight: 850;
 }
 
@@ -1326,7 +1326,7 @@
 
 .dogBadge span,
 .dateBlock span {
-  color: #9fb0c4;
+  color: #d2e2f2;
 }
 
 .milestone > span {
@@ -1438,7 +1438,7 @@
 .phaseHeader span,
 .roundTop span,
 .conditionsTable tbody th {
-  color: #5c9400;
+  color: #395e16;
 }
 
 .phaseHeader h3 {

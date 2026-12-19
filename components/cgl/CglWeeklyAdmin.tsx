@@ -128,7 +128,7 @@ export default function CglWeeklyAdmin({ token }: { token: string }) {
 
   const draft = row(data.draft), players = rows(data.players), settings = row(data.settings);
   const issue = row(data.issue), audience = row(data.audience), completeness = row(data.completeness);
-  return <section className={s.notice} aria-label="The CGL Weekly">
+  return <section className={`${s.panel} ${s.weeklyControls}`} aria-label="The CGL Weekly">
     <h3>The CGL Weekly</h3>
     <p><strong>{data.status === "enabled" ? "Automatic sending is enabled." : "Automatic sending is off."}</strong>{" "}
       {settings.installed === false ? "Preview only. The newsletter migration is not installed in this environment." : ""}

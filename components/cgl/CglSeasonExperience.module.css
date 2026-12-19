@@ -34,7 +34,7 @@
   display: block;
   margin-bottom: 7px;
   color: #9ce600;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -55,7 +55,7 @@
   padding: 6px 10px;
   color: #d9e2ee;
   background: rgba(255, 255, 255, 0.07);
-  font-size: 0.71rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -116,7 +116,7 @@
 
 .coursePair article span {
   color: #9ce600;
-  font-size: 0.69rem;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -146,7 +146,7 @@
   gap: 7px;
   margin: 0;
   color: #b9c8db;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
 }
 
 .coursePairCompact article {
@@ -160,7 +160,7 @@
   max-width: 950px;
   margin: 20px 0 0;
   color: #aebed2;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .roundPulse {
@@ -184,8 +184,8 @@
 }
 
 .roundPulse span {
-  color: #9eafc4;
-  font-size: 0.65rem;
+  color: #d2e2f2;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -219,8 +219,8 @@
 }
 
 .conditions span {
-  color: #6b7d8e;
-  font-size: 0.68rem;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -237,7 +237,7 @@
   padding: 13px 20px;
   color: #52667b;
   background: #eff6e7;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
 }
 
 .actions {
@@ -311,7 +311,7 @@
 
 .roundMark span {
   color: #9ce600;
-  font-size: 0.67rem;
+  font-size: 0.8125rem;
   font-weight: 900;
 }
 
@@ -328,8 +328,8 @@
 }
 
 .timelineCopy span {
-  color: #6c7c8e;
-  font-size: 0.72rem;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 750;
   text-transform: uppercase;
 }
@@ -342,18 +342,18 @@
 .timelineCopy p {
   margin: 0;
   color: #51647a;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
 .timelineCopy b {
-  color: #78b900;
+  color: #395e16;
   padding-inline: 5px;
 }
 
 .timelineStatus {
-  color: #64748a;
-  font-size: 0.68rem;
+  color: #435973;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-align: right;
@@ -389,8 +389,8 @@
 }
 
 .facts span {
-  color: #6b7c8d;
-  font-size: 0.7rem;
+  color: #435973;
+  font-size: 0.8125rem;
   font-weight: 750;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -518,7 +518,7 @@
 }
 .qualifierIntro > span, .qualifierCard > div > span, .qualifierCourse > span {
   color: #315d1c;
-  font-size: .75rem;
+  font-size: 0.8125rem;
   font-weight: 850;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -527,9 +527,9 @@
 .qualifierGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
 .qualifierCard { display: grid; gap: 10px; align-content: start; border: 1px solid #cadbc1; padding: clamp(14px, 2.2vw, 22px); background: white; }
 .qualifierCard > div { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
-.qualifierCard b { color: #284d0b; background: #edf6d9; padding: 4px 7px; font-size: .74rem; }
+.qualifierCard b { color: #284d0b; background: #edf6d9; padding: 4px 7px; font-size: 0.8125rem; }
 .qualifierCard h3 { font-size: 1.2rem; font-weight: 850; }
-.qualifierCard p, .qualifierCard small, .qualifierNote { font-size: .86rem; line-height: 1.5; }
+.qualifierCard p, .qualifierCard small, .qualifierNote { font-size: 0.875rem; line-height: 1.5; }
 .qualifierCard a { color: #284d0b; font-weight: 800; text-decoration: underline; align-content: center; min-height: 44px; }
 .qualifierNote { margin-top: 15px; }
 .qualifierCourse { padding: 18px; background: #edf4e8; border-left: 5px solid #83bf16; color: #142b42; }

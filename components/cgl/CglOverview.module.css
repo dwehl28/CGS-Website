@@ -16,7 +16,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 650;
   color: #356957;
 }
@@ -58,7 +58,7 @@
   font-size: 13px;
   letter-spacing: 0;
   font-weight: 500;
-  color: #5d7266;
+  color: #415b50;
 }
 .spotlightWinners {
   display: flex;
@@ -78,8 +78,8 @@
   color: #00758a;
 }
 .spotlightCard > p {
-  color: #607166;
-  font-size: 11px;
+  color: #415b50;
+  font-size: 0.875rem;
   margin: 9px 0 0;
 }
 .kicker {
@@ -87,10 +87,10 @@
   gap: 10px;
   align-items: center;
   margin-bottom: 20px;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 750;
   letter-spacing: 1.8px;
-  color: #59706e;
+  color: #415b50;
 }
 .kickerLine {
   width: 25px;
@@ -99,7 +99,7 @@
 }
 .year {
   margin-left: auto;
-  font-size: 9px;
+  font-size: 0.8125rem;
   letter-spacing: 1px;
   font-weight: 650;
 }
@@ -122,7 +122,7 @@
   align-items: center;
   gap: 7px;
   color: #c7d7ce;
-  font-size: 9px;
+  font-size: 0.8125rem;
   letter-spacing: 1.7px;
   font-weight: 600;
 }
@@ -163,7 +163,7 @@
   justify-content: center;
   gap: 20px;
   min-height: 45px;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 750;
 }
 .primary {
@@ -187,8 +187,8 @@
   gap: 8px;
   align-items: center;
   margin-top: 26px;
-  color: #98b4b3;
-  font-size: 10px;
+  color: #d2e2f2;
+  font-size: 0.8125rem;
 }
 .heroCourse {
   position: relative;
@@ -220,12 +220,12 @@
   background: #e5efcf;
   color: #2c4b3b;
   padding: 9px 12px;
-  font-size: 8px;
+  font-size: 0.8125rem;
   letter-spacing: 1px;
   border-radius: 3px;
 }
 .courseStamp strong {
-  font-size: 9px;
+  font-size: 0.8125rem;
   margin-left: 5px;
 }
 .courseInfo {
@@ -237,7 +237,7 @@
 }
 .courseInfo > span {
   color: #c9f36b;
-  font-size: 8px;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 1.7px;
 }
@@ -251,7 +251,7 @@
   align-items: center;
   gap: 10px;
   color: #c1d2ce;
-  font-size: 11px;
+  font-size: 0.875rem;
   margin-top: 10px;
 }
 .courseInfo p i {
@@ -267,7 +267,7 @@
   border-top: 1px solid #668477;
   margin-top: 19px;
   padding-top: 14px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #eaf6dc;
 }
 .courseInfo a:hover {
@@ -286,7 +286,7 @@
   display: flex;
   gap: 11px;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: var(--cgl-muted);
 }
 .seasonStrip > div svg {
@@ -306,7 +306,7 @@
   align-items: center;
   gap: 10px;
   color: #356957;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 .dashboardGrid {
@@ -333,10 +333,10 @@
 }
 .eyebrow {
   display: block;
-  font-size: 8px;
+  font-size: 0.8125rem;
   font-weight: 750;
   letter-spacing: 1.7px;
-  color: #627972;
+  color: #415b50;
 }
 .sectionHeading h2 {
   margin-top: 6px;
@@ -347,7 +347,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 9px;
+  font-size: 0.75rem;
   color: #76611f;
   background: #faf3db;
   padding: 5px 8px;
@@ -368,10 +368,10 @@
   background: #f6f8f6;
   border-top: 1px solid #e6ebe6;
   border-bottom: 1px solid #e6ebe6;
-  font-size: 8px;
+  font-size: 0.8125rem;
   letter-spacing: 1px;
   font-weight: 650;
-  color: #6a7d77;
+  color: #415b50;
 }
 .tableHeading > span:nth-child(n + 2) {
   text-align: right;
@@ -390,7 +390,7 @@
 }
 .rank {
   width: 20px;
-  color: #64756b;
+  color: #415b50;
   font-weight: 600;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -413,7 +413,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #18382f;
   flex-shrink: 0;
@@ -422,15 +422,15 @@
   min-width: 0;
 }
 .playerName strong {
-  font-size: 12px;
+  font-size: 0.8125rem;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .playerName small {
   display: block;
-  color: #6c7c74;
-  font-size: 9px;
+  color: #415b50;
+  font-size: 0.8125rem;
   margin-top: 1px;
 }
 .playerName:hover strong {
@@ -440,12 +440,12 @@
 .played {
   width: 52px;
   text-align: right;
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 .played small {
-  color: #849287;
-  font-size: 10px;
+  color: #415b50;
+  font-size: 0.8125rem;
 }
 .points {
   width: 78px;
@@ -460,7 +460,7 @@
   align-items: center;
   justify-content: space-between;
   color: #215e59;
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 .panelLink:hover {
@@ -473,8 +473,8 @@
   gap: 7px;
   background: #fafbf9;
   border-top: 1px solid #edf0ec;
-  color: #6e7b72;
-  font-size: 9px;
+  color: #415b50;
+  font-size: 0.8125rem;
 }
 .profilePanel {
   padding: 25px;
@@ -514,7 +514,7 @@
   color: #214135;
 }
 .sampleLabel {
-  font-size: 7px;
+  font-size: 0.75rem;
   letter-spacing: 1.2px;
   font-weight: 700;
   color: #586f4c;
@@ -525,8 +525,8 @@
   font-weight: 700;
 }
 .profileIdentity p {
-  color: #5d7256;
-  font-size: 11px;
+  color: #395e16;
+  font-size: 0.875rem;
   margin-top: 7px;
 }
 .profileIdentity p span {
@@ -549,7 +549,7 @@
 }
 .miniStats span {
   color: #5c7053;
-  font-size: 10px;
+  font-size: 0.8125rem;
 }
 .miniStats strong {
   display: block;
@@ -560,10 +560,10 @@
   font-variant-numeric: tabular-nums;
 }
 .miniStats small {
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 400;
   letter-spacing: 0;
-  color: #60775b;
+  color: #395e16;
 }
 .profileLink {
   margin-top: 24px;
@@ -576,7 +576,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 .profileLink:hover {
@@ -584,19 +584,19 @@
 }
 .profileNote {
   margin-top: 13px;
-  color: #617358;
-  font-size: 10px;
+  color: #395e16;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 .roundsSection {
   margin-top: 45px;
 }
 .scheduleLabel {
-  color: #6d7d73;
-  font-size: 10px;
+  color: #415b50;
+  font-size: 0.75rem;
 }
 .sectionDescription {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: var(--cgl-muted);
   margin-top: 10px;
 }
@@ -617,13 +617,13 @@
   align-items: center;
   justify-content: space-between;
   padding: 13px 16px;
-  font-size: 8px;
+  font-size: 0.8125rem;
   font-weight: 750;
   letter-spacing: 1px;
 }
 .openBadge,
 .upcomingBadge {
-  font-size: 9px;
+  font-size: 0.75rem;
   padding: 3px 7px;
   border-radius: 3px;
   letter-spacing: 0;
@@ -633,7 +633,7 @@
   background: #edf5df;
 }
 .upcomingBadge {
-  color: #6d776f;
+  color: #415b50;
   background: #eff2ed;
 }
 .roundMap {
@@ -661,9 +661,9 @@
 .roundLocation {
   text-transform: uppercase;
   letter-spacing: 1px;
-  font-size: 8px;
+  font-size: 0.8125rem;
   font-weight: 650;
-  color: #708176;
+  color: #415b50;
 }
 .roundCard h3 {
   margin-top: 5px;
@@ -671,8 +671,8 @@
   font-weight: 650;
 }
 .roundCard p {
-  font-size: 10px;
-  color: #6b7c72;
+  font-size: 0.875rem;
+  color: #415b50;
   margin-top: 8px;
 }
 .roundCard a,
@@ -683,17 +683,17 @@
   border-top: 1px solid #e7ece5;
   margin-top: 19px;
   padding: 13px 0;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 650;
   color: #315f51;
 }
 .roundCard a:hover {
-  color: #007e8e;
+  color: #095b78;
 }
 .releaseDate {
   justify-content: flex-start;
   gap: 7px;
-  color: #6a7a6e;
+  color: #415b50;
   font-weight: 400;
 }
 .formatSection {
@@ -713,12 +713,12 @@
 .formatSection h2 em {
   font-family: Georgia, serif;
   font-weight: 400;
-  color: #4c7a53;
+  color: #395e16;
 }
 .formatSection > div > p {
-  font-size: 12px;
+  font-size: 0.875rem;
   line-height: 1.8;
-  color: #65786b;
+  color: #415b50;
   margin-top: 16px;
   max-width: 300px;
 }
@@ -728,9 +728,9 @@
   gap: 24px 34px;
 }
 .rulesGrid > div > span {
-  font-size: 9px;
+  font-size: 0.8125rem;
   font-weight: 750;
-  color: #548f71;
+  color: #395e16;
   letter-spacing: 1px;
 }
 .rulesGrid h3 {
@@ -739,9 +739,9 @@
   margin-top: 7px;
 }
 .rulesGrid p {
-  font-size: 11px;
+  font-size: 0.875rem;
   line-height: 1.75;
-  color: #61756a;
+  color: #415b50;
   margin-top: 8px;
 }
 .joinSection {
@@ -766,8 +766,8 @@
 }
 .joinSection > p {
   margin-top: 14px;
-  font-size: 12px;
-  color: #59734f;
+  font-size: 0.875rem;
+  color: #395e16;
 }
 .joinChecklist {
   display: flex;
@@ -779,7 +779,7 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #42653b;
 }
@@ -791,8 +791,8 @@
   border-top: 1px solid #c6d6ba;
   margin-top: 25px;
   padding: 15px 0;
-  font-size: 10px;
-  color: #5c7352;
+  font-size: 0.8125rem;
+  color: #395e16;
 }
 .joinBottom a {
   display: flex;
@@ -806,26 +806,26 @@
   font-size: 15px;
 }
 .heroFoot {
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .primary,
 .secondary {
   font-size: 13px;
 }
 .seasonStrip > div {
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .seasonStrip strong {
   font-size: 16px;
 }
 .tableHeading {
-  font-size: 10px;
+  font-size: 0.8125rem;
 }
 .playerName strong {
   font-size: 14px;
 }
 .playerName small {
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .played {
   font-size: 14px;
@@ -835,45 +835,45 @@
 }
 .panelLink,
 .profileLink {
-  font-size: 13px;
+  font-size: 0.875rem;
 }
 .panelNote {
   color: var(--cgl-muted);
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .miniStats span {
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .profileNote {
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .sectionDescription {
   font-size: 14px;
 }
 .roundLocation {
   color: var(--cgl-muted);
-  font-size: 10px;
+  font-size: 0.8125rem;
 }
 .roundCard p {
   color: var(--cgl-muted);
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 .roundCard a,
 .releaseDate {
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .formatSection > div > p,
 .joinSection > p {
   font-size: 14px;
 }
 .rulesGrid p {
-  font-size: 13px;
+  font-size: 0.875rem;
 }
 .joinChecklist > span {
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 .joinBottom {
-  font-size: 12px;
+  font-size: 0.8125rem;
 }
 
 @media (min-width: 1450px) {
@@ -959,7 +959,7 @@
     margin-top: 19px;
   }
   .heroCopy > p {
-    font-size: 13px;
+    font-size: 0.875rem;
   }
   .heroActions {
     margin-top: 23px;
@@ -967,7 +967,7 @@
   }
   .primary,
   .secondary {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .heroFoot {
     margin-top: 22px;
@@ -1006,7 +1006,7 @@
     font-size: 14px;
   }
   .seasonStrip > div {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .dashboardGrid {
     grid-template-columns: 1fr;
@@ -1024,13 +1024,13 @@
   }
   .tableHeading {
     grid-template-columns: 1fr 48px 70px;
-    font-size: 7px;
+    font-size: 0.8125rem;
   }
   .playerName {
     gap: 8px;
   }
   .playerName strong {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .points {
     font-size: 16px;
@@ -1064,7 +1064,7 @@
     margin-top: 32px;
   }
   .scheduleLabel {
-    font-size: 8px;
+    font-size: 0.75rem;
     max-width: 100px;
     text-align: right;
   }
@@ -1072,7 +1072,7 @@
     font-size: 24px;
   }
   .sectionDescription {
-    font-size: 11px;
+    font-size: 0.875rem;
   }
   .roundGrid {
     grid-template-columns: 1fr 1fr;
@@ -1081,11 +1081,11 @@
   }
   .roundCardTop {
     padding: 11px;
-    font-size: 7px;
+    font-size: 0.8125rem;
   }
   .openBadge,
   .upcomingBadge {
-    font-size: 8px;
+    font-size: 0.75rem;
     padding: 2px 5px;
   }
   .roundMap {
@@ -1095,7 +1095,7 @@
     padding: 13px 12px 0;
   }
   .roundLocation {
-    font-size: 6px;
+    font-size: 0.8125rem;
   }
   .roundCard h3 {
     font-size: 17px;
@@ -1105,7 +1105,7 @@
   .roundCard p,
   .roundCard a,
   .releaseDate {
-    font-size: 9px;
+    font-size: 0.875rem;
   }
   .roundCard a,
   .releaseDate {
@@ -1131,7 +1131,7 @@
     font-size: 14px;
   }
   .rulesGrid p {
-    font-size: 10px;
+    font-size: 0.875rem;
   }
   .joinSection {
     margin-top: 30px;
@@ -1162,33 +1162,33 @@
   }
   .primary,
   .secondary {
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
   .seasonStrip > div {
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
   .tableHeading {
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .playerName strong {
     font-size: 13px;
   }
   .sectionDescription {
-    font-size: 13px;
+    font-size: 0.875rem;
   }
   .roundLocation {
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .roundCard p,
   .roundCard a,
   .releaseDate {
-    font-size: 11px;
+    font-size: 0.875rem;
   }
   .rulesGrid p {
-    font-size: 12px;
+    font-size: 0.875rem;
   }
   .profileNote {
-    font-size: 12px;
+    font-size: 0.8125rem;
   }
 }
 @media (max-width: 370px) {
@@ -1204,7 +1204,7 @@
   .avatar {
     width: 25px;
     height: 25px;
-    font-size: 8px;
+    font-size: 0.75rem;
   }
   .rank {
     width: 16px;
@@ -1228,13 +1228,13 @@
     padding: 16px 13px;
   }
   .spotlightLabel {
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .spotlightValue {
     font-size: 32px;
   }
   .spotlightValue small {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .heroCopy h1 {
     font-size: clamp(40px, 10vw, 54px);

@@ -713,7 +713,7 @@
 }
 .loading svg { color: var(--live-lime-deep); animation: spin 900ms linear infinite; }
 .loading strong { color: var(--live-navy); font-size: 17px; }
-.loading span { font-size: 10px; }
+.loading span { font-size: 0.8125rem; }
 
 @keyframes livePulse {
   0% { box-shadow: 0 0 0 0 rgba(156, 234, 0, 0.38); }
@@ -848,6 +848,7 @@
   background: none;
   color: var(--live-navy);
 }
+.loading .overline { color: var(--live-muted, #203f62); }
 .loading h1 { font-size: clamp(2.4rem, 6vw, 5.15rem); margin: 10px 0 16px; }
 .loading p[role="status"], .loading a { display: flex; align-items: center; gap: 9px; margin: 9px 0; }
 .loading a { width: fit-content; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; font-weight: 750; }

@@ -13,7 +13,7 @@
   display: block;
   margin: 0 0 13px;
   text-transform: uppercase;
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.17em;
   color: var(--cgl-muted, #52666c);
@@ -26,7 +26,7 @@
   letter-spacing: -0.055em;
 }
 .intro h1 > span {
-  color: #4b812e;
+  color: #395e16;
 }
 .introCopy {
   max-width: 450px;
@@ -54,7 +54,7 @@
 }
 .seasonNote p {
   color: var(--cgl-muted, #52666c);
-  font-size: 12px;
+  font-size: 0.875rem;
   line-height: 1.8;
   margin: 10px 0;
 }
@@ -63,7 +63,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 0.8125rem;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -100,7 +100,7 @@
   display: block;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  font-size: 9px;
+  font-size: 0.75rem;
   color: var(--cgl-muted, #52666c);
   font-weight: 750;
   margin-bottom: 6px;
@@ -120,7 +120,7 @@
   font-variant-numeric: tabular-nums;
 }
 .leaderPoints span {
-  font-size: 10px;
+  font-size: 0.8125rem;
   color: var(--cgl-muted, #52666c);
   letter-spacing: 0;
   font-weight: 600;
@@ -156,7 +156,7 @@
 }
 .boardHeading .eyebrow {
   margin-bottom: 8px;
-  font-size: 9px;
+  font-size: 0.8125rem;
 }
 .boardHeading h2 {
   font-size: 26px;
@@ -177,7 +177,7 @@
   border-radius: 6px;
   min-height: 36px;
   min-width: 72px;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--cgl-muted, #52666c);
   cursor: pointer;
@@ -196,7 +196,7 @@
 .toolbar label,
 .controlLabel {
   display: block;
-  font-size: 10px;
+  font-size: 0.75rem;
   color: var(--cgl-muted, #52666c);
   font-weight: 750;
   margin-bottom: 8px;
@@ -218,7 +218,7 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: 1rem;
   color: var(--cgl-ink, #112b34);
   padding: 0 30px 0 12px;
   cursor: pointer;
@@ -251,7 +251,7 @@
   min-height: 35px;
   padding: 0 9px;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 .divisionButtons button[aria-pressed="true"] {
@@ -271,7 +271,7 @@
   width: 100%;
   height: 100%;
   font: inherit;
-  font-size: 12px;
+  font-size: 1rem;
   background: transparent;
   border: 0;
   color: var(--cgl-ink, #112b34);
@@ -280,7 +280,7 @@
   display: none;
 }
 .searchWrap input::placeholder {
-  color: #67787d;
+  color: #435973;
   opacity: 1;
 }
 .searchWrap button {
@@ -303,7 +303,7 @@
   border-top: 1px solid var(--cgl-line, #dce4e0);
   background: #fafcfa;
   color: var(--cgl-muted, #52666c);
-  font-size: 10px;
+  font-size: 0.8125rem;
 }
 .tableMeta p {
   margin: 0;
@@ -321,7 +321,7 @@
   border-collapse: collapse;
   width: 100%;
   text-align: left;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 .table thead {
@@ -333,7 +333,7 @@
   color: var(--cgl-muted, #52666c);
   text-transform: uppercase;
   font-weight: 700;
-  font-size: 9px;
+  font-size: 0.8125rem;
   letter-spacing: 0.065em;
   white-space: nowrap;
   border-top: 1px solid var(--cgl-line, #dce4e0);
@@ -402,7 +402,7 @@
   height: 35px;
   border-radius: 50%;
   color: var(--cgl-ink, #112b34);
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 800;
   flex-shrink: 0;
 }
@@ -410,11 +410,11 @@
   display: grid;
   gap: 4px;
   font-weight: 750;
-  font-size: 12px;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 .handicap {
-  font-size: 9px;
+  font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: 0.025em;
   color: var(--cgl-muted, #52666c);
@@ -441,7 +441,7 @@
   background: #f0f3f1;
   border: 1px solid #e3e9e5;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 0.75rem;
   color: var(--cgl-muted, #52666c);
 }
 .roundColumn {
@@ -450,15 +450,15 @@
   padding-left: 10px;
   padding-right: 10px;
   color: var(--cgl-muted, #52666c);
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 .playedColumn {
   width: 80px;
   text-align: center;
 }
 .playedTotal {
-  font-size: 10px;
-  color: #718187;
+  font-size: 0.8125rem;
+  color: #435973;
 }
 .scoreColumn {
   text-align: right;
@@ -483,7 +483,7 @@
   font-weight: 750;
 }
 .unplayed {
-  color: #88958d;
+  color: #415b50;
 }
 .boardFoot {
   display: flex;
@@ -500,7 +500,7 @@
 }
 .boardFoot p {
   margin: 0;
-  font-size: 10px;
+  font-size: 0.875rem;
   line-height: 1.7;
 }
 .noResults {
@@ -519,7 +519,7 @@
 }
 .noResults p {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.6;
   color: var(--cgl-muted, #52666c);
 }
@@ -531,7 +531,7 @@
   padding: 11px 15px;
   border-radius: 6px;
   font: inherit;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -554,7 +554,7 @@
   letter-spacing: -0.035em;
 }
 .provisionalCard p {
-  font-size: 12px;
+  font-size: 0.875rem;
   line-height: 1.85;
   color: var(--cgl-muted, #52666c);
   margin: 0;
@@ -563,7 +563,7 @@
   padding-top: 15px;
   margin-top: 17px;
   border-top: 1px solid var(--cgl-line, #dce4e0);
-  font-size: 10px;
+  font-size: 0.875rem;
 }
 .pointsDetails {
   align-self: start;
@@ -602,7 +602,7 @@
 }
 .detailsHint {
   color: var(--cgl-muted, #52666c);
-  font-size: 11px;
+  font-size: 0.8125rem;
   margin-top: 13px;
 }
 .detailsContent {
@@ -621,7 +621,7 @@
   display: flex;
   justify-content: space-between;
   gap: 15px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   padding: 9px 0;
   border-bottom: 1px solid #e8eeea;
 }
@@ -630,12 +630,12 @@
 }
 .pointsScale strong span {
   font-weight: 500;
-  font-size: 9px;
+  font-size: 0.8125rem;
   color: var(--cgl-muted, #52666c);
 }
 .detailsContent p {
   color: var(--cgl-muted, #52666c);
-  font-size: 11px;
+  font-size: 0.875rem;
   line-height: 1.8;
   margin: 12px 0 0;
 }
@@ -763,7 +763,7 @@
   }
   .tableMeta > span {
     max-width: 43%;
-    font-size: 9px;
+    font-size: 0.8125rem;
     line-height: 1.5;
   }
   .table tbody td,
@@ -782,12 +782,12 @@
     padding-right: 7px;
   }
   .playerDetails {
-    font-size: 11px;
+    font-size: 0.8125rem;
   }
   .avatar {
     width: 30px;
     height: 30px;
-    font-size: 9px;
+    font-size: 0.75rem;
   }
   .playerLink {
     gap: 8px;
@@ -843,7 +843,7 @@
     font-size: 21px;
   }
   .boardHeading .eyebrow {
-    font-size: 8px;
+    font-size: 0.8125rem;
   }
   .scoringToggle {
     padding: 3px;
@@ -851,7 +851,7 @@
   .scoringToggle button {
     min-width: 48px;
     min-height: 35px;
-    font-size: 11px;
+    font-size: 0.875rem;
   }
   .toolbar {
     padding: 0 15px 19px;
@@ -869,7 +869,7 @@
   }
   .tableMeta {
     padding: 12px 15px;
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .tableMeta > span {
     max-width: 44%;
@@ -882,7 +882,7 @@
   .topRank {
     min-width: 24px;
     height: 24px;
-    font-size: 11px;
+    font-size: 0.75rem;
   }
   .playerColumn {
     min-width: 104px;
@@ -892,10 +892,10 @@
     display: none;
   }
   .playerDetails {
-    font-size: 10px;
+    font-size: 0.8125rem;
   }
   .handicap {
-    font-size: 8px;
+    font-size: 0.8125rem;
   }
   .divisionColumn {
     width: 34px;
@@ -903,14 +903,14 @@
   .divisionBadge {
     min-width: 22px;
     height: 21px;
-    font-size: 9px;
+    font-size: 0.75rem;
   }
   .playedColumn {
     width: 46px;
-    font-size: 10px;
+    font-size: 0.75rem;
   }
   .playedTotal {
-    font-size: 9px;
+    font-size: 0.8125rem;
   }
   .pointsColumn {
     width: 65px;
@@ -924,12 +924,12 @@
     display: none;
   }
   .table thead th {
-    font-size: 8px;
+    font-size: 0.8125rem;
     letter-spacing: 0.025em;
   }
   .scoreColumn {
     width: 48px;
-    font-size: 11px;
+    font-size: 0.75rem;
     padding-right: 10px;
   }
   .desktopLabel {
@@ -943,7 +943,7 @@
     gap: 7px;
   }
   .boardFoot p {
-    font-size: 9px;
+    font-size: 0.875rem;
   }
   .leaderSummary strong {
     font-size: 13px;
