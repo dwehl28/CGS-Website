@@ -58,7 +58,16 @@ test("weekly report advances through zero, one, three, four and six standard cou
     const email = template.renderCglWeekly(report,{test:true});
     assert.match(email.subject,/^\[Test\] The CGL Weekly/);
     assert.match(email.text,/Round 7/);
-    assert.match(email.text,/Your best four count, including DPC Pebble/);
+    assert.match(email.text,/DPC Pebble is eligible for both/);
+    // All scores tie. Exactly the same four tournament IDs must win the cut as on the website.
+    const count = Math.min(n+1,4);
+    for(const mode of ["net","gross"]) {
+      const selected = report.results.filter(row=>row[mode]).map(row=>row.card.tournament);
+      assert.deepEqual(selected,series.summerSeriesFromFeed(feed.tournaments,mode)[0].counting.map(card=>card.id));
+    }
+    assert.equal((email.html.match(/>Counts</g)??[]).length,2*count);
+    assert.equal((email.html.match(/>Dropped</g)??[]).length,2*(n+1-count));
+    assert.doesNotMatch(email.html+email.text,/Featured scorecard|The score to remember|round nett board|\| round nett|Round 7 spotlight/);
     assert.match(email.text,/CGL overall \| Nett/);
     assert.match(email.text,/CGL overall \| Gross/);
     assert.match(email.text,/Live positions are based on score to par, not rounds played/);
@@ -69,6 +78,43 @@ test("weekly report advances through zero, one, three, four and six standard cou
     assert.match(email.html,/&lt;Season update&gt;/);
     assert.ok(Buffer.byteLength(email.html)<65_536);
   }
+});
+
+test("weekly positions and dropped scores use independent best fours across all weeks, including the bonus", () => {
+  const feed = fixture(4,true);
+  const score = (card,nett,gross) => {
+    for (const [mode,delta] of [["net",nett],["gross",gross]]) {
+      card["total_"+mode] = 72+delta;
+      card["toPar_"+mode] = delta;
+      for(let h=1;h<=18;h++) card["hole"+h+"_"+mode] = 4+Math.trunc(delta/18)+(h<=Math.abs(delta%18)?Math.sign(delta):0);
+    }
+    return card;
+  };
+  const rounds = feed.tournaments.filter(event=>event.scorecards.length);
+  rounds.forEach((event,i)=>score(event.scorecards[0],[-2,-1,6,3,-8][i],[1,4,7,9,11][i]));
+  rounds[0].scorecards[0].completed_at="2026-12-08T09:00:00+10:00";
+  rounds[0].scorecards.push(score(feed.card(other,null),-9,22));
+  feed.tours[0].members[1].user_name="Fixture_Butters";
+  feed.tours[0].standings_net=[{...identity(ref,"Fixture_Butters"),position:17,points:30}];
+  const snap=weekly.buildWeeklySnapshot(feed,now,weekly.weeklyOptions({hidden:["league","prizes","courses"]}));
+  snap.issue={...snap.issue,week:2,start:"2026-12-14",end:"2026-12-20"};
+  const report=weekly.weeklyPlayerReport(snap,ref);
+  const email=template.renderCglWeekly(report);
+  assert.deepEqual(report.results.map(r=>[r.net,r.gross]),[[true,true],[true,true],[false,true],[true,true],[true,false]]);
+  assert.equal(report.newCards.length,0);
+  assert.match(email.preheader,/Nett: 2nd \| -8 .*Gross: 1st \| \+21/);
+  assert.match(email.text,/Overall nett: 2nd \| -8\nOverall gross: 1st \| \+21/);
+  assert.match(email.text,/Fixture Course 3 \| Nett 78 \(\+6\) - Dropped \| Gross 79 \(\+7\) - Counts/);
+  assert.match(email.text,/Round 7 \(bonus\) \| Fixture Course 7 \| Nett 64 \(-8\) - Counts \| Gross 83 \(\+11\) - Dropped/);
+  assert.match(email.text,/Best nett: -8 \| To par \| 4 counting nett rounds/);
+  assert.match(email.text,/Average gross: \+5\.3 \| To par \| 4 counting gross rounds/);
+  assert.ok(email.html.indexOf("Overall Nett") < email.html.indexOf("Fixture Course 1"));
+  assert.match(email.html,/Fixture Course 7[^]*?64 \(-8\)[^]*?>Counts<[^]*?83 \(\+11\)[^]*?>Dropped</);
+  assert.ok(email.html.includes("tournament=88190&amp;view=scorecards&amp;player="+ref+"#live-board"));
+  assert.ok(email.text.includes(summer.CGL_SUMMER_SWING_STANDINGS));
+  assert.doesNotMatch(email.text,/17th|provisional|30 pts/);
+  const tie=weekly.weeklyPlayerReport({...snap,cards:snap.cards.map(c=>c.player===other?{...c,nettToPar:-8}:c)},ref);
+  assert.match(template.renderCglWeekly(tie).text,/Overall nett: Tied 1st \| -8/);
 });
 
 test("zero-score and unsupported data omit unverifiable credentials; incomplete and disputed cards do not count", () => {
@@ -83,6 +129,10 @@ test("zero-score and unsupported data omit unverifiable credentials; incomplete 
   const email=template.renderCglWeekly(report);
   assert.match(email.text,/7\.2 \(provisional\)/);
   assert.match(email.text,/first round/);
+  assert.match(email.text,/Overall nett: Unranked\nOverall gross: Unranked/);
+  assert.match(email.text,/In progress/);
+  assert.match(email.text,/Under review/);
+  assert.doesNotMatch(email.html+email.text,/Dropped|>Counts<|view=scorecards/);
   assert.doesNotMatch(email.text,/YOUR GAME IN NUMBERS|bogus|YOUR WEEK IN REVIEW/);
 });
 
@@ -96,18 +146,27 @@ test("first edition does not fabricate history; comparisons and new observations
   const report=weekly.weeklyPlayerReport(current,ref,earlier);
   assert.equal(report.net.move,2);
   assert.equal(report.newCards.length,1);
-  assert.match(template.renderCglWeekly(report).text,/1 results recorded since your last update/);
+  assert.match(template.renderCglWeekly(report).text,/1 result recorded since your last update/);
   const stale={...earlier,issue:{...earlier.issue,end:"2026-11-28"}};
   assert.equal(weekly.weeklyPlayerReport(current,ref,stale).net.move,null);
   const unchanged=weekly.weeklyPlayerReport(current,ref,{...earlier,cards:current.cards});
   assert.match(template.renderCglWeekly(unchanged).text,/No new results recorded/);
 });
 
-test("round prize leads are scoped and are not promoted into a fictitious series ranking", () => {
+test("the weekly prize section uses series measurements and labels CTP course leaders without assigning a personal series rank", () => {
   const source={closest:[{name:"Fixture_Butters",value:4.91,hole:5,round:1}],feetPuttsMade:null,drivingDistance:null};
-  const report=weekly.weeklyPlayerReport(weekly.buildWeeklySnapshot(fixture(1),now,options,undefined,source),ref);
+  const feed=fixture(1,true);
+  feed.tours[0].stats={drivingDistance:[{...identity(ref,"Fixture_Butters"),longest_drive:250}]};
+  feed.tournaments[0].stats={drivingDistance:[{...identity(ref,"Fixture_Butters"),longest_drive:150}]};
+  const prizes={[summer.CGL_SUMMER_SWING_EVENT_IDS[0]]:source,[summer.CGL_SUMMER_SWING_BONUS_ID]:{
+    ...source,closest:[{name:"Fixture_Butters",value:3,hole:7,round:1}]}};
+  const report=weekly.weeklyPlayerReport(weekly.buildWeeklySnapshot(feed,now,options,undefined,prizes),ref);
   const email=template.renderCglWeekly(report);
-  assert.match(email.text,/Fixture Course 1 \| closest to the pin \| Fixture_Butters, 1\.5 m \(Hole 5\)/);
+  assert.equal(report.prize("drive").mine.metricValue,250);
+  assert.equal(report.prize("pin").mine,null);
+  assert.match(email.text,/Course leaders .*2\/7 courses reporting \| Closest to the pin \| Fixture_Butters, 91 cm \(Fixture Course 7 .*Hole 7\)/);
+  assert.match(email.text,/2nd Fixture_Butters 1\.5 m \(Fixture Course 1 .*Hole 5\)/);
+  assert.match(email.text,/SGT series statistic \| Driving distance/);
   assert.match(email.text,/round references, not series prize positions/);
   assert.equal(report.net.current,null);
 });

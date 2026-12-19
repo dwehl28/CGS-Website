@@ -16,7 +16,7 @@ const memberId='11111111-1111-4111-8111-111111111111';
 const checkoutId='22222222-2222-4222-8222-222222222222';
 const termsVersion='cgl-membership-terms-2026-11-20-recurring-v1';
 function harness(options={}) {
-  const calls={rpc:[],checkout:[],retire:[],lookup:[],sync:[],receipt:[],worker:[],after:[]};
+  const calls={rpc:[],checkout:[],retire:[],lookup:[],sync:[],receipt:[],worker:[],after:[],audit:[]};
   const platform={
     verifyCglOrigin(request){if(request.headers.get('origin')&&request.headers.get('origin')!=='https://example.test')throw new BillingError('Wrong origin',403);},
     async getCglMemberIdentity(request){if(request.headers.get('authorization')!=='Bearer member')throw new BillingError('Sign in',401);return{id:memberId,email:'own@example.invalid'};},
@@ -24,6 +24,11 @@ function harness(options={}) {
   };
   const square={
     CglSquareError:BillingError,
+    async auditCglSquareCatalogMappings(plans){
+      calls.audit.push(plans);
+      if(options.auditError)throw new BillingError('private provider error');
+      return {environment:'production',timezone:'Australia/Brisbane',merchantId:'private',mappings:plans};
+    },
     getCglSquareReadiness:()=>({ready:options.ready!==false,configured:true,environment:options.environment??'sandbox',oneOffActionsEnabled:options.ready!==false,subscriptionActionsEnabled:options.subscriptionActionsEnabled===true}),
     getCglSquareOperationalReadiness:async()=>({ready:options.ready!==false,configured:true,environment:options.environment??'sandbox',oneOffActionsEnabled:options.ready!==false,subscriptionActionsEnabled:options.subscriptionActionsEnabled===true}),
     async createCglSquareCheckout(...args){calls.checkout.push(args);return'https://sandbox.square.link/test';},
@@ -66,6 +71,42 @@ function harness(options={}) {
 }
 function post(pathname,body,headers={}){return new Request('https://example.test'+pathname,{method:'POST',headers:{authorization:'Bearer member','content-type':'application/json',...headers},body:JSON.stringify(body)});}
 const purchase={planCode:'monthly',requestKey:checkoutId,termsAccepted:true,termsVersion,acceptedAmountCents:2995};
+test('production quotes share a read-only Square verification until the price or mapping changes',async()=>{
+  const plan={code:'monthly',active:true,price_cents:2995,auto_renew:true,config:{square_environment:'production',square_plan_variation_id:'private'}};
+  const h=harness({environment:'production',subscriptionActionsEnabled:true,savedIntent:plan});
+  const get=()=>h.checkout.GET(new Request('https://example.test/api/cgl/checkout?planCode=monthly'));
+  const responses=await Promise.all([get(),get()]);
+  for(const response of responses){
+    assert.equal(response.status,200);
+    const quote=await response.json();
+    assert.equal(quote.providerVerified,true);
+    assert.equal(quote.billingTimezone,'Australia/Brisbane');
+    assert.doesNotMatch(JSON.stringify(quote),/private/);
+  }
+  assert.deepEqual(h.calls.audit,[[{code:'monthly',amountCents:2995,variationId:'private'}]]);
+  plan.price_cents=3100;
+  await get();
+  assert.equal(h.calls.audit[1][0].amountCents,3100);
+  plan.config.square_environment='sandbox';
+  assert.equal((await get()).status,503);
+  assert.equal(h.calls.checkout.length,0);
+  assert.equal(h.calls.rpc.length,0);
+});
+test('one-off quotes verify the live location without a subscription; provider failures are not public',async()=>{
+  const plan={code:'casual_season',active:true,price_cents:10000,auto_renew:false};
+  const request=new Request('https://example.test/api/cgl/checkout?planCode=casual_season');
+  for(const auditError of [true,false]){
+    const h=harness({environment:'production',savedIntent:plan,auditError});
+    const result=await h.checkout.GET(request);
+    assert.equal(result.status,auditError?503:200);
+    assert.doesNotMatch(await result.text(),/private/);
+    assert.deepEqual(h.calls.audit,[[]]);
+    assert.equal(h.calls.checkout.length,0);
+  }
+  const off=harness({environment:'production',savedIntent:plan,ready:false});
+  assert.equal((await (await off.checkout.GET(request)).json()).providerVerified,false);
+  assert.equal(off.calls.audit.length,0);
+});
 test('guest membership list requests all five active plans and only exposes open seasons',async()=>{
   const codes=['annual','monthly','weekly','casual_registration','casual_season'];
   const config={regulation:'hidden-gems-2027-v1',schedule_approved:true,entry_opens_at:'2020-01-01T00:00:00Z'};

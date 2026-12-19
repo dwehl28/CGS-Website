@@ -217,7 +217,7 @@ export async function weeklyPreview(requested?: string, ref?: string) {
     ...(!snapshot.net.length || !snapshot.gross.length ? ["No separate SGT series standings; CGL uses validated best-four round totals"] : []),
     ...(report?.player.review.length ? ["One or more scorecards need review; not counted"] : []),
     ...(report?.personal.length && !report.stats.some((item) => item.key) ? ["No matched SGT tour statistics for this player"] : []),
-    ...(report?.personal.length && !["drive","putt","pin"].every((key) => report.roundPrize(key as "drive" | "putt" | "pin").mine) ? ["Not all round prize categories have a matched personal result"] : []),
+    ...(report?.personal.length && !(["drive","putt","pin"] as const).every((key) => report.prize(key).mine) ? ["Not all prize categories have a matched personal result"] : []),
   ];
   const delivery = await db().from("cgl_weekly_deliveries").select("player_ref,state,attempts,failure_code,accepted_at")
     .eq("competition", CGL_WEEKLY_COMPETITION).eq("week_start", snapshot.issue.start).limit(300);

@@ -39,8 +39,9 @@ function squareUrl(value: string) {
   }
 }
 
-function PaymentReview({ quote, accepted, onAccepted }: {
+function PaymentReview({ quote, seasonName, accepted, onAccepted }: {
   quote: CglSnapshot;
+  seasonName?: string;
   accepted: boolean;
   onAccepted: (accepted: boolean) => void;
 }) {
@@ -49,6 +50,7 @@ function PaymentReview({ quote, accepted, onAccepted }: {
   return (
     <div className={s.notice}>
       <strong>Payment summary</strong>
+      {seasonName && <p>Season Pass: <strong>{seasonName}</strong></p>}
       <p>{monthly ? "Standard monthly price" : "Charge today"}: {aud(quote.amountCents)}</p>
       <p>Currency: AUD</p>
       <p>{monthly
@@ -73,7 +75,7 @@ export default function CglGuestCheckout() {
   const [email, setEmail] = useState("");
   const [sgtUsername, setSgtUsername] = useState("");
   const [selectedPlan, setSelectedPlan] = useState("casual_registration");
-  const [selectedSeason, setSelectedSeason] = useState("");
+  const [seasonChoice, setSelectedSeason] = useState("");
   const [quote, setQuote] = useState<CglSnapshot | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -151,6 +153,10 @@ export default function CglGuestCheckout() {
 
   const plans = rows(publicData.plans);
   const seasons = rows(publicData.seasons);
+  const selectedSeason = requiresSeason(selectedPlan)
+    ? seasons.length === 1 ? str(seasons[0].id) : seasonChoice
+    : "";
+  const season = seasons.find((item) => item.id === selectedSeason);
   const hasPlan = plans.some((plan) => plan.code === selectedPlan);
   const noSeason = requiresSeason(selectedPlan) && !seasons.length;
   const loading = publicData.status === "loading";
@@ -238,6 +244,18 @@ export default function CglGuestCheckout() {
             <div><dt>Paid through</dt><dd>{returnStatus.paidThrough ? date(returnStatus.paidThrough) : "Awaiting confirmation"}</dd></div>
           </dl>
           <p className={s.fine}>Keep your Square receipt. A CGS account is optional and can be created later without losing this purchase or your linked SGT history.</p>
+          {returnStatus.confirmed === true && returnStatus.planCode === "casual_registration" && seasons.length > 0 &&
+            plans.some((plan) => plan.code === "casual_season") &&
+            <button type="button" className={s.primary} disabled={busy} onClick={() => {
+              setDisplayName(str(returnStatus.displayName));
+              setSgtUsername(str(returnStatus.sgtUsername));
+              setEmail("");
+              setSelectedPlan("casual_season");
+              setSelectedSeason("");
+              resetReview("casual_season");
+              setReturnStatus(null);
+              window.history.replaceState({}, "", "/cgl/join?plan=casual_season");
+            }}>Choose a Season Pass <ArrowRight size={14} aria-hidden="true" /></button>}
         </section>
       ) : null}
 
@@ -256,7 +274,7 @@ export default function CglGuestCheckout() {
               {!hasPlan && <option disabled value={selectedPlan}>{loading ? "Loading memberships..." : "Selected plan unavailable"}</option>}
               {plans.map((plan) => <option key={str(plan.code)} value={str(plan.code)}>{str(plan.name)} · {aud(plan.price_cents)}{plan.auto_renew === true ? ` / ${str(plan.billing_interval)}` : " once"}</option>)}
             </select></label>
-            {requiresSeason(selectedPlan) ? <label className={s.field}>Season<select required disabled={busy || loading || !seasons.length} value={selectedSeason} onChange={(event) => { setSelectedSeason(event.currentTarget.value); resetReview(selectedPlan); }}><option value="">Choose an open season</option>{seasons.map((season) => <option key={str(season.id)} value={str(season.id)}>{str(season.name)}</option>)}</select></label> : null}
+            {requiresSeason(selectedPlan) ? <label className={s.field}>Season<select required disabled={busy || loading || !seasons.length} value={selectedSeason} onChange={(event) => { setSelectedSeason(event.currentTarget.value); resetReview(selectedPlan); }}>{seasons.length !== 1 && <option value="">Choose an open season</option>}{seasons.map((season) => <option key={str(season.id)} value={str(season.id)}>{str(season.name)}</option>)}</select></label> : null}
           </div>
           {!loading && unavailable && <div className={s.notice} role="alert">
             <p>{publicData.status !== "ready" ? "We couldn't load membership prices." :
@@ -266,8 +284,8 @@ export default function CglGuestCheckout() {
               setPublicData({status:"loading"}); setSelectedSeason(""); resetReview(); setReload((n) => n + 1);
             }}>Retry</button>
           </div>}
-          <p className={s.fine}>{requiresSeason(selectedPlan) ? "The Season Pass is the only purchase tied to a season and requires a current Casual Registration." : "This membership is not tied to a season."}</p>
-          {quote ? <div ref={reviewRef} tabIndex={-1} className={s.paymentReview} aria-live="polite"><p className={s.reviewStep}>FINAL REVIEW · STEP 2 OF 2</p><PaymentReview quote={quote} accepted={termsAccepted} onAccepted={setTermsAccepted} /></div> : <p className={s.reviewHint}>Step 1 of 2: enter your details and review the exact AUD charge before opening Square.</p>}
+          <p className={s.fine}>{requiresSeason(selectedPlan) ? "The Season Pass requires a paid Casual Registration. Use the same email and exact SGT username you registered with." : "This membership is not tied to a season."}</p>
+          {quote ? <div ref={reviewRef} tabIndex={-1} className={s.paymentReview} aria-live="polite"><p className={s.reviewStep}>FINAL REVIEW · STEP 2 OF 2</p><PaymentReview quote={quote} seasonName={season ? str(season.name) : undefined} accepted={termsAccepted} onAccepted={setTermsAccepted} /></div> : <p className={s.reviewHint}>Step 1 of 2: enter your details and review the exact AUD charge before opening Square.</p>}
           <div className={s.actions}>
             <button className={s.primary} disabled={busy || loading || unavailable || (quote ? quote.purchaseEnabled !== true || !termsAccepted : false)}>{busy ? "Please wait…" : quote ? "Continue to secure Square checkout" : "Review payment"}<ArrowRight size={14} aria-hidden="true" /></button>
             <Link className={s.textLink} href="/cgl/terms">Read membership terms</Link>

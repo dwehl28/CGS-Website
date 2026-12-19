@@ -44,6 +44,40 @@ export function statisticLeaders(category: SgtStatCategory | undefined): Leader[
   });
 }
 
+// Tour measurements and course-only CTP reports have different scopes in both the weekly email and live centre.
+export function summerSeriesPrizes(stats: SgtStatCategory[], courseNames?: ReadonlyMap<string, string>, coursePins?: SgtPublicEventStats["coursePins"]) {
+  const boards: CompetitionMetric[] = [];
+  const categories = [
+    ["pin", "Pin Hunter", "Closest to the pin", ["closestToPin"]],
+    ["drive", "King of the Tee", "Driving distance", ["drivingDistance"]],
+    ["putt", "Putting Master", "Putting distance per round", ["feetPuttsMade", "puttsFtPerRND"]],
+  ] as const;
+  for (const [key, title, metric, keys] of categories) {
+    const category = stats.find((item) => keys.some((id) => item.key === id));
+    if (category) boards.push({ key, title, metric, scope: "SGT series statistic", leaders: statisticLeaders(category), empty: "" });
+    else if (key === "pin" && courseNames?.size && coursePins) {
+      const reports = coursePins.filter(({ tournament }) => courseNames.has(tournament));
+      const shots = reports.flatMap(({ tournament, leaders }) =>
+        leaders.map((shot) => ({ ...shot, tournament }))).sort((a, b) => a.value - b.value);
+      let position = 0;
+      boards.push({
+        key, title, metric, coverage: "round-leaders",
+        scope: `Course leaders · ${reports.length}/${courseNames.size} courses reporting`,
+        empty: "No closest-to-pin shots published for the reporting courses.",
+        leaders: shots.map((shot, index) => {
+          if (shot.value !== shots[index - 1]?.value) position = index + 1;
+          return {
+            name: shot.name, playerRef: null, key: `${shot.tournament}-${shot.round}`, position,
+            value: formatSgtStatValue(shot.value, { precision: 2, signed: false, unit: "ft" }),
+            detail: `${courseNames.get(shot.tournament)} · Hole ${shot.hole}`,
+          };
+        }),
+      });
+    }
+  }
+  return boards;
+}
+
 export function buildSummerCompetitionMetrics({
   tour, event, course, series, roundStats, publicStats, overall, courseNames,
 }: { tour: SgtRow | undefined; event: SgtRow | undefined; course: string; series: boolean; roundStats: SgtStatCategory[]; publicStats?: SgtPublicEventStats | null;
@@ -62,41 +96,11 @@ export function buildSummerCompetitionMetrics({
       empty: series ? "Awaiting official series ranks or completed round scores." : "Waiting for completed round scores." };
   };
   if (series && overall) {
-    // SGT's round measurements aren't interchangeable with tour statistics.
-    const stats = buildSgtStatCategories(tour?.stats);
-    const boards: CompetitionMetric[] = [
+    return [
       scoring("net", "nett", "Overall Championship", "Handicap / Nett"),
       scoring("gross", "scratch", "Scratch Championship", "Scratch / Gross"),
+      ...summerSeriesPrizes(buildSgtStatCategories(tour?.stats), courseNames, publicStats?.coursePins),
     ];
-    const categories = [
-      ["pin", "Pin Hunter", "Closest to the pin", ["closestToPin"]],
-      ["drive", "King of the Tee", "Driving distance", ["drivingDistance"]],
-      ["putt", "Putting Master", "Putting distance per round", ["feetPuttsMade", "puttsFtPerRND"]],
-    ] as const;
-    for (const [key, title, metric, keys] of categories) {
-      const category = stats.find((item) => keys.some((id) => item.key === id));
-      if (category) boards.push({ key, title, metric, scope: "SGT series statistic", leaders: statisticLeaders(category), empty: "" });
-      else if (key === "pin" && courseNames?.size && publicStats?.coursePins) {
-        const reports = publicStats.coursePins.filter(({ tournament }) => courseNames.has(tournament));
-        const shots = reports.flatMap(({ tournament, leaders }) =>
-          leaders.map((shot) => ({ ...shot, tournament }))).sort((a, b) => a.value - b.value);
-        let position = 0;
-        boards.push({
-          key, title, metric, coverage: "round-leaders",
-          scope: `Course leaders · ${reports.length}/${courseNames.size} courses reporting`,
-          empty: "No closest-to-pin shots published for the reporting courses.",
-          leaders: shots.map((shot, index) => {
-            if (shot.value !== shots[index - 1]?.value) position = index + 1;
-            return {
-              name: shot.name, playerRef: null, key: `${shot.tournament}-${shot.round}`, position,
-              value: formatSgtStatValue(shot.value, { precision: 2, signed: false, unit: "ft" }),
-              detail: `${courseNames.get(shot.tournament)} · Hole ${shot.hole}`,
-            };
-          }),
-        });
-      }
-    }
-    return boards;
   }
   const pin = roundStats.find((category) => category.key === "closestToPin");
   const drive = roundStats.find((category) => category.key === "drivingDistance");

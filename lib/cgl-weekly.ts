@@ -1,8 +1,8 @@
 import {
   buildSgtStatCategories, formatSgtStatValue, formatSgtToPar, sgtCardProgress, sgtEventHoleCount,
-  sgtFirst, sgtNumber, sgtPlayerName, sgtPlayerRef, sgtRows, sgtScore, type SgtRow,
+  sgtFirst, sgtNumber, sgtPlayerName, sgtPlayerRef, sgtRows, type SgtRow,
 } from "./cgl-sgt-live";
-import { buildSummerCompetitionMetrics, officialLeaders, type CompetitionMetric } from "./cgl-summer-competition";
+import { buildSummerCompetitionMetrics, officialLeaders, summerSeriesPrizes, type CompetitionMetric } from "./cgl-summer-competition";
 import { aggregateSummerSeries, SUMMER_COUNTING_ROUNDS, summerCardNeedsReview, summerVerifiedCard } from "./cgl-summer-series";
 import type { SgtPublicEventStats } from "./cgl-sgt-event-stats";
 import {
@@ -82,7 +82,7 @@ type WeeklyEvent = { tournament: string; course: string; round: number | null; n
 export type WeeklySnapshot = {
   issue: WeeklyIssue; captured: string; synced: string; closes: string; courses: Course[];
   players: WeeklyPlayer[]; cards: WeeklyCard[]; net: Standing[]; gross: Standing[];
-  prizes: ReturnType<typeof buildSummerCompetitionMetrics>; prizeCourse: string; options: WeeklyOptions;
+  prizes: CompetitionMetric[]; prizeCourse: string; seriesPrizes?: CompetitionMetric[]; options: WeeklyOptions;
   events?: WeeklyEvent[]; closesAt?: string | null; observations?: Record<string, string>;
 };
 
@@ -140,6 +140,7 @@ export function buildWeeklySnapshot(
   sgtRows(tour.members).forEach(addPlayer);
   chosen.forEach((event) => sgtRows(event?.registrations).forEach(addPlayer));
   const cards: WeeklyCard[] = [], courses: Course[] = [], boards: WeeklyEvent[] = [];
+  const coursePins: NonNullable<SgtPublicEventStats["coursePins"]> = [];
   let prizes: WeeklySnapshot["prizes"] = [], prizeCourse = "";
   const today = cglBrisbaneDay(now);
   for (const [i, event] of chosen.entries()) {
@@ -155,6 +156,7 @@ export function buildWeeklySnapshot(
     const scored = sgtRows(event.scorecards);
     const expected = sgtEventHoleCount(event, scored, sgtRows(event.registrations));
     const publicStats = roundPrizeStats && ("closest" in roundPrizeStats ? i === 0 ? roundPrizeStats as SgtPublicEventStats : undefined : roundPrizeStats[tournament]);
+    if (publicStats?.closest) coursePins.push({ tournament, leaders: publicStats.closest });
     const measures = buildSgtStatCategories(event.stats);
     const roundPrizes = buildSummerCompetitionMetrics({ tour, event, course, series: false,
       roundStats: measures, publicStats }).filter((item) => ["pin", "drive", "putt"].includes(item.key));
@@ -222,7 +224,8 @@ export function buildWeeklySnapshot(
   const sameClose = courses.every((course) => course.closesAt === courses[0].closesAt) ? courses[0].closesAt : null;
   const closesAt = tourClose && cglBrisbaneDay(Date.parse(tourClose)) === closes && courses.every((course) => !course.closesAt || course.closesAt === tourClose)
     ? tourClose : sameClose && cglBrisbaneDay(Date.parse(sameClose)) === closes ? sameClose : null;
-  return { issue, captured: new Date(now).toISOString(), synced, closes, courses, players: [...roster.values()], cards,
+  const seriesPrizes = summerSeriesPrizes(categories, new Map(courses.map((course) => [course.tournament, course.course])), coursePins);
+  return { issue, captured: new Date(now).toISOString(), synced, closes, courses, players: [...roster.values()], cards, seriesPrizes,
     net: officialLeaders(tour, "net"), gross: officialLeaders(tour, "gross"), prizes, prizeCourse, options, events: boards, closesAt,
     observations: Object.fromEntries(cards.flatMap((card) => {
       const key = weeklyCardKey(card), time = key && weeklyInstant(extra?.observations?.[key]);
@@ -238,25 +241,26 @@ export type WeeklyPrivateDetails = {
 const ord = new Intl.PluralRules("en-AU", { type: "ordinal" });
 const suffix: Partial<Record<Intl.LDMLPluralRule, string>> = { one: "st", two: "nd", few: "rd" };
 export const weeklyOrdinal = (position: number) => position + (suffix[ord.select(position)] ?? "th");
-function sportingResult(card: WeeklyCard, event?: WeeklyEvent) {
-  const par = card.nettToPar, position = card.nettRank;
-  const score = par === null ? card.nett + " nett" : par === 0 ? "an even-par nett " + card.nett :
-    (par < 0 ? "a " + Math.abs(par) + "-under nett " : "a " + par + "-over nett ") + card.nett;
-  const tied = event?.net.filter((row) => row.position === position).length;
-  return "You posted " + score + " at " + card.course +
-    (position && position <= 3 ? ", " + (tied && tied > 1 ? "tied for " : "") + weeklyOrdinal(position) + " on " + (card.round === null ? "the bonus board" : "the round nett board") : "") + ".";
-}
 
 export function weeklyPlayerReport(snapshot: WeeklySnapshot, ref: string, previous?: WeeklySnapshot | null, verified?: WeeklyPrivateDetails) {
   const player = snapshot.players.find((item) => item.ref === ref);
   if (!player) return null;
   const baseline = previous && previous.issue.end === shiftDay(snapshot.issue.start, -1) ? previous : null;
   const personal = snapshot.cards.filter((card) => card.player === ref);
-  const standard = personal.filter((card) => card.round !== null);
-  const completed = new Set(personal.map((card) => card.tournament)).size;
-  const standardCompleted = standard.length;
   const overall = (mode: "net" | "gross") => aggregateSummerSeries(snapshot.players, snapshot.cards, mode);
   const overallNet = overall("net"), overallGross = overall("gross");
+  const personalStanding = (rows: typeof overallNet) => {
+    const mine = rows.find((row) => row.playerRef === ref);
+    return mine ? { ...mine, tied: rows.some((row) => row.position === mine.position && row.playerRef !== ref) } : null;
+  };
+  const series = { net: personalStanding(overallNet), gross: personalStanding(overallGross) };
+  // Use the exact tournament IDs selected on the live board, including ties at the cut.
+  const results = personal.map((card) => ({
+    card,
+    net: series.net?.counting.some(({ id }) => id === card.tournament) ?? false,
+    gross: series.gross?.counting.some(({ id }) => id === card.tournament) ?? false,
+  }));
+  const completed = series.net?.completed ?? 0;
   const needed = Math.max(0, CGL_WEEKLY_REQUIRED - completed);
   const before = new Set(baseline?.cards.map(weeklyCardKey).filter(Boolean));
   const isWeekly = (card: WeeklyCard) => {
@@ -279,19 +283,21 @@ export function weeklyPlayerReport(snapshot: WeeklySnapshot, ref: string, previo
     const prior = baseline?.[key].find((row) => row.playerRef === ref);
     return { current, move: current && prior ? prior.position - current.position : null };
   };
-  const mean = (key: "gross" | "nett") => (standard.reduce((sum, card) => sum + card[key], 0) / standard.length).toLocaleString("en-AU", { maximumFractionDigits: 1 });
-  const bands = standard.reduce<number[]>((acc, card) => acc.map((value, index) => value + card.bands[index]), [0,0,0,0,0]);
-  const averageToPar = (mode: "grossToPar" | "nettToPar") => {
-    const values = standard.flatMap((card) => card[mode] === null ? [] : [card[mode]]);
-    return values.length && values.length === standard.length ? formatSgtToPar(Math.round(values.reduce((sum, n) => sum + n, 0) / values.length * 10) / 10) : null;
-  };
+  const bands = results.filter((row) => row.gross).reduce<number[]>((acc, { card }) =>
+    acc.map((value, index) => value + card.bands[index]), [0,0,0,0,0]);
   const stats: (WeeklyStat & { change?: string })[] = [
-    ...(standard.length ? [
-      { label: "Average nett", value: mean("nett"), scope: [averageToPar("nettToPar"), standardCompleted + " standard " + (standardCompleted === 1 ? "round" : "rounds")].filter(Boolean).join(" | ") },
-      { label: "Average gross", value: mean("gross"), scope: [averageToPar("grossToPar"), standardCompleted + " standard " + (standardCompleted === 1 ? "round" : "rounds")].filter(Boolean).join(" | ") },
-      { label: "Best nett", value: String(Math.min(...standard.map((card) => card.nett))), scope: "Standard rounds only" },
-      { label: "Best gross", value: String(Math.min(...standard.map((card) => card.gross))), scope: "Standard rounds only" },
-    ] : []),
+    ...(["net","gross"] as const).flatMap((mode) => {
+      const entry = series[mode];
+      if (!entry) return [];
+      const label = mode === "net" ? "nett" : "gross";
+      const count = entry.counting.length;
+      const average = Math.round(entry.total / count * 10) / 10;
+      const scope = count + " counting " + label + (count === 1 ? " round" : " rounds");
+      return [
+        { label: "Average " + label, value: formatSgtToPar(average), scope: "To par | " + scope },
+        { label: "Best " + label, value: formatSgtToPar(entry.counting[0].value), scope: "To par | " + scope },
+      ];
+    }),
     ...player.stats.map((stat) => {
       const prior = stat.key && baseline?.players.find((row) => row.ref === ref)?.stats.find((item) => item.key === stat.key);
       const change = prior && stat.scope === prior.scope && stat.value !== prior.value ? "Last issue: " + prior.value : undefined;
@@ -309,12 +315,6 @@ export function weeklyPlayerReport(snapshot: WeeklySnapshot, ref: string, previo
   const spotlight = snapshot.options.facility === "omit" ? undefined : snapshot.options.facility === "rotate"
     ? CGL_SUMMER_SWING_HOSTS[(snapshot.issue.week - 1) % CGL_SUMMER_SWING_HOSTS.length]
     : CGL_SUMMER_SWING_HOSTS.find((host) => host.id === snapshot.options.facility);
-  const competitionCards = snapshot.cards.filter((card) => card.round !== null);
-  const order = (left: WeeklyCard, right: WeeklyCard) => (left.nettRank ?? Infinity) - (right.nettRank ?? Infinity) ||
-    (left.nettToPar ?? Infinity) - (right.nettToPar ?? Infinity);
-  const highlight = standard.toSorted(order)[0] ?? personal.toSorted(order)[0];
-  const bonus = personal.filter((card) => card.round === null).toSorted(order)[0];
-  const event = (card: WeeklyCard) => snapshot.events?.find((entry) => entry.tournament === card.tournament);
   const preferredVenue = CGL_SUMMER_SWING_HOSTS.find((host) => host.name === verified?.venue);
   const playingNext = courses.filter((course) => course.status === "Available" || course.status === "In progress");
   const reviewCount = courses.filter((course) => course.status === "Under review").length;
@@ -323,29 +323,17 @@ export function weeklyPlayerReport(snapshot: WeeklySnapshot, ref: string, previo
     needed && playingNext.length >= needed ? "Complete any " + needed + " of your " + playingNext.length + " available rounds to meet the four-round minimum." :
     needed ? "Play your remaining available rounds. " + qualification :
     "You have met the four-round minimum. Your remaining courses give you a chance to improve your best four results.";
-  const intro = highlight ? [sportingResult(highlight, event(highlight)), bonus && bonus !== highlight && (bonus.nettRank ?? Infinity) <= 3 ? sportingResult(bonus, event(bonus)) : "", qualification].filter(Boolean).join(" ") :
-    "Your Summer Swing campaign is ready to tee off. Choose any available course for your first round.";
-  const numberedCards = personal.filter((card) => card.holes?.length);
-  const lastCard = numberedCards.filter((card) => card.completedAt || (weeklyCardKey(card) && snapshot.observations?.[weeklyCardKey(card)!])).toSorted((a, b) => {
-    const time = (card: WeeklyCard) => Date.parse(card.completedAt ?? snapshot.observations?.[weeklyCardKey(card) ?? ""] ?? "");
-    return time(b) - time(a);
-  })[0] ?? (highlight?.holes?.length ? highlight : numberedCards[0]);
-  const bestRank = (key: "nettRank" | "grossRank") => personal.filter((card) => card[key]).sort((a, b) => a[key]! - b[key]!)[0]?.[key] ?? null;
-  const standardBoards = snapshot.events?.filter((row) => row.round !== null && row.net.length).toSorted((a, b) => b.net.length - a.net.length) ?? [];
-  const bonusBoard = snapshot.events?.find((item) => item.round === null && item.net.length);
-  const preferredRound = (highlight && event(highlight)) ?? standardBoards[0] ?? bonusBoard;
-  const ranked = (mode: "net" | "gross") => rank(mode);
   const registered = snapshot.players.length;
-  const league = { registered, bonus: snapshot.cards.length - competitionCards.length,
+  const league = { registered,
     qualified: overallNet.filter((entry) => entry.qualified).length,
     holes: snapshot.cards.reduce((sum, card) => sum + card.bands.reduce((total, n) => total + n, 0), 0),
-    newlyRecorded: baseline ? snapshot.cards.filter(isWeekly).length : null, mostPlayed: standardBoards[0] };
-  const roundPrize = (key: "drive" | "pin" | "putt") => {
-    const boards = snapshot.events ?? [];
-    const round = boards.find((row) => row.tournament === highlight?.tournament && row.prizes.some((race) => race.key === key && race.leaders.length)) ??
-      boards.find((row) => row.prizes.some((race) => race.key === key && race.leaders.some((entry) => entry.playerRef === ref))) ??
+    newlyRecorded: baseline ? snapshot.cards.filter(isWeekly).length : null };
+  const prize = (key: "drive" | "pin" | "putt") => {
+    // Archived editions only stored per-course measurements; never relabel those as series stats.
+    const boards = snapshot.seriesPrizes ? [] : snapshot.events ?? [];
+    const round = boards.find((row) => row.prizes.some((race) => race.key === key && race.leaders.some((entry) => entry.playerRef === ref))) ??
       boards.find((row) => row.prizes.some((race) => race.key === key && race.leaders.length));
-    const race = round?.prizes.find((item) => item.key === key) ?? snapshot.prizes.find((item) => item.key === key);
+    const race = (snapshot.seriesPrizes ?? round?.prizes ?? snapshot.prizes).find((item) => item.key === key);
     const leaders = race?.leaders ?? [];
     const matches = leaders.filter((entry) => entry.playerRef === ref);
     const mine = matches.length === 1 ? matches[0] : null, leader = leaders[0];
@@ -354,14 +342,13 @@ export function weeklyPlayerReport(snapshot: WeeklySnapshot, ref: string, previo
     const category = round?.measures?.find((stat) => stat.key === ({ drive: "drivingDistance", putt: "feetPuttsMade", pin: "closestToPin" }[key]));
     const entries = category?.entries.filter((item) => item.playerRef === ref) ?? [];
     const measured = category && entries.length === 1 ? formatSgtStatValue(entries[0].value, category) : null;
-    return { course: round?.course ?? snapshot.prizeCourse, leaders, mine, leader, gap, measured };
+    return { scope: race?.scope, metric: race?.metric, leaders, mine, leader, gap, measured };
   };
   return {
-    snapshot, player, name: verified?.name || player.name, verified, personal, completed, needed, courses, available, intro, daysLeft, spotlight,
-    newCards, stats, bands, net: ranked("net"), gross: ranked("gross"), qualification, next, playingNext, preferredVenue, highlight, event, lastCard,
-    overallNet, overallGross, standardCompleted,
-    bestNetRank: bestRank("nettRank"), bestGrossRank: bestRank("grossRank"), preferredRound, bonusBoard, league, roundPrize,
-    activePlayers: new Set(snapshot.cards.map((card) => card.player)).size, standardCards: competitionCards.length,
+    snapshot, player, name: verified?.name || player.name, verified, personal, completed, needed, courses, available, daysLeft, spotlight,
+    newCards, stats, bands, net: rank("net"), gross: rank("gross"), qualification, next, playingNext, preferredVenue,
+    overallNet, overallGross, series, results, league, prize,
+    activePlayers: new Set(snapshot.cards.map((card) => card.player)).size,
     weekKnown: Boolean(baseline) || personal.some((card) => card.completedAt !== null) || newCards.length > 0,
     score: (card: WeeklyCard, mode: "net" | "gross") => {
       const value = mode === "net" ? card.nettToPar : card.grossToPar;

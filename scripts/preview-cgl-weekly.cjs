@@ -1,8 +1,11 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Standalone CommonJS preview compiles the TS modules below. */
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const Module = require("node:module");
 const ts = require("typescript");
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 const output = process.argv[2];
 if (!output || !path.isAbsolute(output) || !fs.existsSync(output)) throw new Error("Pass an existing absolute output directory.");
@@ -35,6 +38,21 @@ async function generate() {
   )).map(async (id)=>[id,await read("/api/cgl/sgt/event-stats?tournament="+id).catch(()=>null)])));
   const snapshot = buildWeeklySnapshot(sgt,Date.now(),weeklyOptions(null),undefined,prizes);
   if (!snapshot) throw new Error("A reliable, current Summer Swing edition could not be built.");
+  const live = lib("cgl-summer-series").summerSeriesSnapshot(sgt.tournaments);
+  for (const mode of ["net","gross"]) {
+    const rows = new Map(live[mode].map(row=>[row.playerRef,row]));
+    for (const player of snapshot.players) {
+      const report = weeklyPlayerReport(snapshot,player.ref);
+      const entry = report.series[mode], board = rows.get(player.ref);
+      assert.equal(entry?.position,board?.position);
+      assert.equal(entry?.total,board?.total);
+      assert.deepEqual(report.results.filter(result=>result[mode]).map(result=>result.card.tournament).sort(),
+        (board?.counting ?? []).map(card=>card.id).sort());
+      rows.delete(player.ref);
+    }
+    assert.equal(rows.size,0,"Live results missing from the weekly snapshot");
+  }
+  console.log("Verified both weekly standings against the live board:",live.net.length,"players,",live.cards,"cards.");
   const featured = snapshot.players.find((p)=>p.name==="CGS_Butters");
   const nobodyPlayed = snapshot.players.find(p=>!snapshot.cards.some(c=>c.player===p.ref) && !p.active.length && !p.review.length);
   if (!featured || !nobodyPlayed) throw new Error("Both approved preview circumstances must be available.");
@@ -48,8 +66,9 @@ async function generate() {
         '<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The CGL Weekly | Mobile preview</title><body style="margin:0;background:#dce6dd"><iframe title="Mobile email preview, 390 pixels" src="cgl-weekly-butters.html" style="width:min(100vw,390px);height:100vh;margin:auto;display:block;border:0" sandbox></iframe></body></html>');
     }
     console.log(JSON.stringify({preview:label,player:player.name,week:snapshot.issue.week,
-      countableRounds:report.completed,bonusRounds:report.personal.filter(c=>c.round===null).length,
-      nettPlace:report.highlight?.nettRank ?? null, grossPlace:report.highlight?.grossRank ?? null,
+      completedRounds:report.completed,
+      nettPlace:report.series.net?.position ?? null, grossPlace:report.series.gross?.position ?? null,
+      nettCounting:report.series.net?.counting ?? [], grossCounting:report.series.gross?.counting ?? [],
       synced:snapshot.synced,bytes:Buffer.byteLength(rendered.html)}));
   }
 }

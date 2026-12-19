@@ -19,12 +19,20 @@ numbers are stored in edition snapshots.
 | CGS_Butters test | Read-only inspection confirmed one SGT identity, matching SGT and confirmed CGL email, and a match between the roster setup number and stored member number. A separate link-request row does not exist, explaining the earlier omission. Two cards retained: Windaroo Lakes 69 nett / 93 gross, and DPC Pebble 63 nett / 83 gross. No verified facility was found. |
 | Overall scoring | CGL totals up to four of each player's lowest completed eligible scores to par independently for gross and nett. DPC Pebble (88190) is Round 7 and counts. Live positions compare only those totals, with ties sharing a position. Positions are provisional below four completed rounds, the minimum for prize eligibility. Duplicate identity/round combinations, disputed cards and cards that do not reconcile are excluded. SGT provides the results, not the CGL aggregate. |
 | Scorecard timing | Explicit offset-bearing SGT play/completion timestamps are preferred. Neither inspected CGS_Butters result supplied one. The regular SGT sync retains first observation of validated scorecards by stable pseudonymous player/event/card identity in the private event cache. Old results are not assigned fabricated play dates. Week 1 is cumulative. |
-| Performance | CGL calculates standard-course scoring averages and scoring distribution from hole totals, explicitly keeping that sample separate from SGT tour metrics. Where SGT supplies a consistent field average and a unique stat board, compare against that source. Do not average already-averaged percentages or imply that proximity, sand save or strokes-gained data exists when absent. |
-| Prize race | Distance comparisons use verified round metrics and published previews. The full board is used where it matches the published leading marks and has distinct linked players. A round's driving-distance field is not automatically substituted for longest drive or an independently verified season average; putting distance per round is not a series total. Pin Hunter cannot be ranked personally from a leaders-only feed. Keep distance prize references separate from overall nett and gross standings. |
+| Performance | CGL averages and best scores are relative to par on the counting cards for each mode. Scoring distribution uses the gross counting cards. SGT tour metrics and field averages have their own labels and sample sizes. |
+| Prize race | New editions use the same SGT series statistics as the live centre. Putting distance per round is not a series total. Where SGT only supplies CTP course leaders, show reporting coverage and course details without inferring a personal series rank. Archived editions that only stored round references keep that scope. |
 | Close | The stored tour end date is 24 Jan 2027. The event rows carry a timezone-less `2027-01-24 00:00:00`, not a verifiable Brisbane deadline. Exact offset-bearing timestamps are accepted only if they agree with the date and event window. Otherwise show the date and flag the exact time in admin. |
 | Hosts | The four confirmed host listings, approved logos and booking links are available. The facility rotates with an override. An approved photograph or service description must be supplied before adding it, and no player is assigned a venue without a matching record. |
 
 ## Preview and single test
+
+The email opens with the player's two overall positions and totals to par.
+The HTML and plain-text scorebook use the live board's selected tournament
+IDs to mark each completed score **Counts** or **Dropped** separately for
+nett and gross. A bonus card can count on one board and drop on the other.
+Unfinished and disputed rounds stay off the totals. Each course links to
+that player's scorecard. The reporting week limits the activity summary,
+not which cards qualify for the series standings.
 
 Run `node scripts/preview-cgl-weekly.cjs <existing-absolute-directory>` for
 HTML and plain-text examples from the public Summer Swing data. This operation

@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { sharePublicLoad } from "@/lib/cgl-public-load";
 import { getCglMemberIdentity, cglApiFailure, verifyCglOrigin } from "@/lib/cgl-platform";
 import {
   CglSquareError,
+  auditCglSquareCatalogMappings,
   createCglSquareCheckout,
   getCglSquareOperationalReadiness,
   retireStaleCglSquareCheckout,
@@ -45,6 +47,33 @@ function acceptedTermsVersion(checkout: CglSquareCheckout) {
     : null;
 }
 
+// Share only the non-personal preflight. Checkout still verifies Square afresh.
+const quoteChecks = new Map<string, { fingerprint: string; verify: () => Promise<string> }>();
+
+async function verifyProductionQuote(plan: {
+  code: string; price_cents: number; auto_renew: boolean;
+  config: { square_environment?: string; square_plan_variation_id?: string } | null;
+}) {
+  const variationId = plan.config?.square_plan_variation_id;
+  const mappings: Parameters<typeof auditCglSquareCatalogMappings>[0] = [];
+  if (plan.auto_renew) {
+    if (plan.config?.square_environment !== "production" || !variationId)
+      throw new CglSquareError("Missing production subscription mapping.");
+    mappings.push({ code: plan.code, amountCents: plan.price_cents, variationId });
+  }
+  const key = plan.auto_renew ? plan.code : "one-off";
+  const fingerprint = JSON.stringify(mappings);
+  const cached = quoteChecks.get(key);
+  if (cached?.fingerprint === fingerprint) return cached.verify();
+  const verify = sharePublicLoad(async () => {
+    const connection = await auditCglSquareCatalogMappings(mappings);
+    if (connection.environment !== "production") throw new CglSquareError("Wrong Square environment.");
+    return connection.timezone;
+  }, 180_000);
+  quoteChecks.set(key, { fingerprint, verify });
+  return verify();
+}
+
 export async function GET(request: Request) {
   try {
     const planCode = new URL(request.url).searchParams.get("planCode");
@@ -68,8 +97,22 @@ export async function GET(request: Request) {
     const purchaseEnabled = plan.auto_renew
       ? readiness.subscriptionActionsEnabled
       : readiness.oneOffActionsEnabled;
+    let billingTimezone: string | null = null;
+    if (purchaseEnabled && readiness.environment === "production") {
+      try {
+        billingTimezone = await verifyProductionQuote(plan);
+      } catch (error) {
+        console.error("CGL Square quote check failed", plan.code, error instanceof CglSquareError ? error.code : "unavailable");
+        return Response.json(
+          { error: "Square could not verify this membership. No payment has been taken. Please retry or contact CGL." },
+          { status: 503, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+    }
     return Response.json(
       {
+        providerVerified: billingTimezone !== null,
+        billingTimezone,
         planCode: plan.code,
         amountCents: plan.price_cents,
         currency: "AUD",
