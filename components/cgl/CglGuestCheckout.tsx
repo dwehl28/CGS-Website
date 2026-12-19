@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Radio, ShieldCheck, UserRoundCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CglHeading } from "./CglPublicExperience";
-import { aud, date, rows, str, type CglSnapshot } from "./cgl-ui";
+import { aud, date, membershipOption, rows, str, type CglSnapshot } from "./cgl-ui";
 import s from "./Cgl2027.module.css";
 
 const planCodes = ["annual", "monthly", "weekly", "casual_registration", "casual_season"];
@@ -269,12 +269,12 @@ export default function CglGuestCheckout() {
           <div className={s.formGrid}>
             <label className={s.field}>Participant name<input required autoComplete="name" maxLength={120} value={displayName} onChange={(event) => setDisplayName(event.currentTarget.value)} /></label>
             <label className={s.field}>Purchase email<input required type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.currentTarget.value)} /><small>Used for payment support and matching a future CGS account.</small></label>
-            <label className={s.field}>Exact SGT username<input required autoComplete="off" maxLength={64} value={sgtUsername} onChange={(event) => setSgtUsername(event.currentTarget.value)} /><small>This automatically matches your SGT tournament data. Never enter your SGT password.</small></label>
-            <label className={s.field}>Membership<select disabled={busy || loading || !plans.length} value={selectedPlan} onChange={(event) => { const plan = event.currentTarget.value; setSelectedPlan(plan); resetReview(plan); }}>
+            <label className={`${s.field} ${s.full}`}>Exact SGT username<input required autoComplete="off" maxLength={64} value={sgtUsername} onChange={(event) => setSgtUsername(event.currentTarget.value)} /><small>This automatically matches your SGT tournament data. Never enter your SGT password.</small></label>
+            <label className={`${s.field} ${s.full}`}>Membership<select disabled={busy || loading || !plans.length} value={selectedPlan} onChange={(event) => { const plan = event.currentTarget.value; setSelectedPlan(plan); resetReview(plan); }}>
               {!hasPlan && <option disabled value={selectedPlan}>{loading ? "Loading memberships..." : "Selected plan unavailable"}</option>}
-              {plans.map((plan) => <option key={str(plan.code)} value={str(plan.code)}>{str(plan.name)} · {aud(plan.price_cents)}{plan.auto_renew === true ? ` / ${str(plan.billing_interval)}` : " once"}</option>)}
+              {plans.map((plan) => <option key={str(plan.code)} value={str(plan.code)}>{membershipOption(plan)}</option>)}
             </select></label>
-            {requiresSeason(selectedPlan) ? <label className={s.field}>Season<select required disabled={busy || loading || !seasons.length} value={selectedSeason} onChange={(event) => { setSelectedSeason(event.currentTarget.value); resetReview(selectedPlan); }}>{seasons.length !== 1 && <option value="">Choose an open season</option>}{seasons.map((season) => <option key={str(season.id)} value={str(season.id)}>{str(season.name)}</option>)}</select></label> : null}
+            {requiresSeason(selectedPlan) ? <label className={`${s.field} ${s.full}`}>Season<select required disabled={busy || loading || !seasons.length} value={selectedSeason} onChange={(event) => { setSelectedSeason(event.currentTarget.value); resetReview(selectedPlan); }}>{seasons.length !== 1 && <option value="">Choose an open season</option>}{seasons.map((season) => <option key={str(season.id)} value={str(season.id)}>{str(season.name)}</option>)}</select></label> : null}
           </div>
           {!loading && unavailable && <div className={s.notice} role="alert">
             <p>{publicData.status !== "ready" ? "We couldn't load membership prices." :

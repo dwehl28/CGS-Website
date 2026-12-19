@@ -37,6 +37,19 @@ const portal = portalModule();
 const render = (View, props) => renderToStaticMarkup(React.createElement(View, props));
 const TEST_PAYMENT = "square:sandbox-payment";
 
+test("compact membership options preserve prices and distinguish recurring from one-off billing", () => {
+  for (const [interval, price, expected] of [
+    ["annual", 24900, "Annual · $249/year"],
+    ["monthly", 2995, "Monthly · $29.95/month"],
+    ["weekly", 895, "Weekly · $8.95/week"],
+    ["casual_registration", 2900, "Registration · $29 once"],
+    ["casual_season", 10000, "Season Pass · $100 once"],
+  ]) {
+    const name = interval[0].toUpperCase() + interval.slice(1) + " membership";
+    assert.equal(ui.membershipOption({ code: interval, name, price_cents: price, billing_interval: interval }), expected);
+  }
+});
+
 test("only the $100 Season Pass requires a season", () => {
   for (const plan of ["annual", "monthly", "weekly", "casual_registration"])
     assert.equal(portal.cglPlanRequiresSeason(plan), false);

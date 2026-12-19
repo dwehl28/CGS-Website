@@ -38,6 +38,17 @@ export function aud(cents: unknown): string {
     maximumFractionDigits: num(cents) % 100 ? 2 : 0,
   }).format(num(cents) / 100);
 }
+
+// Closed native selects cannot wrap. Keep the price and frequency visible.
+export function membershipOption(plan: CglRow): string {
+  const price = aud(plan.price_cents);
+  if (plan.code === "casual_registration") return `Registration · ${price} once`;
+  if (plan.code === "casual_season") return `Season Pass · ${price} once`;
+  const interval = str(plan.billing_interval);
+  const unit = interval === "annual" ? "year" : interval.replace(/ly$/, "");
+  return `${str(plan.name).replace(/ membership$/i, "")} · ${price}/${unit}`;
+}
+
 export function date(value: unknown, withTime = false): string {
   if (typeof value !== "string" || !Number.isFinite(Date.parse(value)))
     return "To be confirmed";

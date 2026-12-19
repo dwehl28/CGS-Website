@@ -29,6 +29,7 @@ import {
 } from "./CglPublicExperience";
 import {
   aud,
+  membershipOption,
   date,
   num,
   row,
@@ -1325,7 +1326,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
                   ? "Secure live Square checkout in AUD. Annual, monthly and weekly memberships renew automatically until cancelled; only the $100 Season Pass requires a season."
                   : "Secure live Square checkout in AUD. Recurring memberships are temporarily unavailable while their connection is checked."}</div>
               <div className={s.formGrid}>
-                <label className={s.field}>
+                <label className={`${s.field} ${s.full}`}>
                   Plan
                   <select
                     name="plan"
@@ -1345,15 +1346,15 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
                         (code === "casual_season" && purchaseSeasons.length === 0);
                       return (
                         <option key={code} value={code} disabled={unavailable}>
-                          {str(p.name)} · {aud(p.price_cents)} / {str(p.billing_interval)}
-                          {unavailable ? " · not currently available" : ""}
+                          {membershipOption(p)}
+                          {unavailable ? " · unavailable" : ""}
                         </option>
                       );
                     })}
                   </select>
                 </label>
                 {cglPlanRequiresSeason(selectedPlan) ? (
-                  <label className={s.field}>
+                  <label className={`${s.field} ${s.full}`}>
                     Season for the $100 Season Pass
                     <select
                       required
