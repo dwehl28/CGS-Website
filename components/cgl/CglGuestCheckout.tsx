@@ -68,6 +68,7 @@ function PaymentReview({ quote, accepted, onAccepted }: {
 
 export default function CglGuestCheckout() {
   const [publicData, setPublicData] = useState<CglSnapshot>({ status: "loading" });
+  const [reload, setReload] = useState(0);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [sgtUsername, setSgtUsername] = useState("");
@@ -85,18 +86,18 @@ export default function CglGuestCheckout() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedPlan = params.get("plan");
-    if (requestedPlan && planCodes.includes(requestedPlan)) setSelectedPlan(requestedPlan);
+    if (!reload && requestedPlan && planCodes.includes(requestedPlan)) setSelectedPlan(requestedPlan);
 
     const controller = new AbortController();
-    void fetch("/api/cgl/public", { cache: "no-store", signal: controller.signal })
-      .then((response) => response.json())
+    void fetch("/api/cgl/guest-checkout", { cache: "no-store", signal: controller.signal })
+      .then((response) => response.ok ? response.json() : {status:"error"})
       .then((result) => setPublicData(result))
       .catch((error) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setPublicData({ status: "error" });
       });
     return () => controller.abort();
-  }, []);
+  }, [reload]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -149,12 +150,11 @@ export default function CglGuestCheckout() {
   }, []);
 
   const plans = rows(publicData.plans);
-  const snapshotAt = Date.parse(str(publicData.updated_at,""));
-  const seasons = rows(publicData.seasons).filter((season) =>
-    ["registration", "published", "active"].includes(str(season.status)) &&
-    (!season.entry_opens_at || Date.parse(str(season.entry_opens_at)) <= snapshotAt) &&
-    (!season.ends_at || Date.parse(str(season.ends_at)) > snapshotAt),
-  );
+  const seasons = rows(publicData.seasons);
+  const hasPlan = plans.some((plan) => plan.code === selectedPlan);
+  const noSeason = requiresSeason(selectedPlan) && !seasons.length;
+  const loading = publicData.status === "loading";
+  const unavailable = !hasPlan || noSeason;
 
   const resetReview = (plan = selectedPlan) => {
     setQuote(null);
@@ -166,6 +166,7 @@ export default function CglGuestCheckout() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy || loading || unavailable) return;
     setBusy(true);
     setMessage("");
     setFailed(false);
@@ -174,6 +175,8 @@ export default function CglGuestCheckout() {
         const response = await fetch(`/api/cgl/checkout?planCode=${encodeURIComponent(selectedPlan)}`, { cache: "no-store" });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? result.message ?? "This membership quote is unavailable.");
+        if (result.planCode !== selectedPlan || result.currency !== "AUD" || !result.purchaseEnabled ||
+          result.environment !== "production") throw new Error("Square checkout is temporarily unavailable for this membership. No payment has been taken.");
         setQuote(result);
         setTermsAccepted(false);
         window.setTimeout(() => reviewRef.current?.focus(), 0);
@@ -249,15 +252,24 @@ export default function CglGuestCheckout() {
             <label className={s.field}>Participant name<input required autoComplete="name" maxLength={120} value={displayName} onChange={(event) => setDisplayName(event.currentTarget.value)} /></label>
             <label className={s.field}>Purchase email<input required type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.currentTarget.value)} /><small>Used for payment support and matching a future CGS account.</small></label>
             <label className={s.field}>Exact SGT username<input required autoComplete="off" maxLength={64} value={sgtUsername} onChange={(event) => setSgtUsername(event.currentTarget.value)} /><small>This automatically matches your SGT tournament data. Never enter your SGT password.</small></label>
-            <label className={s.field}>Membership<select value={selectedPlan} onChange={(event) => { const plan = event.currentTarget.value; setSelectedPlan(plan); resetReview(plan); }}>
-              {plans.length ? plans.map((plan) => <option key={str(plan.code)} value={str(plan.code)}>{str(plan.name)} · {aud(plan.price_cents)}{plan.auto_renew === true ? ` / ${str(plan.billing_interval)}` : " once"}</option>) : <option value="casual_registration">Casual Registration · $29.00 once</option>}
+            <label className={s.field}>Membership<select disabled={busy || loading || !plans.length} value={selectedPlan} onChange={(event) => { const plan = event.currentTarget.value; setSelectedPlan(plan); resetReview(plan); }}>
+              {!hasPlan && <option disabled value={selectedPlan}>{loading ? "Loading memberships..." : "Selected plan unavailable"}</option>}
+              {plans.map((plan) => <option key={str(plan.code)} value={str(plan.code)}>{str(plan.name)} · {aud(plan.price_cents)}{plan.auto_renew === true ? ` / ${str(plan.billing_interval)}` : " once"}</option>)}
             </select></label>
-            {requiresSeason(selectedPlan) ? <label className={s.field}>Season<select required value={selectedSeason} onChange={(event) => { setSelectedSeason(event.currentTarget.value); resetReview(selectedPlan); }}><option value="">Choose an open season</option>{seasons.map((season) => <option key={str(season.id)} value={str(season.id)}>{str(season.name)}</option>)}</select></label> : null}
+            {requiresSeason(selectedPlan) ? <label className={s.field}>Season<select required disabled={busy || loading || !seasons.length} value={selectedSeason} onChange={(event) => { setSelectedSeason(event.currentTarget.value); resetReview(selectedPlan); }}><option value="">Choose an open season</option>{seasons.map((season) => <option key={str(season.id)} value={str(season.id)}>{str(season.name)}</option>)}</select></label> : null}
           </div>
-          <p className={s.fine}>{requiresSeason(selectedPlan) ? "The Season Pass is the only purchase tied to a season and requires a current Casual Registration." : "This membership can be purchased at any time and is not tied to a season."}</p>
+          {!loading && unavailable && <div className={s.notice} role="alert">
+            <p>{publicData.status !== "ready" ? "We couldn't load membership prices." :
+              !hasPlan ? "This membership is not available. Please select another plan." :
+              publicData.seasonError ? "We couldn't load open seasons." : "No season is open for a Season Pass yet."}</p>
+            <button type="button" className={s.secondary} onClick={() => {
+              setPublicData({status:"loading"}); setSelectedSeason(""); resetReview(); setReload((n) => n + 1);
+            }}>Retry</button>
+          </div>}
+          <p className={s.fine}>{requiresSeason(selectedPlan) ? "The Season Pass is the only purchase tied to a season and requires a current Casual Registration." : "This membership is not tied to a season."}</p>
           {quote ? <div ref={reviewRef} tabIndex={-1} className={s.paymentReview} aria-live="polite"><p className={s.reviewStep}>FINAL REVIEW · STEP 2 OF 2</p><PaymentReview quote={quote} accepted={termsAccepted} onAccepted={setTermsAccepted} /></div> : <p className={s.reviewHint}>Step 1 of 2: enter your details and review the exact AUD charge before opening Square.</p>}
           <div className={s.actions}>
-            <button className={s.primary} disabled={busy || publicData.status === "loading" || (quote ? quote.purchaseEnabled !== true || !termsAccepted : false)}>{busy ? "Please wait…" : quote ? "Continue to secure Square checkout" : "Review payment"}<ArrowRight size={14} aria-hidden="true" /></button>
+            <button className={s.primary} disabled={busy || loading || unavailable || (quote ? quote.purchaseEnabled !== true || !termsAccepted : false)}>{busy ? "Please wait…" : quote ? "Continue to secure Square checkout" : "Review payment"}<ArrowRight size={14} aria-hidden="true" /></button>
             <Link className={s.textLink} href="/cgl/terms">Read membership terms</Link>
           </div>
         </form>

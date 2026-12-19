@@ -664,37 +664,24 @@ export async function getCglSgtPublicSnapshot() {
   };
 }
 
-export async function getCglPublicSnapshot() {
-  const [
-    settings,
-    plans,
-    seasons,
-    weeks,
-    results,
-    calculations,
-    members,
-    prizes,
-    catalogue,
-    sgtConnections,
-    sgtTours,
-    sgtTournaments,
-  ] = await Promise.all([
+export async function getCglPublicSnapshot(
+  loadSgt: typeof getCglSgtPublicSnapshot | null = getCglSgtPublicSnapshot,
+) {
+  // Bound the cold-read burst and stop early when the database is down.
+  const [settings, plans, seasons] = await Promise.all([
     rows("cgl_settings"),
-    rows("cgl_plans", { active: true }),
+    rows("cgl_plans", { active: true }, "code,name,price_cents,billing_interval,full_member,auto_renew,active"),
     rows("cgl_seasons"),
+  ]);
+  const [weeks, results, calculations] = await Promise.all([
     rows("cgl_weeks"),
     rows("cgl_results", { state: "verified" }),
     rows("cgl_calculations"),
+  ]);
+  const [members, prizes, catalogue] = await Promise.all([
     rows("cgl_members", {}, "id,sgt_username,handicap"),
     rows("cgl_prizes"),
     rows("cgl_catalogue", { active: true }),
-    rows(
-      "cgl_sgt_connections",
-      {},
-      "club_slug,club_id,source_url,status,sync_enabled,live_sync_enabled,live_sync_interval_seconds,last_sync_at,last_success_at,last_live_sync_at,last_live_success_at,updated_at",
-    ),
-    rows("cgl_sgt_tours"),
-    rows("cgl_sgt_tournaments"),
   ]);
   const visibleSeasons = seasons.filter((s) => s.status !== "draft");
   const seasonIds = new Set(visibleSeasons.map((s) => s.id));
@@ -911,7 +898,7 @@ export async function getCglPublicSnapshot() {
       },
       legal: { approved: config.legal?.approved === true },
     },
-    sgt: publicSgtSnapshot(sgtConnections, sgtTours, sgtTournaments),
+    sgt: loadSgt ? (await loadSgt()).sgt : null,
     updated_at: new Date().toISOString(),
   };
 }

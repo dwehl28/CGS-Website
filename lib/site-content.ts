@@ -76,7 +76,7 @@ export const siteConfig = {
   shortName: "CGS",
   tagline: "Where golf meets the average person",
   description:
-    "Crossodog Golf Society is a golf community for everyday players with events, creator-led content, merch, and a growing clubhouse-style sports hub.",
+    "Follow the Crossodog Golf League, find SGT results, compare player statistics and explore CGL memberships.",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   email: "crossodoggolf@gmail.com",
   merchUrl: "https://crossodoggolfs-shop.bigcartel.com",
@@ -90,21 +90,18 @@ export const siteConfig = {
 
 export const navigationLinks: NavLink[] = [
   { href: "/cgl", label: "Home" },
-  { href: "/cgs", label: "CGS" },
-  { href: "/events", label: "Events" },
-  { href: "/scoreboard", label: "Scoreboard" },
-  { href: "/scorecard", label: "Scorecard Maker" },
-  { href: "/stats", label: "Stats Lab" },
-  { href: "/play", label: "Player App" },
-  { href: "/membership", label: "Membership" },
-  { href: "/merch", label: "Merch" },
-  { href: "/media", label: "Media" },
+  { href: "/cgl/season-1", label: "Season 1" },
+  { href: "/cgl/live", label: "Live results" },
+  { href: "/cgl/players", label: "Players" },
+  { href: "/cgl/calendar", label: "Calendar" },
+  { href: "/cgl/memberships", label: "Memberships" },
+  { href: "/cgl/rules", label: "League rules" },
+  { href: "/cgl/faq", label: "FAQs" },
   { href: "/contact", label: "Contact" },
-  { href: "/sports", label: "Sports Hub" },
 ];
 
 export const supportLinks: NavLink[] = [
-  { href: "/about", label: "About CGS" },
+  { href: "/cgl/terms", label: "CGL membership policies" },
   { href: "/privacy", label: "Privacy" },
   { href: "/contact", label: "Contact" },
 ];

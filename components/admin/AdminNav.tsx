@@ -7,15 +7,7 @@ const adminLinks = [
   { href: "/clubhouse-admin", label: "Dashboard" },
   { href: "/clubhouse-admin/cgl", label: "CGL League" },
   { href: "/clubhouse-admin/sgt-stream", label: "SGT Stream Assets" },
-  { href: "/clubhouse-admin/top-dog/live", label: "Top Dog Live" },
-  { href: "/clubhouse-admin/par3", label: "Par 3" },
   { href: "/clubhouse-admin/inbox", label: "Inbox" },
-  { href: "/clubhouse-admin/scoreboard", label: "Scoreboards" },
-  { href: "/clubhouse-admin/scorecards", label: "Scorecards" },
-  { href: "/clubhouse-admin/fantasy-points", label: "Fantasy Points" },
-  { href: "/clubhouse-admin/round-stats", label: "Round Stats" },
-  { href: "/clubhouse-admin/ambrose", label: "Ambrose App" },
-  { href: "/clubhouse-admin/brackets", label: "Double Elim" },
 ];
 
 export default function AdminNav() {
@@ -31,6 +23,7 @@ export default function AdminNav() {
         return (
           <Link
             key={link.href}
+            prefetch={false}
             href={link.href}
             className={`rounded-full px-4 py-2 text-sm font-semibold ${
               isActive

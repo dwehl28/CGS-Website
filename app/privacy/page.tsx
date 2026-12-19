@@ -133,8 +133,8 @@ export default function PrivacyPage() {
                 >
                   <p className="text-lg font-semibold text-white">{link.label}</p>
                   <p className="mt-2 text-sm leading-7 text-zinc-400">
-                    {link.href === "/about"
-                      ? "Read what CGS is building and how the brand is positioned."
+                    {link.href === "/cgl/terms"
+                      ? "Review CGL membership and cancellation policies."
                       : link.href === "/contact"
                         ? "Use the contact page for questions, sponsorships, or support."
                         : "Review how CGS handles the information submitted through the site."}

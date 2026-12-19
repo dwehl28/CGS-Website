@@ -17,7 +17,7 @@ import { buildFaqJsonLd, createJsonLd } from "@/lib/structured-data";
 export const metadata: Metadata = buildMetadata({
   title: "Contact",
   description:
-    "Get in touch with Crossodog Golf Society about events, sponsorships, memberships, merch, and collaborations.",
+    "Contact the Crossodog Golf League about membership, SGT scores or sponsorship.",
   path: "/contact",
 });
 
@@ -31,9 +31,9 @@ export default function ContactPage() {
 
       <section className="page-shell">
         <PageIntro
-          eyebrow="Open line to CGS"
-          title="Contact CGS"
-          description="Use this page for event questions, memberships, sponsorships, merch, or general enquiries."
+          eyebrow="Crossodog Golf League"
+          title="Contact CGL"
+          description="Ask about memberships, report a scoring issue or enquire about a league partnership."
           align="center"
         />
 

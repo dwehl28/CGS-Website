@@ -33,6 +33,7 @@ function harness(options={}) {
     async processQueuedCglSquareEvents(...args){calls.worker.push(args);return{processed:0};},
   };
   const mocks={
+    '@/lib/cgl-public-load':compile('lib/cgl-public-load.ts',{}),
     '@/lib/cgl-platform':platform,'@/lib/cgl-square':square,'@/lib/cgl-terms':{CGL_MEMBERSHIP_TERMS_VERSION:termsVersion},
     '@/lib/supabase-admin':{getSupabaseAdmin:()=>({
       async rpc(...args){
@@ -41,7 +42,23 @@ function harness(options={}) {
         if(options.rpcResults?.length)return options.rpcResults.shift();
         return{data:options.intent??{id:checkoutId,member_id:memberId,amount_cents:2995,recurring:true,environment:options.environment??'sandbox',terms_snapshot:{terms_version:termsVersion}}};
       },
-      from(table){const filters=[];const builder={select(){return builder;},eq(key,value){filters.push([key,value]);return builder;},async maybeSingle(){calls.lookup.push({table,filters});const saved=options.savedIntent??null;return{data:saved&&filters.every(([key,value])=>saved[key]===value)?saved:null,error:null};}};return builder;},
+      from(table){
+        const filters=[];
+        const builder={
+          select(){return builder;},
+          eq(key,value){filters.push([key,value]);return builder;},
+          async in(key,values){
+            calls.lookup.push({table,filters,key,values});
+            return options.catalogue?.[table]??{data:[],error:null};
+          },
+          async maybeSingle(){
+            calls.lookup.push({table,filters});
+            const saved=options.savedIntent??null;
+            return {data:saved&&filters.every(([key,value])=>saved[key]===value)?saved:null,error:options.lookupError??null};
+          },
+        };
+        return builder;
+      },
     })},
     'next/server':{after(fn){calls.after.push(fn);}},
   };
@@ -49,6 +66,47 @@ function harness(options={}) {
 }
 function post(pathname,body,headers={}){return new Request('https://example.test'+pathname,{method:'POST',headers:{authorization:'Bearer member','content-type':'application/json',...headers},body:JSON.stringify(body)});}
 const purchase={planCode:'monthly',requestKey:checkoutId,termsAccepted:true,termsVersion,acceptedAmountCents:2995};
+test('guest membership list requests all five active plans and only exposes open seasons',async()=>{
+  const codes=['annual','monthly','weekly','casual_registration','casual_season'];
+  const config={regulation:'hidden-gems-2027-v1',schedule_approved:true,entry_opens_at:'2020-01-01T00:00:00Z'};
+  const h=harness({catalogue:{
+    cgl_plans:{data:codes.map(code=>({code}))},
+    cgl_seasons:{data:[
+      {id:'open',name:'Season 1',config},
+      {id:'not-approved',config:{...config,schedule_approved:false}},
+      {id:'future',config:{...config,entry_opens_at:'2099-01-01T00:00:00Z'}},
+      {id:'expired',config,ends_at:'2021-01-01T00:00:00Z'},
+    ]},
+  }});
+  const [res,other]=await Promise.all([h.guest.GET(),h.guest.GET()]);
+  assert.equal(h.calls.lookup.length,2);
+  assert.equal(other.status,200);
+  assert.match(res.headers.get('vercel-cdn-cache-control'),/s-maxage=30/);
+  assert.equal(res.status,200);
+  const body=await res.json();
+  assert.deepEqual(body.plans.map(p=>p.code),codes);
+  assert.deepEqual(body.seasons,[{id:'open',name:'Season 1'}]);
+  assert.deepEqual(h.calls.lookup[0],{table:'cgl_plans',filters:[['active',true]],key:'code',values:codes});
+  assert.deepEqual(h.calls.lookup[1].values,['registration','published','active']);
+  assert.equal(h.calls.checkout.length,0);
+});
+test('a failed season query leaves ordinary plans available; pricing errors are not missing plans',async()=>{
+  const error={message:'private database error'};
+  const h=harness({catalogue:{cgl_plans:{data:[{code:'annual'}]},cgl_seasons:{error}}});
+  const partial=await h.guest.GET();
+  assert.equal(partial.headers.get('cache-control'),'no-store');
+  const body=await partial.json();
+  assert.equal(body.seasonError,true);
+  assert.deepEqual(body.seasons,[]);
+  assert.deepEqual(body.plans,[{code:'annual'}]);
+  const down=harness({catalogue:{cgl_plans:{error}},lookupError:error});
+  const request=new Request('https://example.test/api/cgl/checkout?planCode=annual');
+  for(const response of [await down.guest.GET(),await down.checkout.GET(request)]){
+    assert.equal(response.status,503);
+    assert.doesNotMatch(await response.text(),/private database error/);
+  }
+  assert.equal((await h.checkout.GET(request)).status,404);
+});
 test('guest checkout needs no CGS login and binds exact contact and SGT details to one protected intent',async()=>{
   const saved=process.env.SUPABASE_SERVICE_ROLE_KEY;
   process.env.SUPABASE_SERVICE_ROLE_KEY='test-only-service-role-secret-with-enough-entropy';

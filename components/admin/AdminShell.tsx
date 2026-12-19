@@ -89,7 +89,7 @@ export function AdminQuickLink({
   detail: string;
 }) {
   return (
-    <Link href={href} className="subtle-grid-card block rounded-[1.35rem] px-4 py-4">
+    <Link prefetch={false} href={href} className="subtle-grid-card block rounded-[1.35rem] px-4 py-4">
       <p className="text-sm font-semibold text-white">{label}</p>
       <p className="mt-2 text-sm leading-6 text-zinc-400">{detail}</p>
     </Link>

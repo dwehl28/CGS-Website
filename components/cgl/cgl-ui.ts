@@ -70,13 +70,12 @@ export function availableWeek(week: CglRow): boolean {
     Date.parse(week.closes_at) > now
   );
 }
-export function useCglPublic(enabled = true, refreshIntervalMs = 0) {
+export function useCglPublic(enabled = true, pricingOnly = false) {
   const [data, setData] = useState<CglSnapshot>({ status: "loading" });
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    const load = () =>
-      fetch("/api/cgl/public", { signal: controller.signal, cache: "no-store" })
+    void fetch(pricingOnly ? "/api/cgl/guest-checkout" : "/api/cgl/public", { signal: controller.signal })
         .then(async (response) => {
           const value = await response.json();
           setData(
@@ -97,15 +96,7 @@ export function useCglPublic(enabled = true, refreshIntervalMs = 0) {
                 "League information could not be loaded. Please try again.",
             });
         });
-    void load();
-    const interval =
-      refreshIntervalMs > 0
-        ? window.setInterval(load, Math.max(15_000, refreshIntervalMs))
-        : null;
-    return () => {
-      controller.abort();
-      if (interval !== null) window.clearInterval(interval);
-    };
-  }, [enabled, refreshIntervalMs]);
+    return () => controller.abort();
+  }, [enabled, pricingOnly]);
   return data;
 }

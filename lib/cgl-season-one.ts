@@ -48,9 +48,31 @@ export const CGL_QUALIFIER_CONDITIONS = {
 } as const satisfies CglRoundConditions;
 
 // Public SGT links and observed settings, not CGL event or handicap approval.
+export const CGL_CHAMPIONSHIP_SGT_TOUR = "4152";
+export const CGL_CHAMPIONSHIP_SGT_URL = "https://simulatorgolftour.com/tour/" + CGL_CHAMPIONSHIP_SGT_TOUR;
 export const CGL_QUALIFIER_SGT_TOUR = "4265";
 export const CGL_QUALIFIER_SGT_EVENTS = ["85268", "85269", "85270"] as const;
 export const CGL_QUALIFIER_SGT_LISTED_SETTINGS = { tee: "Blue", pins: "Saturday", putting: "Normal", gimmies: "6 feet" } as const;
+
+export function seasonOneSgtRounds(events: Record<string, unknown>[]) {
+  const seen = new Set<string>();
+  const validDay = (day: unknown): day is string => typeof day === "string" &&
+    /^\d{4}-\d\d-\d\d$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day);
+  return events.flatMap((event) => {
+    const id = String(event.sgt_tournament_id);
+    if (String(event.sgt_tour_id) !== CGL_CHAMPIONSHIP_SGT_TOUR || !/^[1-9]\d*$/.test(id) || seen.has(id)) return [];
+    seen.add(id);
+    const { start_date: opens, end_date: closes } = event;
+    return [{
+      id,
+      title: typeof event.name === "string" && event.name.trim() || "Championship event",
+      course: typeof event.course_name === "string" && event.course_name.trim() || "Course to be confirmed",
+      syncedAt: typeof event.synced_at === "string" && Number.isFinite(Date.parse(event.synced_at))
+        ? Date.parse(event.synced_at) : null,
+      dates: validDay(opens) && validDay(closes) && opens <= closes ? { opens, closes } : null,
+    }];
+  }).sort((a,b) => a.title.localeCompare(b.title,"en-AU",{ numeric:true }));
+}
 
 export type CglRoundProposal = {
   weekNumber: number;

@@ -29,6 +29,7 @@ function compileModule(relative, overrides = {}) {
 }
 
 const summerSwing = compileModule("lib/cgl-summer-swing.ts");
+const { sharePublicLoad } = compileModule("lib/cgl-public-load.ts");
 const live = compileModule("lib/cgl-sgt-live.ts");
 const publicSgt = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, "./cgl-sgt-live": live });
 const observations = compileModule("lib/cgl-weekly-observation.ts", {
@@ -571,6 +572,88 @@ test("the focused public live refresh is throttled and service-role only", () =>
   assert.match(migration, /grant execute on function public\.cgl_sgt_claim_live_sync\(text,uuid\)\s+to service_role/);
 });
 
+test("unchanged SGT arrays and reordered JSON objects are omitted but actual score changes survive", () => {
+  const old = { stats: { drive: 280, putt: 10 }, scorecards: [{ player: 7, score: 71 }], synced_at: "old" };
+  const same = { stats: { putt: 10, drive: 280 }, scorecards: [{ score: 71, player: 7 }], updated_at: "new", synced_at: "new" };
+  assert.deepEqual(sgt.changedSgtFields(old, same), {});
+  const changed = [{ player: 7, score: 70 }];
+  assert.deepEqual(sgt.changedSgtFields(old, { ...same, scorecards: changed }), { scorecards: changed });
+  assert.deepEqual(sgt.changedSgtFields(old, { scorecards: [] }), { scorecards: [] });
+  assert.deepEqual(sgt.changedSgtFields(old, { stats: { drive: 0 } }), { stats: { drive: 0 } });
+});
+
+test("concurrent public viewers share one load, then retry after a bounded cooldown", async (t) => {
+  let now = 1000;
+  t.mock.method(Date, "now", () => now);
+  let calls = 0;
+  const load = sharePublicLoad(async () => {
+    calls++;
+    if (calls === 2) throw new Error("offline");
+    return calls;
+  }, 15000, 5000);
+  const results = await Promise.all(Array.from({length:100}, () => load()));
+  assert.ok(results.every(value => value === 1));
+  assert.equal(await load(), 1);
+  now += 15001;
+  await assert.rejects(load(), /offline/);
+  await assert.rejects(load(), /offline/);
+  assert.equal(calls, 2);
+  now += 5001;
+  assert.equal(await load(), 3);
+});
+
+test("public live refresh shares an SGT lease attempt, respects origin, and keeps the snapshot on failure", async () => {
+  for (const status of ["completed", "skipped", "failed"]) {
+    let calls = 0, expired = 0;
+    const { POST } = compileModule("app/api/cgl/sgt/live/route.ts", {
+      "@/lib/cgl-platform": { verifyCglOrigin(req) { if (!req.allowed) throw new Error("bad origin"); } },
+      "@/lib/cgl-public-load": { sharePublicLoad },
+      "@/lib/cgl-sgt": { runCglSgtLiveSync: async () => {
+        calls++;
+        if (status === "failed") throw new Error("temporary failure");
+        return { status };
+      } },
+      "@/lib/cgl-sgt-snapshot": {
+        expireSharedSgtSnapshot() { expired++; },
+        getSharedSgtSnapshot: async () => ({status:"ready",sgt:{tournaments:[]}}),
+      },
+    });
+    assert.equal((await POST({})).status,403);
+    assert.equal(calls,0);
+    const responses = await Promise.all(Array.from({length:20}, () => POST({allowed:true})));
+    assert.equal(calls,1);
+    assert.equal(expired,status === "completed" ? 1 : 0);
+    for (const response of responses) {
+      const body = await response.json();
+      assert.equal(body.status,"ready");
+      assert.equal(body.pulse.status,status === "failed" ? "delayed" : status);
+    }
+  }
+});
+
+test("retired CGS endpoints stop before database access without blocking any CGL flows", async () => {
+  const { config, proxy } = compileModule("proxy.ts");
+  const matches = url => config.matcher.some(pattern => {
+    const prefix = pattern.replace(/\/:path\*$/, "").replace(":slug", "[^/]+");
+    return new RegExp("^" + prefix + (pattern.endsWith(":path*") ? "(?:/.*)?" : "") + "$").test(url);
+  });
+  for (const path of ["/api/scoreboard/test", "/api/top-dog/season", "/api/admin/top-dog/stream",
+    "/api/par3-registration","/api/par3-showdown","/stream/top-dog/test/banner","/api/play/ambrose-entry","/api/scorecard-photo",
+    "/scoreboard/test/stream", "/scoreboard/test/banner", "/scoreboard/test/tv"]) {
+    assert.equal(matches(path),true,path);
+  }
+  assert.equal(proxy().status,410);
+  for (const path of ["/cgl","/cgl/season-1","/account/setup","/clubhouse-admin/cgl","/api/contact",
+    "/api/play/account", "/api/cgl/live","/api/cgl/sgt/live","/api/cgl/square-webhook","/api/cgl/checkout",
+    "/api/cgl/guest-checkout","/stream/sgt/banner","/clubhouse-admin/sgt-stream"]) {
+    assert.equal(matches(path),false,path);
+  }
+  const redirects = await compileModule("next.config.ts").default.redirects();
+  assert.ok(redirects.some(rule=>rule.source === "/cgs/:path*" && rule.destination === "/cgl"));
+  assert.ok(!redirects.some(rule=>rule.source === "/scoreboard/:path*"));
+  assert.ok(redirects.every(rule=>!rule.source.startsWith("/cgl") && !rule.source.startsWith("/api/cgl")));
+});
+
 test("the customer live pulse is same-origin protected and keeps cached results", () => {
   const route = fs.readFileSync(
     path.resolve(__dirname, "..", "app/api/cgl/sgt/live/route.ts"),
@@ -582,7 +665,8 @@ test("the customer live pulse is same-origin protected and keeps cached results"
   );
   assert.match(route, /verifyCglOrigin\(request\)/);
   assert.match(route, /status: 403/);
-  assert.match(route, /getCglSgtPublicSnapshot/);
+  assert.match(route, /await getSharedSgtSnapshot\(\)/);
+  assert.doesNotMatch(route, /getCglSgtPublicSnapshot/);
   assert.match(route, /Last confirmed data is still available/);
   assert.match(component, /15_000/);
   assert.match(component, /tick % 3 === 0/);

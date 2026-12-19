@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cglBrisbaneDay, cglSgtEventIsCurrent, CGL_SUMMER_SWING_CLUB, CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID, prioritiseCglSummerSwing } from "@/lib/cgl-summer-swing";
@@ -556,15 +557,44 @@ async function syncLinkedCglMembers(memberSets: unknown[], actor: string) {
   return updated;
 }
 
-async function upsertRows(table: string, values: JsonRecord[]) {
-  if (!values.length) return;
-  const { error } = await database().from(table).upsert(values);
-  if (error)
-    throw new CglSgtError(
-      "SGT data was received but could not be saved. Cached data was preserved.",
-      503,
-      "sgt_snapshot_store_failed",
-    );
+// Object key order can change when JSON goes through Postgres. Array order,
+// including the order of holes and standings, is still significant.
+export function changedSgtFields(previous: JsonRecord, incoming: JsonRecord) {
+  return Object.fromEntries(Object.entries(incoming).filter(([key, value]) =>
+    key !== "updated_at" && key !== "synced_at" && !isDeepStrictEqual(previous[key], value),
+  ));
+}
+
+async function upsertRows(
+  table: "cgl_sgt_tours" | "cgl_sgt_tournaments",
+  clubSlug: string,
+  values: JsonRecord[],
+  previous: Map<number, JsonRecord>,
+) {
+  const key = table === "cgl_sgt_tours" ? "sgt_tour_id" : "sgt_tournament_id";
+  const changed: JsonRecord[] = [];
+  const checked: number[] = [];
+  for (const value of values) {
+    const id = Number(value[key]);
+    const old = previous.get(id);
+    if (!old || Object.keys(changedSgtFields(old, value)).length) {
+      changed.push(value);
+    } else if (old.synced_at !== value.synced_at) {
+      // Partial fetches retain the old synced_at and must not advance freshness.
+      checked.push(id);
+    }
+  }
+  const fail = () => new CglSgtError("SGT snapshot could not be saved.", 503, "sgt_snapshot_store_failed");
+  if (changed.length) {
+    const { error } = await database().from(table).upsert(changed);
+    if (error) throw fail();
+  }
+  if (checked.length) {
+    const now = new Date().toISOString();
+    const { error } = await database().from(table).update({ synced_at: now, updated_at: now })
+      .eq("club_slug", clubSlug).in(key, checked);
+    if (error) throw fail();
+  }
 }
 
 async function performSync(
@@ -585,8 +615,8 @@ async function performSync(
   ]);
   if (!isValidSgtCollection(tourPayload)) throw new CglSgtError("SGT returned an unrecognised tour list. Cached data was preserved.", 502, "sgt_invalid_tour_list");
   const [previousTours, previousEvents] = await Promise.all([
-    database().from("cgl_sgt_tours").select("sgt_tour_id,members,teams,standings_gross,standings_net,stats,synced_at").eq("club_slug", clubSlug),
-    database().from("cgl_sgt_tournaments").select("sgt_tournament_id,registrations,scorecards,stats,synced_at,raw").eq("club_slug", clubSlug),
+    database().from("cgl_sgt_tours").select("*").eq("club_slug", clubSlug),
+    database().from("cgl_sgt_tournaments").select("*").eq("club_slug", clubSlug),
   ]);
   if (previousTours.error || previousEvents.error) throw new CglSgtError("Could not read the prior SGT snapshot. No results were replaced.", 503, "sgt_snapshot_read_failed");
   const oldTours = new Map((previousTours.data ?? []).map((row) => [Number(row.sgt_tour_id), row]));
@@ -721,8 +751,8 @@ async function performSync(
     });
   });
 
-  await upsertRows("cgl_sgt_tours", tourSnapshots);
-  await upsertRows("cgl_sgt_tournaments", tournamentSnapshots);
+  await upsertRows("cgl_sgt_tours", clubSlug, tourSnapshots, oldTours);
+  await upsertRows("cgl_sgt_tournaments", clubSlug, tournamentSnapshots, oldEvents);
   const linkedMembersUpdated = await syncLinkedCglMembers(linkedMemberSets, actor);
   return {
     warnings,
@@ -742,6 +772,8 @@ async function performLiveSync(
   apiKey: string,
 ) {
   const warnings: string[] = [];
+  const now = Date.now();
+  const today = cglBrisbaneDay(now);
   const [{ data: storedTours, error: toursError }, { data: storedTournaments, error: tournamentsError }] =
     await Promise.all([
       database()
@@ -752,8 +784,10 @@ async function performLiveSync(
         .order("start_date", { ascending: false }),
       database()
         .from("cgl_sgt_tournaments")
-        .select("sgt_tournament_id,sgt_tour_id,status,start_date,end_date,raw")
+        .select("sgt_tournament_id,sgt_tour_id,status,start_date,end_date,raw,scorecards,stats,registrations")
         .eq("club_slug", clubSlug)
+        .lte("start_date", today)
+        .gte("end_date", today)
         .order("start_date", { ascending: false }),
     ]);
   if (toursError || tournamentsError)
@@ -763,8 +797,6 @@ async function performLiveSync(
       "sgt_snapshot_read_failed",
     );
 
-  const now = Date.now();
-  const today = cglBrisbaneDay(now);
   const tournaments = ((storedTournaments ?? []) as JsonRecord[]).filter(
     (tournament) => cglSgtEventIsCurrent(tournament, today),
   );
@@ -789,6 +821,14 @@ async function performLiveSync(
 
   let toursUpdated = 0;
   let tournamentsUpdated = 0;
+  const currentStandings = new Map<number, JsonRecord>();
+  if (liveTours.length) {
+    const { data, error } = await database().from("cgl_sgt_tours")
+      .select("sgt_tour_id,standings_gross,standings_net,stats")
+      .eq("club_slug", clubSlug).in("sgt_tour_id", liveTours.map(tour => tour.sgt_tour_id));
+    if (error) throw new CglSgtError("Could not check current SGT standings.", 503, "sgt_snapshot_read_failed");
+    for (const tour of data ?? []) currentStandings.set(Number(tour.sgt_tour_id), tour);
+  }
   await mapLimited(liveTours, 3, async (tour) => {
     const tourId = integerValue(tour, ["sgt_tour_id"]);
     if (tourId === null) return;
@@ -828,9 +868,11 @@ async function performLiveSync(
       patch.standings_net = payloadRows(net, ["standings", "results", "data", "rows"]);
     if (stats !== null) patch.stats = payloadJson(stats);
     if (gross === null && net === null && stats === null) return;
+    const changes = changedSgtFields(currentStandings.get(tourId) ?? {}, patch);
+    if (!patch.synced_at && !Object.keys(changes).length) return;
     const { error } = await database()
       .from("cgl_sgt_tours")
-      .update(patch)
+      .update({ ...changes, updated_at: patch.updated_at, synced_at: patch.synced_at })
       .eq("club_slug", clubSlug)
       .eq("sgt_tour_id", tourId);
     if (error)
@@ -877,9 +919,11 @@ async function performLiveSync(
     }
     if (stats !== null) patch.stats = payloadJson(stats);
     if (registrations !== null) patch.registrations = payloadRows(registrations, ["registrations", "results", "data", "rows"]);
+    const changes = changedSgtFields(tournament, patch);
+    if (!patch.synced_at && !Object.keys(changes).length) return;
     const { error } = await database()
       .from("cgl_sgt_tournaments")
-      .update(patch)
+      .update({ ...changes, updated_at: patch.updated_at, synced_at: patch.synced_at })
       .eq("club_slug", clubSlug)
       .eq("sgt_tournament_id", tournamentId);
     if (error)

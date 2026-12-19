@@ -5,13 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   FlaskConical,
-  House,
   Menu,
   Radio,
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { CGL_SUMMER_SWING_PATH, CGL_SUMMER_SWING_STANDINGS } from "@/lib/cgl-summer-swing";
 
 import styles from "./CglShell.module.css";
@@ -46,23 +45,15 @@ function isActive(pathname: string, href: string) {
 
 export default function CglShell({
   children,
-  oneOffSalesOpen = false,
   featuredSummerSwing = false,
 }: {
   children: ReactNode;
-  oneOffSalesOpen?: boolean;
   featuredSummerSwing?: boolean;
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (pathname === "/cgl" && ["#register", "#live", "#watch", "#format"].includes(hash)) {
-      window.location.replace(`/cgs${hash}`);
-    }
-  }, [pathname]);
   const seasonOnePreview = pathname.startsWith("/cgl/preview/season-1");
   const summerPage = pathname === CGL_SUMMER_SWING_PATH || (featuredSummerSwing && ["/cgl", "/cgl/competition", "/cgl/live"].includes(pathname));
   const showMembershipNotice = !summerPage && !["/cgl/season-1", "/cgl/memberships", "/cgl/join"].includes(pathname);
@@ -141,9 +132,7 @@ export default function CglShell({
                   {link.label}
                 </Link>
               ))}
-              <Link href="/cgs" onClick={closeMenu}>
-                <House size={16} aria-hidden="true" /> CGS home
-              </Link>
+              <Link href="/contact" onClick={closeMenu}>Contact CGL</Link>
             </div>
           </div>
         </div>
@@ -188,11 +177,7 @@ export default function CglShell({
       ) : showMembershipNotice ? (
         <div className={styles.launch}>
           <span className={styles.launchStatus} aria-hidden="true" />
-          <strong>
-            {oneOffSalesOpen
-              ? "CGL memberships and Casual Registration are open"
-              : "Explore CGL membership options"}
-          </strong>
+          <strong>Full membership or Casual Registration</strong>
           <span>Play without creating an account.</span>
           <Link href="/cgl/memberships">View membership options</Link>
         </div>
@@ -257,7 +242,7 @@ export default function CglShell({
           <div>
             <Link href="/privacy">Privacy</Link>
             <Link href="/cgl/archive">Archive</Link>
-            <Link href="/cgs">CGS home</Link>
+            <Link href="/contact">Contact CGL</Link>
           </div>
         </div>
       </footer>

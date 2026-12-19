@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Flag, MapPin } from "lucide-react";
 import layout from "@/components/PublicLayout.module.css";
 import { getSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
+import { CGL_CHAMPIONSHIP_SGT_URL } from "@/lib/cgl-season-one";
 import {
   CGL_SUMMER_SWING_NAME,
   CGL_SUMMER_SWING_STANDINGS,
@@ -216,9 +217,10 @@ export default async function CglSummerSwing({ schedule, now }: { schedule: Summ
       <section className={`${s.section} ${s.close}`} aria-labelledby="summer-next">
         <div className={`${layout.wide} ${s.split}`}>
           <div><p className={s.eyebrow}>Next on the tee / February 2027</p><h2 id="summer-next">Season 1.<br />Hidden Gems Tour.</h2></div>
-          <div><p>Qualifying from 8 February. Explore how to enter the inaugural CGL championship.</p><div className={s.actions}>
+          <div><p>Season 1 is now listed on SGT. Qualifying starts 8 February 2027, with championship play from 1 March.</p><div className={s.actions}>
             <Link href="/cgl/memberships" className={s.primary}>View memberships <ArrowRight size={18} aria-hidden="true" /></Link>
             <Link href="/cgl/season-1" className={s.heroLink}>Explore Season 1 <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <a href={CGL_CHAMPIONSHIP_SGT_URL} className={s.heroLink} target="_blank" rel="noreferrer">View tour on SGT <ArrowUpRight size={17} aria-hidden="true" /></a>
           </div></div>
         </div>
       </section>

@@ -1,7 +1,9 @@
 import "server-only";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { sharePublicLoad } from "./cgl-public-load";
 import {
   CGL_SUMMER_SWING_CLUB,
   CGL_SUMMER_SWING_TOUR_ID,
@@ -12,8 +14,8 @@ import {
 
 const emptySchedule: SummerSwingSchedule = { tour: null, rounds: [] };
 
-const loadSummerSwing = cache(async (): Promise<SummerSwingSchedule> => {
-  try {
+const readSchedule = unstable_cache(
+  sharePublicLoad(async (): Promise<SummerSwingSchedule> => {
     const db = getSupabaseAdmin();
     const tourId = Number(CGL_SUMMER_SWING_TOUR_ID);
     const [tour, rounds] = await Promise.all([
@@ -24,7 +26,16 @@ const loadSummerSwing = cache(async (): Promise<SummerSwingSchedule> => {
         .eq("club_slug", CGL_SUMMER_SWING_CLUB).eq("sgt_tour_id", tourId)
         .order("sgt_tournament_id").abortSignal(AbortSignal.timeout(3000)),
     ]);
+    if (tour.error || rounds.error) throw new Error("Schedule unavailable");
     return { tour: tour.data ?? null, rounds: rounds.data ?? [] };
+  }, 0, 30_000),
+  ["cgl-summer-schedule-v1", CGL_SUMMER_SWING_CLUB, CGL_SUMMER_SWING_TOUR_ID],
+  { revalidate: 300 },
+);
+
+const loadSummerSwing = cache(async (): Promise<SummerSwingSchedule> => {
+  try {
+    return await readSchedule();
   } catch {
     return emptySchedule;
   }

@@ -126,12 +126,12 @@ export async function getCglSquareOperationalReadiness(
   let setting: Data = {}, legal: Data = {};
   try {
     const db = getSupabaseAdmin();
-    const [launchResult, legalResult] = await Promise.all([
-      db.from("cgl_settings").select("value").eq("key", "square_production").maybeSingle(),
-      db.from("cgl_settings").select("value").eq("key", "legal").maybeSingle(),
-    ]);
-    if (!launchResult.error) setting = object(object(launchResult.data).value);
-    if (!legalResult.error) legal = object(object(legalResult.data).value);
+    const { data, error } = await db.from("cgl_settings")
+      .select("key,value").in("key", ["square_production", "legal"]);
+    if (!error && data?.length === 2) {
+      setting = object(data.find(row => row.key === "square_production")?.value);
+      legal = object(data.find(row => row.key === "legal")?.value);
+    }
   } catch {
     // Missing or unavailable launch approval must fail closed.
   }

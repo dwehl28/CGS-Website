@@ -54,7 +54,12 @@ export async function GET(request: Request) {
       .eq("code", planCode ?? "")
       .eq("active", true)
       .maybeSingle();
-    if (error || !plan)
+    if (error)
+      return Response.json(
+        { error: "Membership pricing is temporarily unavailable. Please retry." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    if (!plan)
       return Response.json(
         { error: "Choose an available CGL plan." },
         { status: 404 },

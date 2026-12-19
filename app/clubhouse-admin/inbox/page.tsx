@@ -257,8 +257,8 @@ export default async function ClubhouseAdminInboxPage({
           <Link href="/clubhouse-admin" className="btn-secondary">
             Dashboard
           </Link>
-          <Link href="/clubhouse-admin/scoreboard" className="btn-secondary">
-            Scoreboards
+          <Link href="/clubhouse-admin/cgl" className="btn-secondary">
+            CGL League
           </Link>
           <form action={logoutAdminAction}>
             <button type="submit" className="btn-secondary">

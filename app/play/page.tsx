@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-import PlayerAmbroseApp from "@/components/ambrose/PlayerAmbroseApp";
+import AccountControls from "@/components/account/AccountControls";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
-  title: "CGS Golf",
+  title: "Account settings",
   description:
-    "Sign in to CGS Golf, manage your player profile, and enter team scores during sim competition rounds.",
+    "Manage your existing Crossodog Golf account and privacy settings.",
   path: "/play",
 });
 
@@ -16,7 +16,7 @@ export default function PlayPage() {
   return (
     <main className="min-h-screen overflow-x-hidden text-white">
       <section className="cgs-app-shell page-shell max-w-7xl">
-        <PlayerAmbroseApp />
+        <AccountControls />
       </section>
     </main>
   );

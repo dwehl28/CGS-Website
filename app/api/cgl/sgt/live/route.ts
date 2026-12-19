@@ -1,11 +1,15 @@
-import {
-  getCglSgtPublicSnapshot,
-  verifyCglOrigin,
-} from "@/lib/cgl-platform";
-import { CglSgtError, runCglSgtLiveSync } from "@/lib/cgl-sgt";
-import { expireSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
+import { verifyCglOrigin } from "@/lib/cgl-platform";
+import { runCglSgtLiveSync } from "@/lib/cgl-sgt";
+import { sharePublicLoad } from "@/lib/cgl-public-load";
+import { expireSharedSgtSnapshot, getSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
 
 export const dynamic = "force-dynamic";
+
+const refresh = sharePublicLoad(async () => {
+  const pulse = await runCglSgtLiveSync({ actor: "public-live-pulse" });
+  if (pulse.status !== "skipped") expireSharedSgtSnapshot();
+  return pulse;
+}, 15_000, 30_000);
 
 export async function POST(request: Request) {
   try {
@@ -22,19 +26,17 @@ export async function POST(request: Request) {
 
   let pulse: Record<string, unknown>;
   try {
-    pulse = await runCglSgtLiveSync({ actor: "public-live-pulse" });
-    if (pulse.status !== "skipped") expireSharedSgtSnapshot();
-  } catch (error) {
+    pulse = await refresh();
+  } catch {
     pulse = {
       status: "delayed",
       message: "SGT could not refresh just now. Last confirmed data is still available.",
     };
-    if (error instanceof CglSgtError && error.code !== "sgt_live_sync_store_failed") expireSharedSgtSnapshot();
   }
 
   try {
     return Response.json(
-      { ...(await getCglSgtPublicSnapshot()), pulse },
+      { ...(await getSharedSgtSnapshot()), pulse },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

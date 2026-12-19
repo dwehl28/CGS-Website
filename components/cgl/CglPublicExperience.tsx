@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import layout from "@/components/PublicLayout.module.css";
-import { CGL_CASH_PRIZE_CENTS, getCglCountdownParts, getCglSeasonCountdown } from "@/lib/cgl-season-one";
+import { CGL_CASH_PRIZE_CENTS, CGL_CHAMPIONSHIP_SGT_URL, getCglCountdownParts, getCglSeasonCountdown, seasonOneSgtRounds } from "@/lib/cgl-season-one";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -706,6 +706,7 @@ export function CglPricing({ data }: { data: CglSnapshot }) {
     },
   ];
   const plans = rows(data.plans);
+  const pass = plans.find((plan) => plan.code === "casual_season");
   return (
     <>
       <div className={s.plans}>
@@ -717,7 +718,7 @@ export function CglPricing({ data }: { data: CglSnapshot }) {
               key={p.id}
               className={`${s.plan} ${i === 0 ? s.featuredPlan : ""}`}
             >
-              {i < 3 ? <span className={s.planLabel}>Open now</span> : null}
+              <span className={s.planLabel}>{i < 3 ? "Recurring" : "One-off"}</span>
               <h3>{p.name}</h3>
               <div className={s.price}>
                 {aud(price)} <small>{p.interval}</small>
@@ -752,6 +753,15 @@ export function CglPricing({ data }: { data: CglSnapshot }) {
           );
         })}
       </div>
+      <article className={`${s.panel} ${s.section}`}>
+        <span className={s.badge}>For registered casual players</span>
+        <h3>Season Pass · {aud(pass?.price_cents ?? 10000)} AUD</h3>
+        <p>Already have a current Casual Registration? Choose an open season for a single payment, with no automatic renewal. Full members do not need a separate pass.</p>
+        <div className={s.actions}>
+          <Link className={s.primary} href="/cgl/join?plan=casual_season">Choose Season Pass <ArrowRight size={16} aria-hidden="true" /></Link>
+          <a className={s.textLink} href={CGL_CHAMPIONSHIP_SGT_URL} target="_blank" rel="noreferrer">View Season 1 on SGT <ExternalLink size={14} aria-hidden="true" /></a>
+        </div>
+      </article>
       <p className={s.fine}>
         All prices and Square charges are in AUD. The $29 Casual Registration
         and all recurring memberships can be purchased at any time. Only the
@@ -1043,6 +1053,54 @@ function SeasonCountdown({ data, initialClock }: { data: CglSnapshot; initialClo
   );
 }
 
+function SeasonOneTour({ data }: { data: CglSnapshot }) {
+  const [fallback, setFallback] = useState<ReturnType<typeof seasonOneSgtRounds>>([]);
+  const useFallback = data.status === "error";
+  useEffect(() => {
+    if (!useFallback) return;
+    const controller = new AbortController();
+    // Read only the event listings from the shared feed, never pricing or eligibility.
+    void fetch("/api/cgl/live", { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((snapshot) => {
+        if (!controller.signal.aborted && snapshot?.status === "ready") {
+          setFallback(seasonOneSgtRounds(rows(row(snapshot.sgt).tournaments)));
+        }
+      })
+      .catch(() => { /* The direct tour link remains available. */ });
+    return () => controller.abort();
+  }, [useFallback]);
+  const events = useFallback ? fallback : seasonOneSgtRounds(rows(row(data.sgt).tournaments));
+  const lastSync = events.length && events.every((event) => event.syncedAt !== null)
+    ? new Date(Math.min(...events.map((event) => Number(event.syncedAt)))).toISOString() : null;
+  return (
+    <section className={s.section} aria-labelledby="season-one-sgt">
+      <div className={s.panel}>
+        <span className={s.badge}>Season 1 · Listed on SGT</span>
+        <h2 id="season-one-sgt">Hidden Gems Tour</h2>
+        <p>Qualifying begins 8 February 2027. Championship play starts 1 March. Check SGT for the latest course listings and CGL for approved playing windows.</p>
+        {events.length > 0 && <p className={s.fine}>
+          {useFallback ? "Saved SGT listings" : "SGT listings"}
+          {lastSync ? " · Synced " + date(lastSync, true) : " · Sync time unavailable"}
+        </p>}
+        {events.length > 0 && <div className={s.grid2}>
+          {events.map((event) => (
+            <a key={event.id} className={s.panel} href={`https://simulatorgolftour.com/tournament/${event.id}`} target="_blank" rel="noreferrer">
+              <span className={s.badge}>{event.title} <ExternalLink size={14} aria-hidden="true" /></span>
+              <h3>{event.course}</h3>
+              <span>{event.dates ? `${date(event.dates.opens)} to ${date(event.dates.closes)}` : "Dates to be confirmed"}</span>
+            </a>
+          ))}
+        </div>}
+        <div className={s.actions}>
+          <a className={s.secondary} href={CGL_CHAMPIONSHIP_SGT_URL} target="_blank" rel="noreferrer">View tour on SGT <ExternalLink size={16} aria-hidden="true" /></a>
+          <Link className={s.primary} href="/cgl/memberships">Choose a membership <ArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function CglHome({ data, initialClock }: { data: CglSnapshot; initialClock?: number }) {
   const season = rows(data.seasons).find((item) => Number(item.year) === 2027 && Number(item.season_number) === 1);
   const hasSeasonResults = Boolean(season) && rows(data.results).some((result) => result.season_id === season?.id && !result.provisional);
@@ -1081,7 +1139,7 @@ function CglHome({ data, initialClock }: { data: CglSnapshot; initialClock?: num
           <div className={s.heroTrust}>
             <span>Account optional</span>
             <span>Square checkout in AUD</span>
-            <span>Results powered by SGT</span>
+            <span>Tour listed on SGT</span>
           </div>
         </div>
         <SeasonCountdown data={data} initialClock={initialClock} />
@@ -1090,6 +1148,7 @@ function CglHome({ data, initialClock }: { data: CglSnapshot; initialClock?: num
       </section>
 
       <CglSeasonFacts />
+      <SeasonOneTour data={data} />
 
       <section className={s.section}>
         <MembershipTeaser data={data} />
@@ -1159,7 +1218,7 @@ function CglHome({ data, initialClock }: { data: CglSnapshot; initialClock?: num
 
       <section className={s.presenterBand}>
         <div>
-          <span>Presented by Crossodog Golf Society</span>
+          <span>Crossodog Golf Society Pty Ltd · ABN 61 704 968 614</span>
           <h2>Built for golfers who want more from every round.</h2>
           <p>
             CGL brings the competition, stories and rivalries of the society to
@@ -1195,7 +1254,8 @@ export default function CglPublicExperience({
   previewData?: CglSnapshot;
   initialClock?: number;
 }) {
-  const remoteData = useCglPublic(!previewData);
+  const staticSection = ["rules", "faq", "how-it-works"].includes(section);
+  const remoteData = useCglPublic(!previewData && !staticSection, section === "memberships");
   const data = previewData ?? remoteData;
   const latestPublishedWeek = rows(data.weeks)
     .filter((w) => w.results_published)
@@ -1299,7 +1359,7 @@ export default function CglPublicExperience({
           </div>
         </>
       ) : null}
-      {section === "calendar" ? <Calendar data={data} /> : null}
+      {section === "calendar" ? <><SeasonOneTour data={data} /><Calendar data={data} /></> : null}
       {section === "leaderboard" ? (
         <>
           <CglStandingsTable data={data} />

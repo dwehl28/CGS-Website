@@ -20,7 +20,7 @@ const publicSnapshot = cache(async () => {
   // migration must not interrupt the established trial player pages.
   await connection();
   try {
-    return await getCglPublicSnapshot();
+    return await getCglPublicSnapshot(null);
   } catch {
     return null;
   }

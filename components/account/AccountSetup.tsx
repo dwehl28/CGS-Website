@@ -226,14 +226,14 @@ export default function AccountSetup() {
               Your password has been saved. Use your email address and this password
               whenever you sign in to CGS.
             </p>
-            <Link href="/play" className={styles.primaryLink}>
-              Continue to your CGS account
+            <Link href="/cgl/dashboard" className={styles.primaryLink}>
+              Continue to your CGL account
             </Link>
           </div>
         )}
 
         {phase !== "success" && (
-          <Link href="/play" className={styles.signInLink}>Already set up? Sign in</Link>
+          <Link href="/cgl/dashboard" className={styles.signInLink}>Already set up? Sign in</Link>
         )}
       </section>
     </main>

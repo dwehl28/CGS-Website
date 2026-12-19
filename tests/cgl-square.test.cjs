@@ -45,6 +45,10 @@ loaded.require = name => {
   if (name === "@/lib/supabase-admin") return { getSupabaseAdmin: () => ({ rpc, from(table) {
     const call = { table, filters: [], limit: null }; queryCalls.push(call);
     const builder = { select() { return builder; }, eq(key, value) { call.filters.push([key, value]); return builder; }, order() { return builder; }, limit(value) { call.limit = value; return builder; }, maybeSingle() { const rows = dbRows.filter(row => call.filters.every(([key, value]) => row[key] === value)); return Promise.resolve({ data: rows[0] ?? null, error: rows.length > 1 ? { message: "multiple rows" } : null }); }, then(resolve, reject) { const rows = dbRows.filter(row => call.filters.every(([key, value]) => row[key] === value)); return Promise.resolve({ data: rows.slice(0, call.limit ?? rows.length), error: null }).then(resolve, reject); } };
+    builder.in = async (key, values) => {
+      call.filters.push([key, values]);
+      return { data: dbRows.filter(row => values.includes(row[key])), error: null };
+    };
     return builder;
   } }) };
   return module.require(name);
@@ -114,6 +118,8 @@ test("production checkout requires the independent database launch approval", as
     { key: "legal", value: { approved: true, version: TERMS_VERSION } },
   ];
   const locked = await square.getCglSquareOperationalReadiness();
+  assert.equal(queryCalls.length, 1);
+  assert.deepEqual(queryCalls[0].filters, [["key", ["square_production", "legal"]]]);
   assert.equal(locked.databaseApproved, false);
   assert.equal(locked.databaseTermsApproved, true);
   assert.equal(locked.ready, false);

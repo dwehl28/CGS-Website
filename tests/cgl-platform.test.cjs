@@ -30,6 +30,21 @@ function compileModule(relative, overrides = {}) {
 }
 const engine = compileModule("lib/cgl-engine.ts");
 const seasonOne = compileModule("lib/cgl-season-one.ts");
+test("Season 1 lists only unique championship events, without publishing inverted SGT dates", () => {
+  const event = { sgt_tour_id: 4152, sgt_tournament_id: "85260", name: "Round 1", course_name: "Coral Cove", start_date: "2027-03-01", end_date: "2027-03-07" };
+  const rounds = seasonOne.seasonOneSgtRounds([
+    { ...event, sgt_tour_id: 4265, sgt_tournament_id: "85268" },
+    { ...event, sgt_tour_id: 4357, sgt_tournament_id: "86496" },
+    { ...event, sgt_tour_id: "4152", sgt_tournament_id: 85263, name: "Round 4", start_date: "2027-03-15", end_date: "2027-03-04" },
+    { ...event, synced_at:"2026-12-17T06:00:05.109+00:00" }, event,
+  ]);
+  assert.equal(seasonOne.CGL_CHAMPIONSHIP_SGT_URL,"https://simulatorgolftour.com/tour/4152");
+  assert.deepEqual(rounds.map(r => r.id), ["85260", "85263"]);
+  assert.deepEqual(rounds[0].dates, {opens:"2027-03-01",closes:"2027-03-07"});
+  assert.equal(rounds[0].syncedAt, Date.parse("2026-12-17T06:00:05.109Z"));
+  assert.equal(rounds[1].syncedAt, null);
+  assert.equal(rounds[1].dates, null);
+});
 const sgtLive = compileModule("lib/cgl-sgt-live.ts");
 const sgtPublic = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, "./cgl-sgt-live": sgtLive });
 
