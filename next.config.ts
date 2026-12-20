@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  ...(process.env.CGL_FIXTURE_PREVIEW === "1" ? { distDir: ".next/round-report-preview", devIndicators: false as const } : {}),
   async redirects() {
     return [
       { source: "/", destination: "/cgl", permanent: false },

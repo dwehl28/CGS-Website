@@ -46,6 +46,8 @@ import {
 import { buildSummerCompetitionMetrics } from "@/lib/cgl-summer-competition";
 import { summerSeriesSnapshot } from "@/lib/cgl-summer-series";
 import CglSummerStandings from "./CglSummerStandings";
+import { PlayerTools } from "./CglPerformance";
+import { feedStatus } from "@/lib/cgl-performance";
 import CglSummerCompetitionStats from "./CglSummerCompetitionStats";
 import { date, row, str } from "./cgl-ui";
 import { useSgtLiveFeed } from "./useSgtLiveFeed";
@@ -115,9 +117,10 @@ function scoreMarker(gross: number | null, par: number | null) {
 }
 
 export default function CglSgtLive({
-  initialTourId, initialTournamentId, initialView, initialClock, initialPlayerRef = "",
+  initialTourId, initialTournamentId, initialView, initialClock, initialPlayerRef = "", opponent="",initialMode="net",initialRound=0,
 }: {
   initialTourId: string; initialTournamentId: string; initialView: LiveView; initialClock: number; initialPlayerRef?: string;
+  opponent?:string; initialMode?:SgtScoreMode; initialRound?:number;
 }) {
   const [tourId, setTourId] = useState(initialTourId);
   const [tournamentId, setTournamentId] = useState(initialTournamentId);
@@ -138,10 +141,12 @@ export default function CglSgtLive({
       Number(isCurrentTournament(b)) - Number(isCurrentTournament(a)) ||
       str(b.start_date, "").localeCompare(str(a.start_date, "")),
   );
-  const [mode, setMode] = useState<SgtScoreMode>("net");
+  const [mode, setMode] = useState<SgtScoreMode>(initialMode);
+  const [qualified,setQualified]=useState(false);
+  const [prior,setPrior]=useState<{captured:string;positions:Record<SgtScoreMode,Record<string,number>>}>();
   const [view, setView] = useState<LiveView>(initialView);
   const [cardKey, setCardKey] = useState(initialPlayerRef);
-  const [roundNumber, setRoundNumber] = useState(0);
+  const [roundNumber, setRoundNumber] = useState(initialRound);
   const [statKey, setStatKey] = useState("");
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim().toLowerCase());
@@ -160,6 +165,13 @@ export default function CglSgtLive({
       String(tournament.sgt_tour_id) === String(selectedTour?.sgt_tour_id ?? tourId),
   );
   const seriesView = summer && view === "tour";
+  useEffect(()=>{
+    if(!seriesView || process.env.NEXT_PUBLIC_CGL_REPORTS!=="true")return;
+    const stop=new AbortController();
+    void fetch("/api/cgl/positions",{signal:stop.signal}).then(r=>r.ok?r.json():null)
+      .then(value=>{if(value?.positions)setPrior(value);}).catch(()=>{});
+    return ()=>stop.abort();
+  },[seriesView]);
   const courses = summer ? summerSwingCourses(tourTournaments) : [];
   const courseNames = new Map(courses.map(({ id, number, event }) =>
     [id, str(event.course_name, str(event.name, `Round ${number}`))]));
@@ -200,7 +212,7 @@ export default function CglSgtLive({
   const roundScore = (entry: (typeof leaderboard)[number]) => stableford ? formatTotal(entry.total) : formatSgtToPar(entry.toPar);
   const standings = selectedTour ? standingsFor(selectedTour, mode) : [];
   const series = summer ? summerSeriesSnapshot(tourTournaments) : undefined;
-  const seriesRows = series?.[mode].filter((entry) => !deferredSearch || entry.name.toLowerCase().includes(deferredSearch));
+  const seriesRows = series?.[mode].filter((entry) => (!qualified||entry.qualified) && (!deferredSearch || entry.name.toLowerCase().includes(deferredSearch)));
   const tournamentStats = buildSgtStatCategories(selectedTournament?.stats);
   const tourStats = buildSgtStatCategories(selectedTour?.stats);
   const statCategories = tournamentId ? tournamentStats : tourStats;
@@ -214,7 +226,7 @@ export default function CglSgtLive({
     playerCards.find(
       (card) =>
         sgtCardRound(card) === roundNumber,
-    ) ?? playerCards.at(-1);
+    ) ?? (roundNumber ? undefined : playerCards.at(-1));
   const holes = selectedCard ? sgtScorecardHoles(selectedCard) : [];
   const selectedCardProgress = selectedCard ? sgtCardProgress(selectedCard, sgtEventHoleCount(selectedTournament ?? {}, scorecards, registrations)) : null;
   const filteredLeaderboard = leaderboard.filter(
@@ -230,26 +242,19 @@ export default function CglSgtLive({
   );
   const fieldSize = Math.max(registrations.length, leaderboard.length);
   const leader = leaderboard.find((entry) => entry.toPar !== null || entry.total !== null);
-  const sourceUpdatedAt = str(
-    (view === "tour" ? selectedTour?.synced_at : selectedTournament?.synced_at) ?? connection.source_updated_at,
-    "",
-  );
-  const seriesTimes = summer && view === "tour" ? CGL_SUMMER_SWING_ROUND_IDS.map((id) =>
-    Date.parse(str(tourTournaments.find((event) => String(event.sgt_tournament_id) === id)?.synced_at, ""))) : [];
-  const checkedAt = seriesTimes.length ? Math.min(Date.parse(sourceUpdatedAt), ...seriesTimes) : Date.parse(sourceUpdatedAt);
-  const sourceAge =
-    Number.isFinite(checkedAt) && Number.isFinite(observedAt)
-    ? Math.max(0, observedAt - checkedAt)
-    : Number.POSITIVE_INFINITY;
-  const connected = ["connected", "syncing"].includes(
-    str(connection.status, ""),
-  );
-  const health = !contextInPlay ? "archived" : !connected || sourceAge > 5 * 60_000
-    ? "delayed"
-    : sourceAge > 90_000
-      ? "updating"
-      : "live";
-  const recentPlay = health === "live" || health === "updating";
+  const scoped=seriesView?CGL_SUMMER_SWING_ROUND_IDS.map(id=>tourTournaments.find(e=>String(e.sgt_tournament_id)===id)??{}):
+    [view==="tour"?selectedTour??{}:selectedTournament??{}];
+  const check=feedStatus(scoped,observedAt,Number(connection.sync_interval_minutes),contextInPlay);
+  const checkedAt=check.fetched;
+  const health=!contextInPlay?"archived":check.delayed?"delayed":check.recent?"live":"updating";
+  const recentPlay=check.recent;
+  function inspect(ref:string,n=0){
+    setCardKey(ref);setRoundNumber(n);setView("scorecards");
+    if(!/^p_[\w-]{24}$/.test(ref)||!selectedTournament)return;
+    const params=new URLSearchParams({tour:String(selectedTournament.sgt_tour_id),tournament:String(selectedTournament.sgt_tournament_id),player:ref,view:"scorecards"});
+    if(n)params.set("round",String(n));
+    window.history.replaceState(null,"","?"+params+"#live-board");
+  }
   const course = str(selectedTournament?.course_name, str(selectedTournament?.name, "Selected round"));
   const competitionMetrics = summer ? buildSummerCompetitionMetrics({
     tour: selectedTour, event: selectedTournament, course, series: seriesView, overall: seriesView ? series : undefined,
@@ -291,11 +296,7 @@ export default function CglSgtLive({
         <div className={s.heroCopy}>
           <div className={`${s.liveBadge} ${s[health]}`}>
             <span />
-            {health === "archived" ? "Official results · not in live play" : health === "live"
-              ? "Live tournament feed"
-              : health === "updating"
-                ? "Updating official results"
-                : "Results feed delayed"}
+            {check.label}
           </div>
           <p className={s.overline}>CGL tournament centre · Powered by official SGT data</p>
           {summer ? <h1>Summer Swing<span> {seriesView ? "Overall standings" : "Round results"}</span></h1> : <h1>
@@ -361,7 +362,7 @@ export default function CglSgtLive({
           <CircleGauge size={18} />
           <span>
             <strong>Official SGT data</strong>
-            {seriesTimes.length ? "Oldest round sync" : "Source updated"} {relativeTime(Number.isFinite(checkedAt) ? new Date(checkedAt).toISOString() : "", observedAt)}
+            {seriesView ? "Oldest round check" : "Last score check"} {relativeTime(Number.isFinite(checkedAt) ? new Date(checkedAt).toISOString() : "", observedAt)}
           </span>
         </div>
         <div>
@@ -377,7 +378,7 @@ export default function CglSgtLive({
             <strong>Showing the last confirmed SGT results</strong>
             <p>
               {feedMessage ||
-                "The official connection needs attention. Results remain available while automatic refresh retries."}
+                "A recent score check is unavailable. These results are from the last confirmed snapshot."}
             </p>
           </div>
         </section>
@@ -512,6 +513,10 @@ export default function CglSgtLive({
               </div>
           </nav>}
           <section id="live-board" className={s.liveBoard}>
+            <div className={s.freshness} role="status"><strong>{view==="tour"?"Overall standings":course} · {check.final?"Final":"Provisional"}</strong>
+              <span>{check.label}{Number.isFinite(checkedAt)?" · "+date(new Date(checkedAt).toISOString(),true):""}</span></div>
+            {summer && view!=="scorecards" && <PlayerTools key={tournamentId} events={tourTournaments} today={today} event={tournamentId}
+              player={initialPlayerRef} other={opponent} startingMode={mode} initial={opponent?"Compare players":""}/>}
             {summer && <div className={s.boardLinks}>
               <a href="#summer-rounds">Choose a course <ArrowUpRight size={15} /></a>
               <a href="#competition-stats">{seriesView ? "Competition stats" : `${course} prize stats`} <ArrowUpRight size={15} /></a>
@@ -540,6 +545,7 @@ export default function CglSgtLive({
 
             {(view === "leaderboard" || view === "tour") ? (
               <div className={s.boardTools}>
+                {seriesView&&<label><input type="checkbox" checked={qualified} onChange={e=>setQualified(e.target.checked)}/> Qualified only (overall ranks)</label>}
                 {!(view === "leaderboard" && stableford) && <div className={s.scoreMode} role="group" aria-label="Scoring method">
                   <button type="button" aria-pressed={mode === "net"} onClick={() => setMode("net")}>Nett</button>
                   <button type="button" aria-pressed={mode === "gross"} onClick={() => setMode("gross")}>Gross</button>
@@ -582,7 +588,7 @@ export default function CglSgtLive({
                             <td>{entry.total === null && entry.toPar === null ? "—" : `${entry.tied ? "T" : ""}${entry.position}`}</td>
                             <th scope="row">
                               {entry.playerRef ? <Link href={sgtProfileHref(entry.playerRef)}><strong>{entry.name}</strong></Link> : <strong>{entry.name}</strong>}
-                              {entry.cards.length > 0 && <button type="button" className={s.inspectCard} onClick={() => { setCardKey(entry.key); setRoundNumber(0); setView("scorecards"); }}>Scorecard <ArrowUpRight size={12} aria-hidden="true" /></button>}
+                              {entry.cards.length > 0 && <button type="button" className={s.inspectCard} onClick={() => inspect(entry.key)}>Scorecard <ArrowUpRight size={12} aria-hidden="true" /></button>}
                             </th>
                             <td><strong className={s.roundScore}>{roundScore(entry)}</strong>{!stableford && entry.total !== null && <small className={s.rowDetail}>{formatTotal(entry.total)} strokes</small>}</td>
                             <td>
@@ -614,8 +620,7 @@ export default function CglSgtLive({
                       <select
                         value={selectedPlayer?.key ?? ""}
                         onChange={(event) => {
-                          setCardKey(event.target.value);
-                          setRoundNumber(0);
+                          inspect(event.target.value);
                         }}
                       >
                         {!selectedPlayer && <option value="" disabled>Choose a player</option>}
@@ -627,7 +632,7 @@ export default function CglSgtLive({
                         Round
                         <select
                           value={String(sgtCardRound(selectedCard ?? {}))}
-                          onChange={(event) => setRoundNumber(Number(event.target.value))}
+                          onChange={(event) => inspect(selectedPlayer?.key??"",Number(event.target.value))}
                         >
                           {playerCards.map((card) => {
                             const round = sgtCardRound(card);
@@ -728,7 +733,7 @@ export default function CglSgtLive({
                   </div>
                   <strong>{summer ? seriesRows?.length ?? 0 : filteredStandings.length} competitors</strong>
                 </header>
-                {summer ? <CglSummerStandings rows={seriesRows ?? []} mode={mode} courses={courseNames} /> : filteredStandings.length ? (
+                {summer ? <CglSummerStandings prior={prior} rows={seriesRows ?? []} mode={mode} courses={courseNames} /> : filteredStandings.length ? (
                   <div className={s.tableWrap}>
                     <table className={s.tourTable}>
                       <thead><tr><th scope="col">Pos</th><th scope="col">Player / team</th><th scope="col">Events</th><th scope="col">Points</th><th scope="col" className={s.tourDetail}>Top 5</th><th scope="col" className={s.tourDetail}>HCP</th></tr></thead>

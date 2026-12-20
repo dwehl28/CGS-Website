@@ -6,7 +6,8 @@ import s from "./CglSgtLive.module.css";
 
 type Standings = ReturnType<typeof summerSeriesSnapshot>["net"];
 
-export default function CglSummerStandings({ rows, mode, courses }: {
+export default function CglSummerStandings({ rows, mode, courses,prior }: {
+  prior?:{captured:string;positions:Record<SgtScoreMode,Record<string,number>>};
   rows: Standings;
   mode: SgtScoreMode;
   courses: Map<string, string>;
@@ -16,6 +17,7 @@ export default function CglSummerStandings({ rows, mode, courses }: {
     <p className={s.seriesNote}>
       Your four lowest {method.toLowerCase()} scores to par count, in any order. Complete four rounds to qualify for prizes.
       Select a score to see its card.
+      {prior&&" Movement since "+new Date(prior.captured).toLocaleString("en-AU",{timeZone:"Australia/Brisbane"})+" AEST."}
     </p>
     {rows.length ? <div className={s.tableWrap}>
       <table className={s.seriesTable} aria-label={method + " overall standings"}>
@@ -26,7 +28,7 @@ export default function CglSummerStandings({ rows, mode, courses }: {
         </tr></thead>
         <tbody>{rows.map((entry) => (
           <tr key={entry.playerRef} data-leader={entry.position === 1}>
-            <td>{entry.position}</td>
+            <td>{entry.position}{prior && prior.positions[mode][entry.playerRef] && <small style={{display:"block"}}>{((n)=>n===0?"=":n>0?"↑"+n:"↓"+(-n))(prior.positions[mode][entry.playerRef]-entry.position)}</small>}</td>
             <th scope="row">
               <div className={s.seriesPlayer}>
                 <div>

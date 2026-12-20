@@ -67,6 +67,7 @@ const guestPurchase = z
     seasonId: z.uuid().optional(),
     requestKey: z.uuid(),
     termsAccepted: z.literal(true),
+    requestReport: z.boolean().optional(),
     termsVersion: z.literal(CGL_MEMBERSHIP_TERMS_VERSION),
     acceptedAmountCents: z.number().int().positive(),
   })
@@ -198,6 +199,13 @@ export async function POST(request: Request) {
       );
     }
     const url = await createCglSquareCheckout(checkout, { guestAccessKey: accessKey });
+    // An unverified checkout is only an expression of interest. Never change consent here.
+    if (purchase.requestReport && process.env.NEXT_PUBLIC_CGL_REPORTS==="true") {
+      try {
+        const {error}=await getSupabaseAdmin().from("cgl_report_interest").upsert({checkout_id:checkout.id},{ignoreDuplicates:true});
+        if(error)console.warn("CGL report interest unavailable");
+      } catch { console.warn("CGL report interest unavailable"); }
+    }
     return Response.json(
       {
         url,

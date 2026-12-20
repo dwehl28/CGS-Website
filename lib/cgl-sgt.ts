@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cglBrisbaneDay, cglSgtEventIsCurrent, CGL_SUMMER_SWING_CLUB, CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID, prioritiseCglSummerSwing } from "@/lib/cgl-summer-swing";
 import { sgtPublicIdentity } from "@/lib/cgl-sgt-public";
+import { sgtCardProgress, sgtProviderUserId } from "@/lib/cgl-sgt-live";
 import { observeWeeklyCards } from "@/lib/cgl-weekly-observation";
 
 type JsonRecord = Record<string, unknown>;
@@ -36,6 +37,7 @@ export class CglSgtError extends Error {
     public status = 503,
     public code = "sgt_unavailable",
     public providerStatus?: number,
+    public retryAt?: string,
   ) {
     super(message);
   }
@@ -186,6 +188,7 @@ async function parseProviderResponse(response: Response) {
         ? "sgt_authorisation_required"
         : "sgt_provider_error",
       response.status,
+      response.status === 429 || response.status === 503 ? sgtRetryAt(response.headers.get("retry-after")) : undefined,
     );
   }
   try {
@@ -197,6 +200,55 @@ async function parseProviderResponse(response: Response) {
       "sgt_invalid_response",
     );
   }
+}
+
+export function sgtRetryAt(header: string | null, now = Date.now()) {
+  const target = header && /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header ?? "");
+  return new Date(Math.max(now + 60_000, Number.isFinite(target) && target < 8.64e15 ? target : now + 120_000)).toISOString();
+}
+
+// A wrong envelope, truncated response or regressed card must not remove a result.
+// Deliberate withdrawals can still arrive as explicit status changes.
+export function checkedSgtCards(payload: unknown, previous: JsonRecord, warnings: string[], id: number) {
+  if (payload === null) return null;
+  const keys = ["scorecards","results","data","rows"];
+  const recognised = isValidSgtCollection(payload) && (Array.isArray(payload) ||
+    keys.some(k => Array.isArray(asRecord(payload)[k])));
+  const incoming = payloadRows(payload, keys, SGT_MAX_ROWS + 1);
+  const old = asRows(previous.scorecards);
+  const key = (card: JsonRecord) => String(card.tournamentScorecardId ?? card.scorecard_id ?? "");
+  const index = new Map(incoming.map(card => [key(card),card]));
+  const identified = incoming.map(key).filter(Boolean);
+  const invalid = !recognised || new Set(identified).size !== identified.length ||
+    incoming.length > SGT_MAX_ROWS || incoming.length < old.length ||
+    incoming.some(card => !Object.keys(card).length || Number(card.tournamentId ?? card.tournament_id ?? id) !== id) ||
+    old.some(card => {
+      if (!key(card)) return false;
+      const next = index.get(key(card));
+      if (!next || sgtProviderUserId(card) !== sgtProviderUserId(next)) return true;
+      if (/withdraw|kicked|disqual|disput|review|^dq$|^wd$/i.test(String(next.status))) return false;
+      const expected = Number(previous.number_holes) || 18;
+      const before = sgtCardProgress(card, expected), after = sgtCardProgress(next, expected);
+      if (before.played > after.played || (before.completed && !after.completed)) return true;
+      if (before.holes.some(h => h.net !== null && after.holes.find(n => n.hole === h.hole)?.net == null)) return true;
+      const supplied = (value: unknown) => value !== undefined && value !== null && value !== "";
+      return ["total_gross","total_net", ...Object.keys(card).filter(k => /^hole\d+_(gross|net)$/i.test(k))]
+        .some(k => supplied(card[k]) && !supplied(next[k])) ||
+        (Array.isArray(card.holes) && (!Array.isArray(next.holes) || next.holes.length < card.holes.length));
+    });
+  if (!invalid) return incoming;
+  warnings.push(`Tournament ${id} scorecards incomplete. Prior results retained for review.`);
+  return null;
+}
+
+function scoreCheck(old: JsonRecord, cards: JsonRecord[] | null, now: string, source: JsonRecord) {
+  const prior = asRecord(asRecord(old.raw).cgl_scores);
+  const sourceTime = String(source.updated_at ?? source.updatedAt ?? "");
+  return {
+    attempted: now, fetched: cards === null ? prior.fetched ?? old.synced_at ?? null : now,
+    state: cards === null ? "failed" : isDeepStrictEqual(cards, old.scorecards) ? "unchanged" : "updated",
+    source: cards !== null && /(Z|[+-]\d\d:\d\d)$/.test(sourceTime) && Number.isFinite(Date.parse(sourceTime)) ? sourceTime : prior.source ?? null,
+  };
 }
 
 async function sgtFormPost(
@@ -280,7 +332,7 @@ async function safeSgtGet(
   } catch (error) {
     if (
       error instanceof CglSgtError &&
-      error.code === "sgt_authorisation_required"
+      (error.code === "sgt_authorisation_required" || error.retryAt)
     )
       throw error;
     warnings.push(`${label} could not be refreshed.`);
@@ -709,7 +761,7 @@ async function performSync(
         warnings.push(`One tournament in tour ${tourId} had no ID.`);
         return;
       }
-      const [registrations, scorecards, tournamentStats] = await Promise.all([
+      const [registrations, cardPayload, tournamentStats] = await Promise.all([
         safeSgtGet(
           warnings,
           `Tournament ${tournamentId} registrations`,
@@ -735,8 +787,9 @@ async function performSync(
           { tournamentId },
         ),
       ]);
-      linkedMemberSets.push(registrations, scorecards);
       const oldEvent = oldEvents.get(tournamentId);
+      const scorecards = checkedSgtCards(cardPayload, oldEvent ?? {}, warnings, tournamentId);
+      linkedMemberSets.push(registrations, scorecards);
       const row = tournamentRow(clubSlug, tourId, tournament, {
         registrations: registrations === null ? oldEvent?.registrations : payloadRows(registrations, ["registrations", "results", "data", "rows"]),
         scorecards: scorecards === null ? oldEvent?.scorecards : payloadRows(scorecards, ["scorecards", "results", "data", "rows"]),
@@ -744,8 +797,8 @@ async function performSync(
       });
       if (row && (oldEvent || (registrations !== null && scorecards !== null && tournamentStats !== null))) {
         if (oldEvent && (registrations === null || scorecards === null || tournamentStats === null)) row.synced_at = oldEvent.synced_at;
-        row.raw = withWeeklyObservations(clubSlug, tourId, tournamentId, row.raw, oldEvent?.raw,
-          scorecards === null ? [] : row.scorecards, String(row.updated_at));
+        row.raw = { ...withWeeklyObservations(clubSlug, tourId, tournamentId, row.raw, oldEvent?.raw,
+          scorecards ?? [], String(row.updated_at)), cgl_scores: scoreCheck(oldEvent ?? {},scorecards,String(row.updated_at),tournament) };
         tournamentSnapshots.push(row);
       }
     });
@@ -784,7 +837,7 @@ async function performLiveSync(
         .order("start_date", { ascending: false }),
       database()
         .from("cgl_sgt_tournaments")
-        .select("sgt_tournament_id,sgt_tour_id,status,start_date,end_date,raw,scorecards,stats,registrations")
+        .select("sgt_tournament_id,sgt_tour_id,status,start_date,end_date,number_holes,raw,scorecards,stats,registrations,synced_at")
         .eq("club_slug", clubSlug)
         .lte("start_date", today)
         .gte("end_date", today)
@@ -887,7 +940,7 @@ async function performLiveSync(
   await mapLimited(liveTournaments, 3, async (tournament) => {
     const tournamentId = integerValue(tournament, ["sgt_tournament_id"]);
     if (tournamentId === null) return;
-    const [scorecards, stats, registrations] = await Promise.all([
+    const [cardPayload, stats, registrations] = await Promise.all([
       safeSgtGet(
         warnings,
         `Tournament ${tournamentId} scorecards`,
@@ -906,7 +959,7 @@ async function performLiveSync(
       ),
       safeSgtGet(warnings, `Tournament ${tournamentId} registrations`, clubSlug, "/registrations/view", apiKey, { tournamentId }),
     ]);
-    if (scorecards === null && stats === null && registrations === null) return;
+    const scorecards = checkedSgtCards(cardPayload, tournament, warnings, tournamentId);
     const patch: JsonRecord = {
       updated_at: new Date().toISOString(),
     };
@@ -917,6 +970,7 @@ async function performLiveSync(
         patch.raw = withWeeklyObservations(clubSlug, tournament.sgt_tour_id, tournamentId, tournament.raw, tournament.raw, patch.scorecards, String(patch.updated_at));
       }
     }
+    patch.raw = { ...asRecord(patch.raw ?? tournament.raw), cgl_scores: scoreCheck(tournament,scorecards,String(patch.updated_at),{}) };
     if (stats !== null) patch.stats = payloadJson(stats);
     if (registrations !== null) patch.registrations = payloadRows(registrations, ["registrations", "results", "data", "rows"]);
     const changes = changedSgtFields(tournament, patch);
@@ -974,6 +1028,7 @@ async function finishSync(
     error?: string;
     clubMembers?: JsonRecord[];
     inviteLinks?: JsonRecord;
+    retryAt?: string;
   },
 ) {
   const now = new Date().toISOString();
@@ -1001,7 +1056,7 @@ async function finishSync(
       ...(result.clubMembers ? { members: result.clubMembers } : {}),
       ...(result.inviteLinks ? { invite_links: result.inviteLinks } : {}),
       lease_token: null,
-      lease_until: null,
+      lease_until: result.retryAt ?? null,
       updated_at: now,
     })
     .eq("club_slug", clubSlug)
@@ -1017,6 +1072,7 @@ async function finishLiveSync(
     counts?: JsonRecord;
     warnings?: string[];
     error?: string;
+    retryAt?: string;
   },
 ) {
   const now = new Date().toISOString();
@@ -1042,7 +1098,7 @@ async function finishLiveSync(
           ? `${result.warnings.length} live SGT section(s) will retry.`
           : null),
       lease_token: null,
-      lease_until: null,
+      lease_until: result.retryAt ?? null,
       updated_at: now,
     })
     .eq("club_slug", clubSlug)
@@ -1172,6 +1228,7 @@ export async function runCglSgtSync(input: {
         : new CglSgtError("SGT sync failed. Cached data remains available.");
     await finishSync(clubSlug, leaseToken, runId, {
       state: "failed",
+      retryAt: safeError.retryAt,
       error: safeError.message,
     });
     throw safeError;
@@ -1229,6 +1286,7 @@ export async function runCglSgtLiveSync(input: {
           );
     await finishLiveSync(clubSlug, leaseToken, runId, {
       state: "failed",
+      retryAt: safeError.retryAt,
       error: safeError.message,
     });
     throw safeError;

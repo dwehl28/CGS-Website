@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { SeasonOutlook } from "./CglPerformance";
 import layout from "@/components/PublicLayout.module.css";
 import { CGL_CASH_PRIZE_CENTS, CGL_CHAMPIONSHIP_SGT_URL, getCglCountdownParts, getCglSeasonCountdown, seasonOneSgtRounds } from "@/lib/cgl-season-one";
 import Link from "next/link";
@@ -1363,6 +1364,7 @@ export default function CglPublicExperience({
       {section === "leaderboard" ? (
         <>
           <CglStandingsTable data={data} />
+          <SeasonOutlook standings={rows(data.standings)} />
           <section className={s.section}>
             <SectionHead title="This week's honours" />
             <WeeklyHonours data={data} />

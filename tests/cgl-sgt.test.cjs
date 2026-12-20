@@ -37,6 +37,7 @@ const observations = compileModule("lib/cgl-weekly-observation.ts", {
 });
 const sgt = compileModule("lib/cgl-sgt.ts", {
   "server-only": {},
+  "@/lib/cgl-sgt-live": live,
   "@/lib/cgl-summer-swing": summerSwing,
   "@/lib/cgl-sgt-public": publicSgt,
   "@/lib/cgl-weekly-observation": observations,
@@ -52,6 +53,24 @@ const banner = compileModule("lib/cgl-sgt-banner.ts", { "./cgl-sgt-live": live, 
 const series = compileModule("lib/cgl-summer-series.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
 const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live, "./cgl-summer-series": series });
 const eventStats = compileModule("lib/cgl-sgt-event-stats.ts");
+
+test("SGT backoff and score response regressions retain the previous card until recovery", () => {
+  const now=Date.parse("2026-12-10T00:00:00Z");
+  assert.equal(Date.parse(sgt.sgtRetryAt("180",now)),now+180000);
+  assert.equal(Date.parse(sgt.sgtRetryAt(null,now)),now+120000);
+  assert.equal(Date.parse(sgt.sgtRetryAt(new Date(now+300000).toUTCString(),now)),now+300000);
+  const card={user_id:11, tournamentScorecardId:9,total_gross:4,total_net:3,holes:[{hole:1,par:4,gross:4,net:3}]};
+  const prev={scorecards:[card]};
+  const warnings=[];
+  for(const bad of [[],{registrations:[]},{error:"offline"},[card,card],[{...card,user_id:12}],
+    [{...card,holes:[]}],[{...card,holes:[{hole:1,par:4,gross:4}]}]]){
+    assert.equal(sgt.checkedSgtCards(bad,prev,warnings,1),null);
+  }
+  assert.equal(warnings.length,7);
+  assert.deepEqual(sgt.checkedSgtCards({data:[card]},prev,warnings,1),prev.scorecards);
+  const withdrawal={...card,holes:[],status:"withdrawn"};
+  assert.deepEqual(sgt.checkedSgtCards([withdrawal],prev,warnings,1),[withdrawal]);
+});
 
 test("Summer Swing follows the official Brisbane playing window and expires before Season 1", () => {
   const tour = { sgt_tour_id:4357, start_date:"2026-12-07", end_date:"2027-01-24" };

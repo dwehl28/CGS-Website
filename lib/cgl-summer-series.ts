@@ -3,7 +3,8 @@ import { CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID } from "./cgl-summ
 
 export const SUMMER_COUNTING_ROUNDS = 4;
 export const summerCardNeedsReview = (card: SgtRow) =>
-  /^(true|1|yes)$/i.test(String(card.Kicked ?? card.kicked ?? "")) || /disputed|review/i.test(String(card.status ?? ""));
+  /^(true|1|yes)$/i.test(String(card.Kicked ?? card.kicked ?? "")) ||
+  card.replay === true || card.test === true || /disputed|review|replay|test|void|in progress/i.test(String(card.status ?? ""));
 
 export function summerVerifiedCard(card: SgtRow, expected: number) {
   if (summerCardNeedsReview(card)) return null;

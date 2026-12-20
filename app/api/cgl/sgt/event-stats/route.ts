@@ -4,6 +4,7 @@ import { CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID } from "@/lib/cgl-
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if(process.env.NODE_ENV==="development" && process.env.CGL_FIXTURE_PREVIEW==="1")return Response.json({});
   const query = new URL(request.url).searchParams;
   const id = query.get("tournament") ?? "";
   const series = !id && query.get("tour") === CGL_SUMMER_SWING_TOUR_ID;

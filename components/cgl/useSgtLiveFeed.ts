@@ -48,7 +48,7 @@ export function useSgtLiveFeed(tourId: string, tournamentId: string, keepPolling
       const delayed = pulseState.status === "delayed" || pulseState.status === "partial";
       failures.current = delayed ? failures.current + 1 : 0;
       retryAt.current = delayed ? Date.now() + Math.min(120_000, 15_000 * 2 ** failures.current) : 0;
-      setFeedMessage(delayed ? str(pulseState.message, "SGT is delayed. Showing the last confirmed results.") : "");
+      setFeedMessage(pulseState.status === "delayed" ? "SGT refresh delayed. Showing the last confirmed results." : "");
       startTransition(() => setData((previous) => {
         const prior = Date.parse(str(previous.updated_at, ""));
         return Number.isFinite(prior) && Date.parse(str(value.updated_at, "")) < prior ? previous : value;

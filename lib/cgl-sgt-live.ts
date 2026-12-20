@@ -481,7 +481,7 @@ export function sgtCardProgress(card: SgtRow, expected: number) {
   const played = new Set(scored.map((hole) => hole.hole)).size;
   const gross = sgtScore(card, "gross");
   const activeHole = sgtNumber(sgtFirst(card, ["activeHole", "active_hole"]));
-  const completed = !isKicked(card) && scored.length === played && played === expected &&
+  const completed = !isKicked(card) && !/withdraw|disqual|disput|review|incomplete|abandon|^dq$|^wd$|invalid|rejected/i.test(String(card.status ?? "")) && scored.length === played && played === expected &&
     (activeHole === null || activeHole === 0 || activeHole === expected + 1 || isCompleted(card)) &&
     (gross === null || gross === scored.reduce((total, hole) => total + hole.gross!, 0));
   return { played, completed, holes };

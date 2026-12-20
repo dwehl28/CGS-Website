@@ -22,6 +22,7 @@ import { financialScenario, CGL_DEFAULT_PLANS } from "@/lib/cgl-engine";
 import { CGL_CASH_PRIZE_CENTS, CGL_QUALIFIER_SGT_EVENTS, CGL_QUALIFIER_SGT_LISTED_SETTINGS, CGL_SEASON_ONE_RULES } from "@/lib/cgl-season-one";
 import { CglHeading, CglEmpty } from "./CglPublicExperience";
 import CglWeeklyAdmin from "./CglWeeklyAdmin";
+import ReportAdmin from "./CglReportAdmin";
 import {
   aud,
   date,
@@ -1923,6 +1924,7 @@ export default function CglAdminCentre() {
           ) : null}
           {tab === "Communications" ? (
             <div className={s.vertical}>
+              {data.role==="super_admin" && process.env.NEXT_PUBLIC_CGL_REPORTS==="true" && <ReportAdmin token={token} data={data}/>}
               <CglWeeklyAdmin token={token} />
               <SummerSwingRecapPanel recap={row(data.summer_swing_recap)} />
               <RoundEmailPanel status={row(data.round_email)} />

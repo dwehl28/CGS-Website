@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     const enable = value.enabled === true;
     if (enable && (actor.role !== "super_admin" || process.env.CGL_WEEKLY_ENABLED !== "true" || process.env.VERCEL_ENV !== "production"))
       throw new CglApiError("Production sending approval is not installed.",409);
-    await writeCglWeeklySettings(actor.id,weeklyOptions(value),enable);
+    await writeCglWeeklySettings(actor.id,weeklyOptions({...value,sendAt:"12:00"}),enable);
     return Response.json({status:"saved"},{headers});
   } catch (error) { return cglApiFailure(error); }
 }

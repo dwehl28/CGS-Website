@@ -43,7 +43,7 @@ function monday(iso: string) {
 export function weeklyOptions(input: unknown): WeeklyOptions {
   const data = input && typeof input === "object" ? input as Record<string, unknown> : {};
   return {
-    sendAt: typeof data.sendAt === "string" && /^(?:[01]\d|2[0-2]):[0-5][05]$/.test(data.sendAt) ? data.sendAt : "08:00",
+    sendAt: typeof data.sendAt === "string" && /^(?:[01]\d|2[0-2]):[0-5][05]$/.test(data.sendAt) ? data.sendAt : "12:00",
     hidden: Array.isArray(data.hidden) ? CGL_WEEKLY_SECTIONS.filter((key) => (data.hidden as unknown[]).includes(key)) : [],
     facility: data.facility === "omit" || CGL_SUMMER_SWING_HOSTS.some((host) => host.id === data.facility) ? String(data.facility) : "rotate",
     announcement: typeof data.announcement === "string" ? data.announcement.trim().slice(0, 480) : "",

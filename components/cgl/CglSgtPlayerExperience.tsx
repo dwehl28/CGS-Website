@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PlayerTools } from "./CglPerformance";
+import { cglBrisbaneDay } from "@/lib/cgl-summer-swing";
 import { ArrowRight, Flag, Search, Trophy } from "lucide-react";
 import { formatSgtStatValue, formatSgtToPar, sgtNumber, sgtProfileHref, type SgtRow } from "@/lib/cgl-sgt-live";
 import { summerSeriesFromFeed } from "@/lib/cgl-summer-series";
@@ -84,8 +86,9 @@ function RoundChart({ profile }: { profile: Performance }) {
   </section>;
 }
 
-export function CglSgtPlayerStats({ profile }: { profile: Performance }) {
+export async function CglSgtPlayerStats({ profile }: { profile: Performance }) {
   const latestRank = profile.rankings[0];
+  const feed=(await getSharedSgtSnapshot()).sgt;
   return <article className={s.page}>
     <header className={s.intro}><p>Official SGT player</p><h1>{profile.player.name}</h1><p>Results and performance from synced CGSBunker tournaments. A completed SGT card is not a separate CGL competition approval.</p><Link className={s.inlineLink} href="/cgl/players/sgt">Find another player <ArrowRight size={16} aria-hidden="true" /></Link></header>
     <dl className={s.highlights}>
@@ -97,6 +100,9 @@ export function CglSgtPlayerStats({ profile }: { profile: Performance }) {
       <thead><tr><th scope="col">Tour</th><th scope="col">Nett</th><th scope="col">Gross</th><th scope="col">Nett points</th></tr></thead><tbody>
         {profile.rankings.map(({ tour, net, gross }) => <tr key={String(tour.sgt_tour_id)}><th scope="row"><Link href={`/cgl/live?tour=${tour.sgt_tour_id}&view=tour#live-board`}>{tourName(tour)}</Link></th><td>{sgtNumber(net?.position) ?? dash}</td><td>{sgtNumber(gross?.position) ?? dash}</td><td>{sgtNumber(net?.points) ?? dash}</td></tr>)}
       </tbody></table></div></section>}
+    {profile.events.some(r=>String(r.event.sgt_tour_id)===CGL_SUMMER_SWING_TOUR_ID) &&
+      <PlayerTools events={feed.tournaments.filter(e=>String(e.sgt_tour_id)===CGL_SUMMER_SWING_TOUR_ID)}
+        today={cglBrisbaneDay(Date.now())} player={profile.player.ref} initial="My performance"/>}
     <RoundChart profile={profile} />
     <section className={s.section} aria-labelledby="sgt-history"><h2 id="sgt-history">Round history</h2>
       {!profile.events.length && <p>SGT has not posted any scorecards for this player yet.</p>}

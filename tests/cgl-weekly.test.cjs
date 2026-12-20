@@ -23,7 +23,7 @@ const weekly = lib("cgl-weekly"), template = lib("cgl-weekly-template");
 const summer = lib("cgl-summer-swing"), series = lib("cgl-summer-series"), identityChecks = lib("cgl-weekly-identity"), observation = lib("cgl-weekly-observation");
 const ref = "p_aaaaaaaaaaaaaaaaaaaaaaaa", other = "p_bbbbbbbbbbbbbbbbbbbbbbbb";
 const now = Date.parse("2026-12-13T22:05:00Z");
-const options = weekly.weeklyOptions({announcement:"<Season update>"});
+const options = weekly.weeklyOptions({announcement:"<Season update>",sendAt:"08:00"});
 const identity = (player_ref,user_name) => ({player_ref,user_name});
 function fixture(n=0,bonus=false) {
   const synced_at = "2026-12-13T22:00:00Z";
@@ -180,7 +180,18 @@ test("reporting window is the completed Brisbane week; stale or absent data bloc
   assert.equal(weekly.weeklyIssue(feed.tours[0],Date.parse("2027-02-01T00:00:00Z"),options),null);
   assert.equal(weekly.buildWeeklySnapshot(feed,now+25*60*60_000,options),null);
   assert.equal(weekly.buildWeeklySnapshot({tours:[],tournaments:[]},now,options),null);
-  assert.equal(weekly.weeklyOptions({sendAt:"9am",hidden:["league","hack"],facility:"unknown"}).sendAt,"08:00");
+  assert.equal(weekly.weeklyOptions({sendAt:"9am",hidden:["league","hack"],facility:"unknown"}).sendAt,"12:00");
+});
+
+test("Monday Brisbane noon covers only the preceding week, excludes late catch-up and ends after the final edition",()=>{
+  const tour=fixture().tours[0];
+  const noon=Date.parse("2026-12-21T02:00:00Z");
+  const issue=weekly.weeklyIssue(tour,noon);
+  assert.deepEqual(issue,{week:2,start:"2026-12-14",end:"2026-12-20",cutoff:"2026-12-21T02:00:00.000Z"});
+  for(const [minutes,expected] of [[-1,false],[0,true],[54,true],[55,false],[1440,false]])
+    assert.equal(weekly.withinWeeklySendWindow(issue,noon+minutes*60000),expected);
+  assert.equal(weekly.weeklyIssue(tour,Date.parse("2027-01-25T02:00:00Z")).end,"2027-01-24");
+  assert.equal(weekly.weeklyIssue(tour,Date.parse("2027-02-01T02:00:00Z")),null);
 });
 
 

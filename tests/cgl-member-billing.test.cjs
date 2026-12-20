@@ -30,6 +30,7 @@ function portalModule(react = React) {
     "@/lib/cgl-engine": { annualRanking: () => ({ status: "pending_approval" }) },
     "./CglPublicExperience": { CglEmpty: Plain, CglHeading: Plain, CglPerformanceHighlights: Plain },
     "./cgl-ui": ui,
+    "./CglReportHistory": { default: () => null },
     "./Cgl2027.module.css": { default: new Proxy({}, { get: (_, name) => String(name) }) },
   });
 }

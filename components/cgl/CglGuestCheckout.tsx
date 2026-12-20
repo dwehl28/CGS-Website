@@ -73,6 +73,7 @@ export default function CglGuestCheckout() {
   const [reload, setReload] = useState(0);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
+  const [requestReport,setRequestReport]=useState(false);
   const [sgtUsername, setSgtUsername] = useState("");
   const [selectedPlan, setSelectedPlan] = useState("casual_registration");
   const [seasonChoice, setSelectedSeason] = useState("");
@@ -200,6 +201,7 @@ export default function CglGuestCheckout() {
           displayName,
           email,
           sgtUsername,
+          ...(requestReport?{requestReport:true}:{}),
           planCode: selectedPlan,
           ...(requiresSeason(selectedPlan) ? { seasonId: selectedSeason } : {}),
           requestKey: key,
@@ -284,6 +286,7 @@ export default function CglGuestCheckout() {
               setPublicData({status:"loading"}); setSelectedSeason(""); resetReview(); setReload((n) => n + 1);
             }}>Retry</button>
           </div>}
+          {process.env.NEXT_PUBLIC_CGL_REPORTS==="true" && <label><input type="checkbox" checked={requestReport} onChange={e=>setRequestReport(e.target.checked)}/> Email me my report after each completed round. Confirm via your verified competition contact. This does not subscribe you to marketing or The CGL Weekly.</label>}
           <p className={s.fine}>{requiresSeason(selectedPlan) ? "The Season Pass requires a paid Casual Registration. Use the same email and exact SGT username you registered with." : "This membership is not tied to a season."}</p>
           {quote ? <div ref={reviewRef} tabIndex={-1} className={s.paymentReview} aria-live="polite"><p className={s.reviewStep}>FINAL REVIEW · STEP 2 OF 2</p><PaymentReview quote={quote} seasonName={season ? str(season.name) : undefined} accepted={termsAccepted} onAccepted={setTermsAccepted} /></div> : <p className={s.reviewHint}>Step 1 of 2: enter your details and review the exact AUD charge before opening Square.</p>}
           <div className={s.actions}>

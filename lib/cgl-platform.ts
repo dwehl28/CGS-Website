@@ -598,6 +598,7 @@ function publicSgtSnapshot(
           source_url: connection.source_url,
           status: connection.status,
           sync_enabled: connection.sync_enabled,
+          sync_interval_minutes: connection.sync_interval_minutes,
           live_sync_enabled: connection.live_sync_enabled,
           live_sync_interval_seconds: connection.live_sync_interval_seconds,
           last_sync_at: connection.last_sync_at,
@@ -642,6 +643,7 @@ function publicSgtSnapshot(
       scorecards: projector.rows(tournament.scorecards, false, true),
       stats: projector.stats(tournament.stats, tour?.team === false),
       synced_at: tournament.synced_at,
+      score_check: tournament.score_check,
     }; }),
   };
 }
@@ -652,10 +654,10 @@ export async function getCglSgtPublicSnapshot() {
     rows(
       "cgl_sgt_connections",
       club,
-      "club_slug,club_id,source_url,status,sync_enabled,live_sync_enabled,live_sync_interval_seconds,last_sync_at,last_success_at,last_live_sync_at,last_live_success_at,updated_at",
+      "club_slug,club_id,source_url,status,sync_enabled,sync_interval_minutes,live_sync_enabled,live_sync_interval_seconds,last_sync_at,last_success_at,last_live_sync_at,last_live_success_at,updated_at",
     ),
     rows("cgl_sgt_tours", club, "sgt_tour_id,name,start_date,end_date,team_tour,active,members,teams,standings_gross,standings_net,stats,synced_at"),
-    rows("cgl_sgt_tournaments", club, "sgt_tournament_id,sgt_tour_id,name,status,start_date,end_date,registration_start_date,registration_end_date,course_name,number_rounds,number_holes,gameplay,stableford,registrations,scorecards,stats,synced_at"),
+    rows("cgl_sgt_tournaments", club, "sgt_tournament_id,sgt_tour_id,name,status,start_date,end_date,registration_start_date,registration_end_date,course_name,number_rounds,number_holes,gameplay,stableford,registrations,scorecards,stats,synced_at,score_check:raw->cgl_scores"),
   ]);
   return {
     status: "ready",

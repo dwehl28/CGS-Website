@@ -67,8 +67,10 @@ production rollout is approved.
 ## Production activation
 
 1. Approve the template, selected participants, official stats, mobile/client
-   review and desired Monday time. The proposed default is **08:00 Brisbane**
-   and the pilot can be set to **12:00** if that remains the approved time.
+   review and desired Monday time. The approved time is **12:00 Brisbane**.
+   The scheduler checks at noon and every two minutes until 12:54 to drain a
+   single edition. Enabling after noon skips that day. A different approved
+   time requires updating the scheduler and competition settings together.
 2. Apply `20261214052940_cgl_weekly_newsletter.sql` only after approval. It
    creates private immutable weekly editions and a send ledger. It does not
    start sending, seed recipients, schedule cron jobs, or change the entry

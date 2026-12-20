@@ -4,6 +4,12 @@ import { getSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if(process.env.NODE_ENV==="development" && process.env.CGL_FIXTURE_PREVIEW==="1"){
+    const {fixtureEvents}=await import("@/tests/fixtures/cgl-performance");
+    const stamp=new Date().toISOString();
+    return Response.json({status:"ready",sgt:{connection:{live_sync_enabled:false},tours:[{sgt_tour_id:fixtureEvents[0].sgt_tour_id,name:"Local fixture",active:true}],
+      tournaments:fixtureEvents.map(e=>({...e,score_check:{state:"unchanged",fetched:stamp},synced_at:stamp}))}});
+  }
   try {
     const snapshot = await getSharedSgtSnapshot();
     const etag = `W/"${createHash("sha256").update(JSON.stringify(snapshot.sgt)).digest("base64url")}"`;

@@ -186,8 +186,7 @@ export default function CglWeeklyAdmin({ token }: { token: string }) {
       <details>
         <summary>Manage the next issue</summary>
         <form onSubmit={save}>
-          <p><label>Monday send time (Brisbane) <input type="time" min="00:00" max="22:55" step="300" value={options.sendAt}
-            onChange={(event) => setOptions({...options,sendAt:event.target.value})}/></label></p>
+          <p>Monday at <strong>12:00 pm Brisbane time</strong>. Batches run until 12:55 pm. Save changes before noon. Enabling later skips that issue.</p>
           <p><label>Facility spotlight <select value={options.facility} onChange={(event) => setOptions({...options,facility:event.target.value})}>
             <option value="rotate">Rotate confirmed host venues</option><option value="omit">Omit this section</option>
             {CGL_SUMMER_SWING_HOSTS.map((host) => <option key={host.id} value={host.id}>{host.name}</option>)}

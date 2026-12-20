@@ -1,0 +1,64 @@
+
+.box,.preview {
+  --ink:#062449; --flag:#b8ec0b; --rule:#cdd9e4; --paper:#f0f5fa;
+  color-scheme:light; color:var(--ink); font:500 16px/1.45 "Barlow", "Trebuchet MS",sans-serif;
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere; min-width:0;
+}
+.box {background:white;border:1px solid var(--rule);border-radius:16px;overflow:hidden;margin:14px 0;box-shadow:0 6px 22px #03264c0b}
+.box > header,.scenario,.chart,.hero {background:linear-gradient(120deg,#021832,#0a3965);color:white;padding:clamp(16px,3vw,26px)}
+.box > header span,.scenario>span,.hero span {color:#c6fa23;letter-spacing:.09em;text-transform:uppercase;font-size:13px;font-weight:bold}
+.box :is(h2,h3,p),.hero h1 {color:inherit;margin:6px 0;line-height:1.35}
+.box h2,.hero h1,.scenario h3 {font-size:clamp(26px,3vw,36px);font-weight:850;letter-spacing:-.04em}
+.box button,.box a,.nav a {font:inherit;font-weight:700;color:#043960;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.box button,.actions a,.nav a {display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--paper);color:var(--ink);padding:9px 14px;border:1px solid var(--rule);border-radius:9px;min-height:44px;text-decoration:none}
+.box button:disabled {opacity:.55;cursor:default}
+.box button:hover:not(:disabled),.actions a:hover,.box button[aria-pressed=true],.nav a:hover,.nav a[aria-current=true] {background:var(--flag);color:var(--ink)}
+.box :focus-visible,.nav a:focus-visible {outline:3px solid #167fb7;outline-offset:-3px}
+.tabs {display:grid;grid-template-columns:repeat(3,1fr);background:var(--ink)}
+.tabs button {background:transparent;color:white;border:0;border-right:1px solid #476383;border-radius:0;font-size:16px;padding:14px 8px;line-height:1.15}
+.tabs button[aria-expanded=true] {background:var(--flag);color:var(--ink)}
+.body {display:grid;gap:14px;padding:clamp(14px,2.5vw,24px);grid-template-columns:minmax(0,1fr)}
+.row,.actions,.pinned,.nav {display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.row>* {min-width:0}
+.pinned {padding:10px}
+.box label {min-width:0;flex:1 1 190px;font-size:14px;font-weight:700;display:grid;gap:5px;color:var(--ink)}
+.box :is(input,select,textarea) {font:500 16px/1.4 "Trebuchet MS",sans-serif;min-width:0;max-width:100%;padding:10px;background:#fff;color:#05234a;border:1px solid #72879c;border-radius:8px;min-height:44px}
+.box input[type=checkbox]{min-height:auto}
+.numbers,.duel {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.numbers>div,.duel>div {background:var(--paper);padding:12px;font-size:14px}
+.numbers strong,.duel strong {display:block;font-size:clamp(20px,3vw,31px);line-height:1.25}
+.duel {grid-template-columns:repeat(2,minmax(0,1fr))}
+.duel div:first-child,.numbers div:first-child {background:#e6ff98}
+.duel div:last-child {background:#cff1ff}
+.duel span:first-child {font-size:17px;font-weight:800}
+.chart,.scenario {border-radius:12px}
+.chart>b {font-size:21px}
+.chart p {font-size:14px;color:#e1f1ff}
+.bars {display:flex;align-items:stretch;margin:12px 0 28px;background:linear-gradient(transparent 49%,#819eb8 50%,transparent 51%)}
+.bars button {border:0;background:none;position:relative;height:115px;flex:1;min-width:0;padding:0;color:white;font-size:12px;line-height:1;align-items:end;transform:translateY(0)}
+.bars button span {position:absolute;top:calc(100% + 6px)}
+.bars button[aria-current=true],.bars button:hover:not(:disabled){background:#ffffff20;color:white;outline:1px solid white}
+.bars i {position:absolute;width:70%;border-radius:2px}
+.card{width:100%;table-layout:fixed;text-align:center;background:var(--paper)}
+.card td,.card th{font-size:14px;padding:5px 0}
+.card b,.card small {display:block}
+.card b{background:#dbf981;font-size:16px}
+.line {border-top:1px solid var(--rule);padding:12px 0 0}
+.line p {font-size:15px;color:#294767}
+.preview {min-height:100vh;background:var(--paper);padding:clamp(8px,3vw,34px)}
+.inner {margin:auto;max-width:980px}
+.hero {border-bottom:5px solid var(--flag);border-radius:15px}
+.nav {margin:14px 0}
+.nav a {background:white}
+.frame{display:block;margin:0 auto;border:none;width:100%;max-width:600px;height:1350px}
+@media(max-width:600px){
+  .tabs button {flex-direction:column;font-size:14px}
+  .box button,.nav a {padding:9px}
+  .numbers>div,.duel>div {padding:9px;font-size:13px}
+  .bars button{padding:0;font-size:11px}
+  .bars button i {width:80%}
+  .bars button:not(:nth-child(3n)):not(:first-child):not([aria-current=true]) span {visibility:hidden}
+  .bars button:has(+ [aria-current=true]) span,.bars button[aria-current=true]+button span {visibility:hidden}
+}
+@media(prefers-reduced-motion:no-preference){.bars i {transition:height .25s}.body{animation:enter .18s ease-out}@keyframes enter{from{opacity:.4;transform:translateY(-4px)}}}
+@media print { .box button,.actions,.nav{display:none}.box{break-inside:avoid;box-shadow:none}.box>header{background:white;color:black} }

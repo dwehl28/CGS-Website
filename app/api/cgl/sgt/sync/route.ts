@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { CglSgtError, runCglSgtSync } from "@/lib/cgl-sgt";
+import { expireSharedSgtSnapshot } from "@/lib/cgl-sgt-snapshot";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,11 +26,13 @@ export async function POST(request: Request) {
     );
 
   try {
-    return Response.json(
-      await runCglSgtSync({
+    const sync = await runCglSgtSync({
         trigger: "schedule",
         actor: "supabase-cron",
-      }),
+      });
+    if (sync.status !== "skipped") expireSharedSgtSnapshot();
+    return Response.json(
+      sync,
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
