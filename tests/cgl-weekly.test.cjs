@@ -153,7 +153,7 @@ test("first edition does not fabricate history; comparisons and new observations
   assert.match(template.renderCglWeekly(unchanged).text,/No new results recorded/);
 });
 
-test("the weekly prize section uses series measurements and labels CTP course leaders without assigning a personal series rank", () => {
+test("the weekly prize section labels CTP shots without assuming personal identity from a name", () => {
   const source={closest:[{name:"Fixture_Butters",value:4.91,hole:5,round:1}],feetPuttsMade:null,drivingDistance:null};
   const feed=fixture(1,true);
   feed.tours[0].stats={drivingDistance:[{...identity(ref,"Fixture_Butters"),longest_drive:250}]};
@@ -164,10 +164,10 @@ test("the weekly prize section uses series measurements and labels CTP course le
   const email=template.renderCglWeekly(report);
   assert.equal(report.prize("drive").mine.metricValue,250);
   assert.equal(report.prize("pin").mine,null);
-  assert.match(email.text,/Course leaders .*2\/7 courses reporting \| Closest to the pin \| Fixture_Butters, 91 cm \(Fixture Course 7 .*Hole 7\)/);
+  assert.match(email.text,/2 shots .*2\/7 courses reporting \| Closest to the pin \| Fixture_Butters, 91 cm \(Fixture Course 7 .*Hole 7\)/);
   assert.match(email.text,/2nd Fixture_Butters 1\.5 m \(Fixture Course 1 .*Hole 5\)/);
   assert.match(email.text,/SGT series statistic \| Driving distance/);
-  assert.match(email.text,/round references, not series prize positions/);
+  assert.match(email.text,/Pin Hunter ranks individual shots by distance/);
   assert.equal(report.net.current,null);
 });
 

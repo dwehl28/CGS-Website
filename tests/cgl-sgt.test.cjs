@@ -328,7 +328,7 @@ test("Summer Swing competition stats show verified round distances without inven
   const aligned = competition.buildSummerCompetitionMetrics({ ...data, publicStats });
   assert.equal(aligned[2].leaders[0].detail, "Hole 11");
   assert.equal(aligned[2].leaders[0].value, "6.05 m");
-  assert.equal(aligned[2].coverage, "round-leaders");
+  assert.equal(aligned[2].coverage, "shots");
   assert.equal(aligned[3].leaders[0].value, "281.14 m");
   assert.equal(aligned[3].coverage, "preview");
   assert.equal(aligned[4].leaders[0].value, "25.3 m");
@@ -364,13 +364,13 @@ test("competition stats preview highlights tied leaders and exposes a uniquely l
       leader("First golfer", 1, "-4"), leader("Another leader", 1, "-4"), leader("Third golfer", 3, "-2"), leader("Extended list entry", 4, "-1"),
     ] },
     { key: "drive", title: "King of the Tee", metric: "Driving distance", scope: "Windaroo Lakes", coverage: "preview", leaders: [leader("Longest", 1, "281 m")] },
-    { key: "pin", title: "Pin Hunter", metric: "Closest to the pin", scope: "Windaroo Lakes", coverage: "round-leaders", leaders: [leader("Nearest", 1, "95 cm")] },
+    { key: "pin", title: "Pin Hunter", metric: "Closest to the pin", scope: "Windaroo Lakes", coverage: "shots", leaders: [leader("Nearest", 1, "95 cm")] },
     { key: "putt", title: "Putting Master", metric: "Putts made distance", scope: "Windaroo Lakes", leaders: [], empty: "Pending putting stats" },
   ];
   const html = renderToStaticMarkup(createElement(View, { metrics, roundStats: [], course: "Windaroo Lakes", tournament: "86496" }));
   assert.match(html, /View all results for Overall Championship \(4\)/);
   assert.match(html, /View recorded results for King of the Tee \(1\)/);
-  assert.match(html, /View round leaders for Pin Hunter \(1\)/);
+  assert.match(html, /View all shots for Pin Hunter \(1\)/);
   assert.equal([...html.matchAll(/aria-label="Tied for position 1"/g)].length, 2);
   assert.doesNotMatch(html, /Extended list entry|results for Putting Master/);
   assert.match(html, /Pending putting stats/);
@@ -440,7 +440,7 @@ test("all-course summary counts verified cards, not just counting scores, and ne
   assert.doesNotMatch(render("gross"), /tournament=88190/);
 });
 
-test("series pin results compare reported course winners and identify missing courses without merging names", () => {
+test("series pin results compare all shots and identify missing courses without merging names", () => {
   const report = (tournament, value) => ({ tournament, leaders: [{ name: "Same name", hole: 4, round: 1, value }] });
   const metrics = competition.buildSummerCompetitionMetrics({
     series: true, overall: { net: [], gross: [] }, roundStats: [],
@@ -449,45 +449,79 @@ test("series pin results compare reported course winners and identify missing co
   });
   const pin = metrics.find((item) => item.key === "pin");
   assert.match(pin.scope, /2\/3 courses reporting/);
-  assert.equal(pin.coverage, "round-leaders");
+  assert.equal(pin.coverage, "shots");
   assert.equal(pin.leaders.length, 2);
   assert.equal(pin.leaders[0].value, "61 cm");
   assert.match(pin.leaders[0].detail, /DPC Pebble/);
   assert.equal(pin.leaders[0].playerRef, null);
 });
 
-test("Pin Hunter reads the all-field tab only, not duplicate or different grade winners", () => {
-  const shot = (name, value, round = 1) =>
-    `<h3>ROUND ${round}</h3><div class="hole-round-best">CLOSEST <span>${name}</span><span>·</span><span>${value} FT</span><span>·</span>HOLE 7</div>`;
-  const gradeA = `<div data-flight-view="1" class="d-none">${shot("Winner", 3.24)}</div>`;
-  const gradeB = `<div data-flight-view="2" class="d-none">${shot("Other", 6.94)}</div>`;
-  const all = `<div data-flight-view='all'>${shot("Winner", 3.24)}</div>`;
-  const leaders = eventStats.parseSgtPublicCtp(gradeB + all + gradeA);
-  assert.deepEqual(leaders, [{ name: "Winner", value: 3.24, round: 1, hole: 7 }]);
-  assert.equal(eventStats.parseSgtPublicCtp(gradeA + gradeB), null);
-  assert.deepEqual(eventStats.parseSgtPublicCtp(`<div data-flight-view="all"><p>No shots recorded yet.</p></div>` + gradeA), []);
-  const metric = competition.buildSummerCompetitionMetrics({
-    series: false, course: "DPC Pebble", roundStats: [], publicStats: { closest: leaders },
-  }).find((entry) => entry.key === "pin");
-  assert.deepEqual(metric.leaders.map((row) => row.value), ["99 cm"]);
+const ctpFlight = (id, html) => `<div data-flight-view="${id}">${html}</div>`;
+const ctpHole = (hole, shots, count = shots.length) =>
+  `<div class='col hole-section'><div>HOLE ${hole}<span>FIELD AVG <span>10 FT</span> · ${count} SHOTS</span></div>
+    <div class='hole-leader-list'>${shots.map(([name, value]) =>
+      `<div class='leader-row hole-leader-row' data-player-name='${name}'><div class='hole-leader-value text-end'>${value}</div></div>`
+    ).join("")}</div></div>`;
+const ctpTable = (rows) => `<h5>ROUND 1</h5><p>HOLE 5</p>` + ctpFlight("all",
+  `<table><thead><tr><th>DTP (ft)</th></tr></thead>${rows.map(([name, value], i) =>
+    `<tr data-player-name='${name}' data-shot-i='${i}'><td class='position'>${i + 1}</td><td class='p-2 total'>${value}</td></tr>`
+  ).join("")}</table>`);
 
-  const distinct = eventStats.parseSgtPublicCtp(shot("Winner", 3.24) + shot("Winner", 3.24) +
-    shot("Tied", 3.24) + shot("Winner", 3.24, 2));
-  const pin = competition.summerSeriesPrizes([], new Map([["one", "First"], ["two", "Second"]]), [
-    { tournament: "one", leaders: distinct }, { tournament: "two", leaders },
-  ])[0];
-  assert.deepEqual(pin.leaders.map((row) => row.position), [1, 1, 1, 1]);
-  assert.equal(new Set(pin.leaders.map((row) => row.key)).size, 4);
+test("Pin Hunter ranks all shots including two on the same hole, not summaries or hidden grade copies", async () => {
+  const summary = "<h3>ROUND 1</h3><div class='hole-round-best'>CLOSEST <span>Nearest</span><span>·</span><span>3.24 FT</span><span>·</span>HOLE 7</div>";
+  const a = ["Nearest", 3.24], b = ["Second", 6.94];
+  const gradeA = ctpFlight(1, summary + ctpHole(7, [a]));
+  const gradeB = ctpFlight(2, summary + ctpHole(7, [b]));
+  const all = ctpFlight("all", summary + ctpHole(5, [["Second", 19.04]]) + ctpHole(7, [a, b]));
+  const shots = await eventStats.parseSgtPublicCtp(gradeB + all + gradeA, () => assert.fail("all rows are inline"));
+  assert.deepEqual(shots.map((r) => [r.name, r.value, r.hole]), [
+    ["Nearest", 3.24, 7], ["Second", 6.94, 7], ["Second", 19.04, 5],
+  ]);
+  assert.equal(await eventStats.parseSgtPublicCtp(gradeA + gradeB), null);
+  assert.equal(await eventStats.parseSgtPublicCtp(summary), null);
+  assert.deepEqual(await eventStats.parseSgtPublicCtp(ctpFlight("all", "<p>No shots recorded yet.</p>") + gradeA), []);
+  const course = competition.buildSummerCompetitionMetrics({
+    series: false, course: "DPC Pebble", roundStats: [], publicStats: { closest: shots },
+  }).find((entry) => entry.key === "pin");
+  assert.deepEqual(course.leaders.map((r) => [r.detail, r.value]), [
+    ["Hole 7", "99 cm"], ["Hole 7", "2.12 m"], ["Hole 5", "5.8 m"],
+  ]);
+  const seriesPin = competition.summerSeriesPrizes([{ key: "closestToPin", entries: [] }],
+    new Map([["one", "First"], ["two", "Second"]]), [
+      { tournament: "one", leaders: shots },
+      { tournament: "two", leaders: [{ ...shots[0], value: 4.91 }, { ...shots[0], value: 5.11 }] },
+    ])[0];
+  assert.equal(seriesPin.leaders.length, 5);
+  assert.equal(seriesPin.leaders[3].position, 4);
+  assert.equal(seriesPin.leaders[3].detail, "First · Hole 7");
 });
 
-test("read only the official SGT round CTP leader and reject malformed or wrong-unit summaries", () => {
-  const html = "<h3 class='sgt-subhead'>ROUND 1</h3><div class='hole-round-best text-uppercase'>CLOSEST <span>Fixture_Golfer</span><span>&middot;</span><span class='hole-round-best-value'>19.86 FT</span><span>&middot;</span>HOLE 11</div>";
-  assert.deepEqual(eventStats.parseSgtPublicCtp(html), [{ name: "Fixture_Golfer", value: 19.86, hole: 11, round: 1 }]);
-  assert.equal(eventStats.parseSgtPublicCtp(html.replace("19.86 FT", "4 FT 9 IN"))[0].value, 4.75);
-  assert.equal(eventStats.parseSgtPublicCtp(html.replace("19.86 FT", "6 IN"))[0].value, 0.5);
-  assert.deepEqual(eventStats.parseSgtPublicCtp("<p class='message'>No shots recorded yet.</p>"), []);
-  for (const invalid of [html.replace("FT", "YDS"), html.replace("19.86 FT", "4 FT 13 IN"), html.replace("11", "99"), "<p>Sign in to SGT</p>"])
-    assert.equal(eventStats.parseSgtPublicCtp(invalid), null);
+test("Pin Hunter replaces a five-shot preview with the full ALL table and validates the count, hole and unit", async () => {
+  const rows = Array.from({ length: 6 }, (_, i) => ["Player" + i, i + 1]);
+  const page = "<h3>ROUND 1</h3>" + ctpHole(5, rows.slice(0, 5), 6);
+  const table = ctpTable(rows);
+  const data = await eventStats.parseSgtPublicCtp(page, async (round, hole) => {
+    assert.deepEqual([round, hole], [1, 5]);
+    return table + ctpFlight(2, ctpTable(rows));
+  });
+  assert.deepEqual(data.map((s) => s.value), [1, 2, 3, 4, 5, 6]);
+  for (const invalid of [ctpTable(rows.slice(0, 5)), table.replace("HOLE 5", "HOLE 7"),
+    table.replace("ROUND 1", "ROUND 2"), table.replace("DTP (ft)", "DTP (yd)"), "<p>Sign in</p>"])
+    assert.equal(await eventStats.parseSgtPublicCtp(page, async () => invalid), null);
+});
+
+test("Pin Hunter keeps true ties across players and rounds, validates distances and rejects malformed shots", async () => {
+  const round = ctpHole(11, [["First", "4 FT 9 IN"], ["Second", 4.75]]);
+  const html = "<h3>ROUND 1</h3>" + round + "<h3>ROUND 2</h3>" + round + ctpHole(3, [["Another", "6 IN"]]);
+  const distinct = await eventStats.parseSgtPublicCtp(html);
+  assert.deepEqual(distinct.map((row) => row.value), [0.5, 4.75, 4.75, 4.75, 4.75]);
+  const pin = competition.summerSeriesPrizes([], new Map([["one", "First"]]), [{ tournament: "one", leaders: distinct }])[0];
+  assert.deepEqual(pin.leaders.map((row) => row.position), [1, 2, 2, 2, 2]);
+  assert.equal(new Set(pin.leaders.map((row) => row.key)).size, 5);
+  assert.deepEqual(await eventStats.parseSgtPublicCtp("<p>No shots recorded yet.</p>"), []);
+  for (const invalid of [html.replace("4 FT 9 IN", "3 YDS"), html.replace("4 FT 9 IN", "4 FT 13 IN"),
+    html.replace("HOLE 11", "HOLE 99"), html.replace("10 FT", "10 YDS"), "<p>Sign in to SGT</p>"])
+    assert.equal(await eventStats.parseSgtPublicCtp(invalid), null);
 });
 
 test("read the official website's distance preview without treating the Long Drive view as driving distance", () => {

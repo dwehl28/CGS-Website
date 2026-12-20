@@ -5,22 +5,23 @@ import { CGL_SUMMER_SWING_ROUND_IDS } from "./cgl-summer-swing";
 
 const source = "https://simulatorgolftour.com";
 
-async function fetchSgtEventView(id: string, view: "ctp" | "stats") {
-  const response = await fetch(`${source}/sgt-api/leaderboard/${id}/${view}/net`, {
+async function fetchSgtEventView(id: string, view: "ctp" | "stats", subview = "net") {
+  const response = await fetch(`${source}/sgt-api/leaderboard/${id}/${view}/${subview}`, {
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(7_500),
     headers: { Referer: `${source}/tournament/${id}`, "X-Requested-With": "XMLHttpRequest" },
   });
   if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) throw new Error("SGT event view unavailable");
   const html = await response.text();
-  if (html.length > 300_000) throw new Error("Unexpected SGT event view");
+  if (html.length > (view === "ctp" ? 1_000_000 : 300_000)) throw new Error("Unexpected SGT event view");
   return html;
 }
 
 const getCtp = unstable_cache(async (id: string) => {
-  const leaders = parseSgtPublicCtp(await fetchSgtEventView(id, "ctp"));
+  const leaders = await parseSgtPublicCtp(await fetchSgtEventView(id, "ctp"),
+    (round, hole) => fetchSgtEventView(id, "ctp", `${round}-${hole}`));
   if (!leaders) throw new Error("Unrecognised SGT CTP view");
   return leaders;
-}, ["cgl-sgt-public-ctp-v2"], { revalidate: 60 });
+}, ["cgl-sgt-public-ctp-shots-v3"], { revalidate: 60 });
 
 const getDistances = unstable_cache(async (id: string) => {
   const stats = parseSgtPublicDistanceStats(await fetchSgtEventView(id, "stats"));

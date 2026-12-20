@@ -34,7 +34,7 @@ function Player({ leader }: { leader: Leader }) {
 function StatCard({ board, onOpen }: { board: StatBoard; onOpen: (key: StatBoard["key"]) => void }) {
   const Icon = icons[board.key];
   const counts = positionCounts(board.leaders);
-  const action = board.coverage === "round-leaders" ? "View round leaders" : board.coverage === "preview" ? "View recorded results" : "View all results";
+  const action = board.coverage === "shots" ? "View all shots" : board.coverage === "preview" ? "View recorded results" : "View all results";
 
   return <article className={s.competitionCard} data-scoring={scoring(board)}>
     <header className={s.metricCardHeader}>
@@ -74,7 +74,10 @@ export default function CglSummerCompetitionStats({ metrics, roundStats, course,
   }] : []);
   const active = [...metrics, ...extra].find((board) => board.key === selected);
   const hasActive = Boolean(active);
-  const visibleLeaders = active?.leaders.filter((leader) => leader.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
+  const shots = active?.coverage === "shots";
+  const query = search.trim().toLowerCase();
+  const visibleLeaders = active?.leaders.filter((leader) => leader.name.toLowerCase().includes(query) ||
+    (shots && leader.detail?.toLowerCase().includes(query))) ?? [];
   const counts = positionCounts(active?.leaders ?? []);
   const sgtUrl = /^[0-9]{1,12}$/.test(tournament) ? `https://simulatorgolftour.com/tournament/${tournament}` : null;
 
@@ -117,15 +120,16 @@ export default function CglSummerCompetitionStats({ metrics, roundStats, course,
           <button type="button" className={s.metricClose} aria-label="Close results" onClick={() => dialog.current?.close()}><X size={22} aria-hidden="true" /></button>
         </header>
         <div className={s.metricListTools}>
-          {active.coverage && <p className={s.metricCoverage}>
-            {active.coverage === "round-leaders" ? "This list contains SGT’s published round leaders, not every shot." : "CGL has the verified SGT preview for this stat, not the full field."}{" "}
+          {shots && <p className={s.metricCoverage}>Every recorded shot ranks by distance, including multiple shots on the same hole.</p>}
+          {active.coverage === "preview" && <p className={s.metricCoverage}>
+            CGL has the verified SGT preview for this stat, not the full field.{" "}
             {sgtUrl && <a href={sgtUrl} target="_blank" rel="noopener noreferrer">See the official SGT event <ArrowUpRight size={14} aria-hidden="true" /></a>}
           </p>}
           {(active.leaders.length > 3 || search) && <label className={s.metricSearch}>
             <Search size={19} aria-hidden="true" />
-            <input type="search" aria-label="Find a player in these results" placeholder="Find a player" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input type="search" aria-label={shots ? "Find a shot by player, course or hole" : "Find a player in these results"} placeholder={shots ? "Player, course or hole" : "Find a player"} value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>}
-          <p className={s.metricResultCount} role="status">{search.trim() ? `${visibleLeaders.length} of ` : ""}{active.leaders.length} {active.leaders.length === 1 ? "result" : "results"}</p>
+          <p className={s.metricResultCount} role="status">{query ? `${visibleLeaders.length} of ` : ""}{active.leaders.length} {shots ? "shot" : "result"}{active.leaders.length === 1 ? "" : "s"}</p>
         </div>
         {visibleLeaders.length ? <div className={s.metricTableWrap}>
           <table className={s.metricTable} aria-label={`${active.title} results`}>
@@ -136,7 +140,7 @@ export default function CglSummerCompetitionStats({ metrics, roundStats, course,
               <td className={s.metricValue}>{leader.value}</td>
             </tr>)}</tbody>
           </table>
-        </div> : <p className={s.metricNoMatches}>{search.trim() ? "No players match that search." : active.empty}</p>}
+        </div> : <p className={s.metricNoMatches}>{query ? (shots ? "No shots match that search." : "No players match that search.") : active.empty}</p>}
       </div>}
     </dialog>
   </section>;

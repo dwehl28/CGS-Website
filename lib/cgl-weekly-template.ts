@@ -120,7 +120,7 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
     return leader ? (rows[1]?.position === 1 ? "Live lead is tied" : "Live score leader: " + leader.name) + " | " + formatSgtToPar(leader.total) +
       (mine && mine.total > leader.total ? " | " + (mine.total - leader.total) + " strokes behind" : "") : "";
   };
-  const prizeNote = "Positions are provisional until the competition closes. Course leaders are round references, not series prize positions.";
+  const prizeNote = "Positions are provisional until the competition closes. Pin Hunter ranks individual shots by distance, including shots on the same hole.";
   const prizeText = [
     { title: "Overall Nett Championship", award: "1st: Odyssey TRTL putter (A$650) | 2nd: A$180 CGL voucher | 3rd: A$150 participating simulator credit", detail: champion("net"),
       leader: leaderLabel("net"), top: "" },
