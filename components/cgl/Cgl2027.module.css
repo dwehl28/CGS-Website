@@ -992,6 +992,29 @@
   color: #435973;
   margin-top: 15px;
 }
+.adminPage > .sectionHead {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.adminPage > .sectionHead .heading {
+  margin-bottom: 0;
+}
+.adminPage > .sectionHead .smallButton {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+.adminPage .badge {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-transform: none;
+}
+.adminPage .field textarea:not(.jsonInput) {
+  min-height: 0;
+  font-family: inherit;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
 .adminLayout {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
@@ -1003,6 +1026,9 @@
   gap: 5px;
 }
 .adminNav button {
+  /* Switching both colours gradually leaves dark text on navy mid-transition. */
+  transition: none;
+  border-inline-start: 4px solid transparent;
   padding: 11px 13px;
   text-align: left;
   font-weight: 650;
@@ -1019,7 +1045,7 @@
 .adminNav button[aria-current="page"] {
   background: var(--navy);
   color: #fff;
-  border-inline-start: 4px solid var(--gold);
+  border-inline-start-color: var(--gold);
 }
 .adminContent {
   min-width: 0;

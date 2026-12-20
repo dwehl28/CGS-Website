@@ -4,7 +4,7 @@ import { useState } from "react";
 import { sgtBannerHref, sgtBannerOptions, type SgtBannerTournamentGroup } from "@/lib/cgl-sgt-banner";
 import { absoluteUrl } from "@/lib/seo";
 
-const selectStyle = "w-full rounded-lg border border-white/20 bg-zinc-900 px-3 py-2 text-white";
+const selectStyle = "field-control min-w-0 text-base font-medium";
 
 export default function SgtBannerControls({ tours, tournamentGroups }: {
   tours: { id: string; name: string }[];
@@ -17,6 +17,9 @@ export default function SgtBannerControls({ tours, tournamentGroups }: {
   const [scope, id] = selection.split(":");
   const href = sgtBannerHref(sgtBannerOptions(scope === "tournament" ? { tournament: id, mode, edge } : { tour: id, mode, edge }));
   const url = absoluteUrl(href);
+  const selectedName = scope === "tournament"
+    ? tournamentGroups.flatMap((group) => group.options).find((item) => item.id === id)?.label
+    : tours.find((tour) => tour.id === id)?.name ?? "All club tournaments";
 
   async function copyLink() {
     try {
@@ -32,7 +35,7 @@ export default function SgtBannerControls({ tours, tournamentGroups }: {
     <h2 id="sgt-banner-title" className="mt-3 text-3xl">SGT Scoreboard Banner</h2>
     <p className="mt-3 text-zinc-300">Add a Browser Source in OBS at <strong>1920 &times; 1080</strong>, then paste the link below. The rest of the canvas is transparent. Each page stays on screen for eight seconds.</p>
     <div className="my-6 grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-      <label className="grid min-w-0 gap-2 text-sm">Tournament or tour
+      <label className="grid min-w-0 gap-2 text-sm font-semibold">Tournament or tour
         <select className={selectStyle} aria-describedby="sgt-source-hint" value={selection} onChange={(event) => { setSelection(event.target.value); setMessage(""); }}>
           {tournamentGroups.map((group) => <optgroup key={group.label} label={group.label}>
             {group.options.map((item) => <option key={item.id} value={`tournament:${item.id}`}>{item.label}</option>)}
@@ -43,20 +46,20 @@ export default function SgtBannerControls({ tours, tournamentGroups }: {
           </optgroup>
         </select>
       </label>
-      <label className="grid gap-2 text-sm">Score display
+      <label className="grid min-w-0 gap-2 text-sm font-semibold">Score display
         <select className={selectStyle} value={mode} onChange={(event) => { setMode(event.target.value); setMessage(""); }}>
           <option value="net">Nett</option><option value="gross">Gross</option>
         </select>
       </label>
-      <label className="grid gap-2 text-sm">Screen placement
+      <label className="grid min-w-0 gap-2 text-sm font-semibold">Screen placement
         <select className={selectStyle} value={edge} onChange={(event) => { setEdge(event.target.value); setMessage(""); }}>
           <option value="bottom">Bottom of screen</option><option value="top">Top of screen</option>
         </select>
       </label>
     </div>
-    <p id="sgt-source-hint" className="mb-4 text-sm text-zinc-400">Pick a tournament for just that event, or a whole tour to rotate through its tournaments. Newly created SGT tournaments appear after a successful sync and page refresh.</p>
-    <label className="grid gap-2 text-sm">OBS Browser Source URL
-      <input className={selectStyle} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
+    <p id="sgt-source-hint" className="mb-4 text-base text-zinc-400"><strong className="block [overflow-wrap:anywhere]">Selected: {selectedName}</strong>Pick a tournament for just that event, or a whole tour to rotate through its tournaments. Newly created SGT tournaments appear after a successful sync and page refresh.</p>
+    <label className="grid min-w-0 gap-2 text-sm font-semibold">OBS Browser Source URL
+      <textarea className={`${selectStyle} resize-y [field-sizing:content] [overflow-wrap:anywhere]`} readOnly rows={4} value={url} onFocus={(event) => event.currentTarget.select()} />
     </label>
     <div className="mt-4 flex flex-wrap items-center gap-3">
       <button type="button" className="btn-primary" onClick={copyLink}>Copy OBS link</button>

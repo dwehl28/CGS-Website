@@ -148,14 +148,14 @@ function getStatusButtonLabel(status: "new" | "contacted" | "closed") {
 
 function getStatusBadgeClass(status: AdminInboxSubmission["status"]) {
   if (status === "contacted") {
-    return "bg-[rgba(87,177,255,0.14)] text-[var(--sky)]";
+    return "bg-[#e4f3ff] text-[#133e60]";
   }
 
   if (status === "closed") {
-    return "bg-white/8 text-zinc-200";
+    return "bg-[#e4eaf0] text-[#354558]";
   }
 
-  return "bg-[rgba(202,147,103,0.16)] text-[var(--gold)]";
+  return "bg-[#fff3cc] text-[#674900]";
 }
 
 function matchesFilters(
@@ -306,7 +306,7 @@ export default async function ClubhouseAdminInboxPage({
           </p>
 
           <div className="mt-6">
-            <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[#365266]">
               Status
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -324,8 +324,8 @@ export default async function ClubhouseAdminInboxPage({
                     href={href}
                     className={`rounded-full px-4 py-2 text-sm font-semibold ${
                       isActive
-                        ? "bg-[var(--accent-soft)] text-white"
-                        : "border border-white/10 bg-white/5 text-zinc-200 hover:bg-white/8"
+                        ? "border border-[#075869] bg-[#d8f3f6] text-[#063a46]"
+                        : "border border-[#8799ac] bg-white text-[#203f62] hover:bg-[#eef4fa]"
                     }`}
                   >
                     {filterValue === "all"
@@ -338,7 +338,7 @@ export default async function ClubhouseAdminInboxPage({
           </div>
 
           <div className="mt-6">
-            <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[#365266]">
               Submission type
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -364,8 +364,8 @@ export default async function ClubhouseAdminInboxPage({
                     href={href}
                     className={`rounded-full px-4 py-2 text-sm font-semibold ${
                       isActive
-                        ? "bg-[var(--accent-soft)] text-white"
-                        : "border border-white/10 bg-white/5 text-zinc-200 hover:bg-white/8"
+                        ? "border border-[#075869] bg-[#d8f3f6] text-[#063a46]"
+                        : "border border-[#8799ac] bg-white text-[#203f62] hover:bg-[#eef4fa]"
                     }`}
                   >
                     {filterValue === "all"
@@ -413,7 +413,7 @@ export default async function ClubhouseAdminInboxPage({
           </form>
 
           <div className="mt-8 rounded-[1.4rem] border border-white/8 bg-black/16 p-5">
-            <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[#365266]">
               Working flow
             </p>
             <div className="mt-3 space-y-3 text-sm leading-7 text-zinc-300">
@@ -444,7 +444,7 @@ export default async function ClubhouseAdminInboxPage({
               {filteredSubmissions.map((submission) => (
                 <article
                   key={`${submission.type}-${submission.id}`}
-                  className="subtle-grid-card rounded-[1.5rem] p-5"
+                  className="subtle-grid-card rounded-[1.5rem] p-5 [overflow-wrap:anywhere]"
                 >
                   <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                     <div>
@@ -453,7 +453,7 @@ export default async function ClubhouseAdminInboxPage({
                           {getSubmissionTypeLabel(submission.type)}
                         </span>
                         <span
-                          className={`chip border-0 ${getStatusBadgeClass(submission.status)}`}
+                          className={`rounded-full px-3 py-1 text-sm font-semibold ${getStatusBadgeClass(submission.status)}`}
                         >
                           {submission.status}
                         </span>
@@ -477,7 +477,7 @@ export default async function ClubhouseAdminInboxPage({
 
                   <div className="mt-5 grid gap-5 lg:grid-cols-[0.5fr_0.5fr]">
                     <div className="rounded-[1.25rem] border border-white/8 bg-black/16 p-4">
-                      <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                      <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[#365266]">
                         Contact
                       </p>
                       <div className="mt-3 space-y-2 text-sm leading-7 text-zinc-300">
@@ -485,7 +485,7 @@ export default async function ClubhouseAdminInboxPage({
                           Email:{" "}
                           <a
                             href={`mailto:${submission.email}`}
-                            className="text-[var(--sky)] underline-offset-4 hover:underline"
+                            className="font-semibold text-[#075777] underline underline-offset-4 hover:text-[#061d43]"
                           >
                             {submission.email}
                           </a>
@@ -495,7 +495,7 @@ export default async function ClubhouseAdminInboxPage({
                             Phone:{" "}
                             <a
                               href={`tel:${submission.phone}`}
-                              className="text-[var(--sky)] underline-offset-4 hover:underline"
+                              className="font-semibold text-[#075777] underline underline-offset-4 hover:text-[#061d43]"
                             >
                               {submission.phone}
                             </a>
@@ -508,7 +508,7 @@ export default async function ClubhouseAdminInboxPage({
                     </div>
 
                     <div className="rounded-[1.25rem] border border-white/8 bg-black/16 p-4">
-                      <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                      <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[#365266]">
                         Details
                       </p>
                       {submission.details.length > 0 ? (
@@ -542,8 +542,8 @@ export default async function ClubhouseAdminInboxPage({
                         disabled={submission.status === nextStatus}
                         className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                           submission.status === nextStatus
-                            ? "cursor-not-allowed border border-white/10 bg-white/10 text-zinc-500"
-                            : "border border-white/10 bg-white/5 text-zinc-100 hover:bg-white/10"
+                            ? "cursor-not-allowed border border-[#a2afbd] bg-[#e4eaf0] text-[#46586d]"
+                            : "border border-[#8799ac] bg-white text-[#203f62] hover:bg-[#eef4fa]"
                         }`}
                       >
                         {getStatusButtonLabel(nextStatus)}

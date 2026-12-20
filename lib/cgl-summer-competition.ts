@@ -67,7 +67,7 @@ export function summerSeriesPrizes(stats: SgtStatCategory[], courseNames?: Reado
         leaders: shots.map((shot, index) => {
           if (shot.value !== shots[index - 1]?.value) position = index + 1;
           return {
-            name: shot.name, playerRef: null, key: `${shot.tournament}-${shot.round}`, position,
+            name: shot.name, playerRef: null, key: `${shot.tournament}-${shot.round}-${shot.hole}-${shot.name}-${shot.value}`, position,
             value: formatSgtStatValue(shot.value, { precision: 2, signed: false, unit: "ft" }),
             detail: `${courseNames.get(shot.tournament)} · Hole ${shot.hole}`,
           };

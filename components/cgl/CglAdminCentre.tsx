@@ -163,6 +163,8 @@ function OperationForm({
                 <textarea
                   name={field.key}
                   required={field.required}
+                  rows={field.type === "json" ? 5 : 3}
+                  className={field.type === "json" ? s.jsonInput : undefined}
                   defaultValue={
                     field.type === "json"
                       ? typeof value === "string"
@@ -573,7 +575,8 @@ function SgtLiveSync({
             </label>
             <label className={`${s.field} ${s.full}`}>
               Reason for this connection
-              <input
+              <textarea
+                rows={3}
                 name="reason"
                 required
                 minLength={5}
@@ -1084,7 +1087,7 @@ export default function CglAdminCentre() {
       </div>
     );
   return (
-    <div className={s.page}>
+    <div className={`${s.page} ${s.adminPage}`}>
       <div className={s.sectionHead}>
         <CglHeading label="CGS operations / CGL" title="Run the league.">
           Manage the season, verify results and look after your players.
@@ -2071,6 +2074,7 @@ export default function CglAdminCentre() {
                   {
                     key: "version",
                     label: "Approved terms version / document reference",
+                    type: "textarea",
                     required: true,
                   },
                   {

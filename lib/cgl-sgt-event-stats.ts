@@ -15,9 +15,15 @@ const closest = new RegExp(
 );
 
 export function parseSgtPublicCtp(html: string): SgtPublicCtpLeader[] | null {
-  const rounds = html.split(/<h3\b[^>]*>\s*ROUND\s+(\d{1,2})\s*<\/h3>/i);
-  if (rounds.length === 1) return /<p\b[^>]*>\s*No shots recorded yet\.\s*<\/p>/i.test(html) ? [] : null;
+  // SGT embeds hidden grade tabs alongside ALL. Their round winners are
+  // not additional course leaders, even when a grade has a different winner.
+  const views = html.split(/<div\b[^>]*\sdata-flight-view\s*=\s*["']([^"']+)["'][^>]*>/i);
+  const field = views.length === 1 ? html : views.find((_, i) => i > 0 && i % 2 === 0 && views[i - 1].toLowerCase() === "all");
+  if (field === undefined) return null;
+  const rounds = field.split(/<h3\b[^>]*>\s*ROUND\s+(\d{1,2})\s*<\/h3>/i);
+  if (rounds.length === 1) return /<p\b[^>]*>\s*No shots recorded yet\.\s*<\/p>/i.test(field) ? [] : null;
   const leaders: SgtPublicCtpLeader[] = [];
+  const seen = new Set<string>();
   for (let index = 1; index < rounds.length; index += 2) {
     const summary = /<div\b[^>]*class=['"][^'"]*\bhole-round-best\b[^'"]*['"][^>]*>([\s\S]*?)<\/div>/i.exec(rounds[index + 1]);
     const match = summary?.[1].match(closest);
@@ -26,7 +32,11 @@ export function parseSgtPublicCtp(html: string): SgtPublicCtpLeader[] | null {
     const hole = Number(number);
     const round = Number(rounds[index]);
     if (hole < 1 || hole > 18 || round < 1 || (extraInches && (Number(extraInches) >= 12 || feet.includes(".")))) return null;
-    leaders.push({ name, value: Number(feet ?? 0) + Number(extraInches ?? onlyInches ?? 0) / 12, hole, round });
+    const value = Number(feet ?? 0) + Number(extraInches ?? onlyInches ?? 0) / 12;
+    const key = JSON.stringify([round, hole, name, value]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    leaders.push({ name, value, hole, round });
   }
   return leaders.toSorted((a, b) => a.value - b.value || a.round - b.round);
 }

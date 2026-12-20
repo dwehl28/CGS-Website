@@ -456,6 +456,30 @@ test("series pin results compare reported course winners and identify missing co
   assert.equal(pin.leaders[0].playerRef, null);
 });
 
+test("Pin Hunter reads the all-field tab only, not duplicate or different grade winners", () => {
+  const shot = (name, value, round = 1) =>
+    `<h3>ROUND ${round}</h3><div class="hole-round-best">CLOSEST <span>${name}</span><span>·</span><span>${value} FT</span><span>·</span>HOLE 7</div>`;
+  const gradeA = `<div data-flight-view="1" class="d-none">${shot("Winner", 3.24)}</div>`;
+  const gradeB = `<div data-flight-view="2" class="d-none">${shot("Other", 6.94)}</div>`;
+  const all = `<div data-flight-view='all'>${shot("Winner", 3.24)}</div>`;
+  const leaders = eventStats.parseSgtPublicCtp(gradeB + all + gradeA);
+  assert.deepEqual(leaders, [{ name: "Winner", value: 3.24, round: 1, hole: 7 }]);
+  assert.equal(eventStats.parseSgtPublicCtp(gradeA + gradeB), null);
+  assert.deepEqual(eventStats.parseSgtPublicCtp(`<div data-flight-view="all"><p>No shots recorded yet.</p></div>` + gradeA), []);
+  const metric = competition.buildSummerCompetitionMetrics({
+    series: false, course: "DPC Pebble", roundStats: [], publicStats: { closest: leaders },
+  }).find((entry) => entry.key === "pin");
+  assert.deepEqual(metric.leaders.map((row) => row.value), ["99 cm"]);
+
+  const distinct = eventStats.parseSgtPublicCtp(shot("Winner", 3.24) + shot("Winner", 3.24) +
+    shot("Tied", 3.24) + shot("Winner", 3.24, 2));
+  const pin = competition.summerSeriesPrizes([], new Map([["one", "First"], ["two", "Second"]]), [
+    { tournament: "one", leaders: distinct }, { tournament: "two", leaders },
+  ])[0];
+  assert.deepEqual(pin.leaders.map((row) => row.position), [1, 1, 1, 1]);
+  assert.equal(new Set(pin.leaders.map((row) => row.key)).size, 4);
+});
+
 test("read only the official SGT round CTP leader and reject malformed or wrong-unit summaries", () => {
   const html = "<h3 class='sgt-subhead'>ROUND 1</h3><div class='hole-round-best text-uppercase'>CLOSEST <span>Fixture_Golfer</span><span>&middot;</span><span class='hole-round-best-value'>19.86 FT</span><span>&middot;</span>HOLE 11</div>";
   assert.deepEqual(eventStats.parseSgtPublicCtp(html), [{ name: "Fixture_Golfer", value: 19.86, hole: 11, round: 1 }]);

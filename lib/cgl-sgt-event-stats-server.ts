@@ -20,7 +20,7 @@ const getCtp = unstable_cache(async (id: string) => {
   const leaders = parseSgtPublicCtp(await fetchSgtEventView(id, "ctp"));
   if (!leaders) throw new Error("Unrecognised SGT CTP view");
   return leaders;
-}, ["cgl-sgt-public-ctp-v1"], { revalidate: 60 });
+}, ["cgl-sgt-public-ctp-v2"], { revalidate: 60 });
 
 const getDistances = unstable_cache(async (id: string) => {
   const stats = parseSgtPublicDistanceStats(await fetchSgtEventView(id, "stats"));
