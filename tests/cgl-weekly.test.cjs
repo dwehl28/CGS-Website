@@ -106,8 +106,10 @@ test("weekly positions and dropped scores use independent best fours across all 
   assert.match(email.text,/Overall nett: 2nd \| -8\nOverall gross: 1st \| \+21/);
   assert.match(email.text,/Fixture Course 3 \| Nett 78 \(\+6\) - Dropped \| Gross 79 \(\+7\) - Counts/);
   assert.match(email.text,/Round 7 \(bonus\) \| Fixture Course 7 \| Nett 64 \(-8\) - Counts \| Gross 83 \(\+11\) - Dropped/);
-  assert.match(email.text,/Best nett: -8 \| To par \| 4 counting nett rounds/);
-  assert.match(email.text,/Average gross: \+5\.3 \| To par \| 4 counting gross rounds/);
+  assert.match(email.text,/Nett: Average −2 +Best −8/);
+  assert.match(email.text,/Gross: Average \+5\.3 +Best \+1/);
+  assert.match(email.text,/Based on 4 counting rounds for nett and gross/);
+  assert.match(email.text,/51 of 72 holes/);
   assert.ok(email.html.indexOf("Overall Nett") < email.html.indexOf("Fixture Course 1"));
   assert.match(email.html,/Fixture Course 7[^]*?64 \(-8\)[^]*?>Counts<[^]*?83 \(\+11\)[^]*?>Dropped</);
   assert.ok(email.html.includes("tournament=88190&amp;view=scorecards&amp;player="+ref+"#live-board"));
@@ -130,10 +132,137 @@ test("zero-score and unsupported data omit unverifiable credentials; incomplete 
   assert.match(email.text,/7\.2 \(provisional\)/);
   assert.match(email.text,/first round/);
   assert.match(email.text,/Overall nett: Unranked\nOverall gross: Unranked/);
+  const inlineOnly = email.html.replace(/<style>[^]*?<\/style>/g, "");
+  assert.equal((inlineOnly.match(/class="place" style="[^"]*font-size:23px;[^"]*">Unranked<\/strong>/g) ?? []).length, 2);
   assert.match(email.text,/In progress/);
   assert.match(email.text,/Under review/);
   assert.doesNotMatch(email.html+email.text,/Dropped|>Counts<|view=scorecards/);
-  assert.doesNotMatch(email.text,/YOUR GAME IN NUMBERS|bogus|YOUR WEEK IN REVIEW/);
+  assert.match(email.text,/YOUR GAME IN NUMBERS\n\nYour scores will appear/);
+  assert.doesNotMatch(email.text,/How you compare|How you scored|Scores to par|bogus|YOUR WEEK IN REVIEW/);
+});
+
+const edition02 = () => require("./fixtures/cgl-weekly-edition-02.cjs")(weekly, summer);
+function numbersOnly(report, opts) {
+  const {html,text} = template.renderCglWeekly(report,opts);
+  const section = html.slice(html.indexOf("The numbers lab"),html.indexOf("The hardware"));
+  const plain = text.slice(text.indexOf("YOUR GAME IN NUMBERS"),text.indexOf("THE PERSONAL PRIZE RACE"));
+  assert.ok(section && plain);
+  assert.doesNotMatch(section+plain, /undefined|NaN|on SGT stat board|Field avg |\||<script|<svg|<canvas/);
+  const visible = section.replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ");
+  return {section,plain,visible};
+}
+
+test("Edition 02: weekly send and admin preview share the five SGT comparisons, score table and hole counts", () => {
+  const report = edition02();
+  assert.equal(report.snapshot.issue.week,2);
+  assert.ok(report.results.some(r=>r.card.round===null && r.net && r.gross));
+  const sent = numbersOnly(report);
+  assert.deepEqual(numbersOnly(report,{test:true,redactSetup:true}),sent);
+  const {section,plain,visible} = sent;
+  assert.match(visible,/Scores to par Score Average Best Nett \+0\.3 −9 Gross \+18 \+11 Based on 3 counting rounds for nett and gross\./);
+  assert.match(plain,/Nett: Average \+0\.3 +Best −9\nGross: Average \+18 +Best \+11/);
+  assert.equal((section.match(/<h4 /g)??[]).length,5);
+  assert.equal((section.match(/SGT tour stats/g)??[]).length,1);
+  assert.equal((section.match(/scope="row"/g)??[]).length,7);
+  const checks = [
+    ["Fairways hit","53.9%","37.7%","16.2 percentage points above average","4th of 25"],
+    ["Greens in regulation","8.3%","25.8%","17.5 percentage points below average","16th of 25"],
+    ["Putts per round","26.0","31.5","You averaged 5.5 fewer putts per round than the field.","1st of 25"],
+    ["Distance to the pin","6.58 m","7.83 m","1.25 m closer to the pin on average","7th of 22"],
+    ["Sand saves","33.3%","26.9%","6.4 percentage points above average","12th of 24"],
+  ];
+  for(const [title,you,field,meaning,rank] of checks) {
+    assert.ok(plain.includes(`${title}\nYou: ${you}\nField average: ${field}\n`));
+    assert.ok(visible.includes(`${title} You ${you} Field average ${field} `));
+    assert.ok(plain.includes(meaning) && visible.includes(meaning));
+    assert.ok(plain.includes("Your rank: "+rank) && visible.includes("Your rank "+rank));
+  }
+  for(const content of [plain.replace(/:/g,"").replace(/\s+/g," "),visible]) {
+    assert.match(content,/How you scored 37% par or better 20 of 54 holes .*Eagle or better 0 Birdie 2 Par 18 Bogey 18 Double bogey or worse 16/);
+  }
+  const msg=template.renderCglWeekly(report);
+  assert.equal((msg.html.match(/class="place" style="[^"]*font-size:32px;/g) ?? []).length, 2);
+  assert.ok(Buffer.byteLength(msg.html)<65_536);
+  report.snapshot.options.hidden.push("performance");
+  const hidden=template.renderCglWeekly(report);
+  assert.doesNotMatch(hidden.html+hidden.text,/Your game in numbers/i);
+  for(const [format,start,end] of [["html","The numbers lab","The hardware"],["text","YOUR GAME IN NUMBERS","THE PERSONAL PRIZE RACE"]]) {
+    assert.equal(msg[format].slice(msg[format].indexOf(end)),hidden[format].slice(hidden[format].indexOf(end)));
+    assert.ok(msg[format].indexOf(start)<msg[format].indexOf(end));
+  }
+});
+
+test("comparison direction and units follow displayed precision, not rank or prize rules", () => {
+  const report=edition02();
+  report.stats=report.stats.map(stat=>({...stat,value:stat.field,field:stat.value}));
+  const {plain}=numbersOnly(report);
+  for(const meaning of ["16.2 percentage points below","17.5 percentage points above",
+    "5.5 more putts per round","1.25 m farther from the pin","6.4 percentage points below"]) {
+    assert.ok(plain.includes(meaning));
+  }
+  assert.match(plain,/5\.5 more putts per round than the field\.\nYour rank: 1st of 25/);
+  report.stats=[
+    {key:"sandSave",label:"Sand saves",value:"0.0%",field:"1.0%"},
+    {key:"puttsPerRound",label:"Putts per round",value:"26.0",field:"27.0"},
+    {key:"girProx",label:"GIR proximity",value:"99 cm",field:"1 m"},
+    {key:"feetPuttsMade",label:"Putting distance per round",value:"12.4 m",field:"12.1 m"},
+    {key:"scrambling",label:"Scrambling",value:"60.0%",field:"60.0%"},
+  ];
+  const units=numbersOnly(report).plain;
+  assert.match(units,/1 percentage point below/);
+  assert.match(units,/1 fewer putt per round/);
+  assert.match(units,/1 cm closer/);
+  assert.match(units,/30 cm more in putts per round/);
+  assert.match(units,/Scrambling[^]*matched the field average/);
+});
+
+test("stat ties are based on the full board before rounding; unavailable data is not zero", () => {
+  const feed=fixture(1);
+  feed.tours[0].stats={
+    puttsPerRound:[{player_ref:ref,putts_per_round:26.04,tourAverage:26.01},{player_ref:other,putts_per_round:26.04}],
+    drivingAccuracy:[{player_ref:ref,fir_percent:0,tourAverage:0},{player_ref:other,fir_percent:0.01}],
+  };
+  const report=weekly.weeklyPlayerReport(weekly.buildWeeklySnapshot(feed,now,options),ref);
+  const tied=numbersOnly(report).plain;
+  assert.match(tied,/You: 26.0\nField average: 26.0\nYou matched the field average\.\nYour rank: Tied 1st of 2/);
+  assert.match(tied,/You: 0.0%\nField average: 0.0%\nYou matched the field average\.\nYour rank: 2nd of 2/);
+  report.stats=[
+    {key:"puttsPerRound",label:"Putts per round",value:"0.0",position:3},
+    {key:"girProx",label:"GIR proximity",value:"0 cm",sample:17},
+    {key:"sandSave",label:"Sand saves",value:"0.0%",field:"0.0%",position:11234,tied:true,sample:24567},
+    {label:"Invalid",value:"NaN",field:"100%"},
+    {label:"Missing",value:undefined,position:1},
+  ];
+  const partial=numbersOnly(report);
+  assert.match(partial.plain,/You: 0\.0\nYour rank: 3rd\n/);
+  assert.match(partial.plain,/You: 0 cm/);
+  assert.match(partial.visible,/Your rank Tied 11234th of 24567/);
+  assert.equal(partial.plain.match(/Your rank/g).length,2);
+  assert.equal(partial.plain.match(/Field average/g).length,1);
+  assert.doesNotMatch(partial.plain,/Invalid|Missing|of 17|1st/);
+});
+
+test("one round, even par, unequal samples and short cards; inconsistent categories are never summarised", () => {
+  const snap=weekly.buildWeeklySnapshot(fixture(1),now,options);
+  const show=()=>numbersOnly(weekly.weeklyPlayerReport(snap,ref)).plain;
+  assert.match(show(),/Gross: Average E +Best E\nBased on 1 counting round for nett and gross\./);
+  const card=snap.cards[0];
+  card.holes=card.holes.slice(0,9);
+  card.bands=[0,0,9,0,0];
+  card.gross=36;
+  card.nett=27;
+  card.nettToPar=-9;
+  assert.match(show(),/100% par or better\n9 of 9 holes/);
+  snap.cards.push({...card,tournament:summer.CGL_SUMMER_SWING_BONUS_ID,round:null,grossToPar:null});
+  assert.match(show(),/Based on 2 counting rounds for nett and 1 counting round for gross/);
+  assert.match(show(),/9 of 9 holes/);
+  for (const bad of [[0,1,8,0,0],[0,0,8,0,0],[0,0,0,0,0]]) {
+    card.bands=bad;
+    assert.doesNotMatch(show(),/How you scored|par or better/);
+  }
+  card.bands=[0,0,9,0,0];
+  card.holes=undefined;
+  assert.doesNotMatch(show(),/How you scored/);
 });
 
 test("first edition does not fabricate history; comparisons and new observations require an adjacent snapshot", () => {

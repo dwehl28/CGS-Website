@@ -75,7 +75,7 @@ export type WeeklyCard = {
   handicapIndex?: number | null; playingHandicap?: number | null;
 };
 type Course = { tournament: string; course: string; round: number; bonus?: boolean; from: string; to: string; closesAt?: string | null; availability: "Available" | "Upcoming" | "Closed"; };
-type WeeklyStat = { key?: string; label: string; value: string; scope?: string; field?: string; position?: number; sample?: number; numeric?: number; unit?: string; precision?: number };
+type WeeklyStat = { key?: string; label: string; value: string; scope?: string; field?: string; position?: number; tied?: boolean; sample?: number; numeric?: number; unit?: string; precision?: number };
 type WeeklyPlayer = { ref: string; name: string; stats: WeeklyStat[]; active: string[]; review: string[] };
 type Standing = ReturnType<typeof officialLeaders>[number];
 type WeeklyEvent = { tournament: string; course: string; round: number | null; net: Standing[]; gross: Standing[]; prizes: CompetitionMetric[]; measures?: ReturnType<typeof buildSgtStatCategories> };
@@ -103,6 +103,29 @@ const understoodStats = [
 
 const validHandicap = (value: number | null) => value !== null && value >= -20 && value <= 54 ? value : null;
 export const weeklyCardKey = (card: Pick<WeeklyCard, "cardRef" | "player" | "tournament">) => card.cardRef ? [card.player, card.tournament, card.cardRef].join(":") : null;
+
+function grossBands(holes: NonNullable<WeeklyCard["holes"]>) {
+  const bands: WeeklyCard["bands"] = [0,0,0,0,0];
+  for (const hole of holes) {
+    const delta = hole.gross - hole.par;
+    bands[delta <= -2 ? 0 : delta === -1 ? 1 : delta === 0 ? 2 : delta === 1 ? 3 : 4]++;
+  }
+  return bands;
+}
+
+function countingBands(cards: WeeklyCard[]) {
+  const totals: WeeklyCard["bands"] = [0,0,0,0,0];
+  for (const { holes, bands } of cards) {
+    // Older snapshots can lack hole detail. Never publish a partial distribution.
+    if (!holes?.length || new Set(holes.map(h => h.hole)).size !== holes.length ||
+        holes.some(h => !Number.isInteger(h.hole) || h.hole <= 0 || !Number.isInteger(h.par) || h.par <= 0 ||
+          !Number.isInteger(h.gross) || h.gross <= 0)) return null;
+    const recorded = grossBands(holes);
+    if (bands.length !== recorded.length || recorded.some((n, i) => n !== bands[i])) return null;
+    recorded.forEach((n, i) => { totals[i] += n; });
+  }
+  return cards.length ? totals : null;
+}
 
 function rankWeeklyEvent(cards: WeeklyCard[], roster: Map<string, WeeklyPlayer>, mode: "net" | "gross"): Standing[] {
   const toPar = (card: WeeklyCard) => (mode === "net" ? card.nettToPar : card.grossToPar) ?? 0;
@@ -184,11 +207,7 @@ export function buildWeeklySnapshot(
       const card = eligible[0], totals = summerVerifiedCard(card, expected);
       if (!totals) { record?.review.push(tournament); continue; }
       const { gross: grossScore, nett: nettScore, holes: counted, grossToPar, nettToPar } = totals;
-      const bands: WeeklyCard["bands"] = [0,0,0,0,0];
-      for (const hole of counted) {
-        const delta = hole.gross - hole.par;
-        bands[delta <= -2 ? 0 : delta === -1 ? 1 : delta === 0 ? 2 : delta === 1 ? 3 : 4]++;
-      }
+      const bands = grossBands(counted);
       const time = weeklyInstant(sgtFirst(card, ["completed_at", "completedAt", "played_at", "playedAt"]));
       roundCards.push({ cardRef: typeof card.card_ref === "string" && /^c_[A-Za-z0-9_-]{24}$/.test(card.card_ref) ? card.card_ref : null,
         player, tournament, course, round, completedAt: time, gross: grossScore, nett: nettScore,
@@ -212,12 +231,17 @@ export function buildWeeklySnapshot(
     const comparable = category.entries.every((entry) => entry.playerRef && counts.get(entry.playerRef) === 1);
     const averages = new Set(category.entries.map((entry) => entry.average).filter((n): n is number => n !== null));
     const field = averages.size === 1 ? [...averages][0] : undefined;
-    for (const entry of category.entries) {
+    // Compare unrounded SGT values in board order, before filtering to recipients.
+    let position = 0;
+    const board = category.entries;
+    for (const [index, entry] of board.entries()) {
+      if (board[index - 1]?.value !== entry.value) position = index + 1;
       if (!entry.playerRef || counts.get(entry.playerRef) !== 1 || !cards.some((card) => card.player === entry.playerRef)) continue;
+      const tied = board[index - 1]?.value === entry.value || board[index + 1]?.value === entry.value;
       roster.get(entry.playerRef)?.stats.push({ key: keys[0], label, value: formatSgtStatValue(entry.value, category), numeric: entry.value,
         unit: category.unit, precision: category.precision, scope: "SGT tour stats; may include bonus play",
         ...(field !== undefined && field >= 0 && (category.unit !== "%" || field <= 100) ? { field: formatSgtStatValue(field, category) } : {}),
-        ...(comparable ? { position: 1 + category.entries.findIndex((item) => item.value === entry.value), sample: category.entries.length } : {}) });
+        ...(comparable ? { position, tied, sample: category.entries.length } : {}) });
     }
   }
   const tourClose = weeklyInstant(extra?.closesAt);
@@ -283,27 +307,13 @@ export function weeklyPlayerReport(snapshot: WeeklySnapshot, ref: string, previo
     const prior = baseline?.[key].find((row) => row.playerRef === ref);
     return { current, move: current && prior ? prior.position - current.position : null };
   };
-  const bands = results.filter((row) => row.gross).reduce<number[]>((acc, { card }) =>
-    acc.map((value, index) => value + card.bands[index]), [0,0,0,0,0]);
-  const stats: (WeeklyStat & { change?: string })[] = [
-    ...(["net","gross"] as const).flatMap((mode) => {
-      const entry = series[mode];
-      if (!entry) return [];
-      const label = mode === "net" ? "nett" : "gross";
-      const count = entry.counting.length;
-      const average = Math.round(entry.total / count * 10) / 10;
-      const scope = count + " counting " + label + (count === 1 ? " round" : " rounds");
-      return [
-        { label: "Average " + label, value: formatSgtToPar(average), scope: "To par | " + scope },
-        { label: "Best " + label, value: formatSgtToPar(entry.counting[0].value), scope: "To par | " + scope },
-      ];
-    }),
-    ...player.stats.map((stat) => {
-      const prior = stat.key && baseline?.players.find((row) => row.ref === ref)?.stats.find((item) => item.key === stat.key);
-      const change = prior && stat.scope === prior.scope && stat.value !== prior.value ? "Last issue: " + prior.value : undefined;
-      return { ...stat, scope: stat.scope ?? "SGT tour stats", change };
-    }),
-  ];
+  const bands = countingBands(results.filter((row) => row.gross).map(({ card }) => card));
+  const priorStats = baseline?.players.find((row) => row.ref === ref)?.stats;
+  const stats = player.stats.map((stat) => {
+    const prior = stat.key && priorStats?.find((item) => item.key === stat.key);
+    const change = prior && stat.scope === prior.scope && stat.value !== prior.value ? "Last issue: " + prior.value : undefined;
+    return { ...stat, scope: stat.scope ?? "SGT tour stats", change };
+  });
   const courses = snapshot.courses.map((course) => {
     const card = personal.find((entry) => entry.tournament === course.tournament);
     const status = player.review.includes(course.tournament) ? "Under review" : card ? "Completed" :

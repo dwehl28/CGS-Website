@@ -2,6 +2,7 @@ import { formatSgtToPar } from "./cgl-sgt-live";
 import { isCglSetupId } from "./cgl-round-email";
 import { SUMMER_COUNTING_ROUNDS } from "./cgl-summer-series";
 import { weeklyDay, weeklyOrdinal, weeklyTimestamp, type WeeklyCard, type WeeklyPlayerReport } from "./cgl-weekly";
+import { weeklyNumbers, weeklyNumbersText } from "./cgl-weekly-numbers";
 import { CGL_SUMMER_SWING_STANDINGS, CGL_SUMMER_SWING_HOSTS, CGL_SUMMER_SWING_TOUR_ID } from "./cgl-summer-swing";
 import { siteConfig } from "./site-content";
 
@@ -20,12 +21,10 @@ const shortDay = (iso: string) => shortDate.format(Date.parse(iso + "T12:00:00+1
 const lineBreak = " | ";
 const signupHelp = "mailto:" + siteConfig.email + "?subject=CGL%20Weekly%20email%20preferences";
 const textLines = (items: (string | undefined | false | null)[]) => items.filter((item) => typeof item === "string").join("\n");
-const number = (value: number) => value.toLocaleString("en-AU", { maximumFractionDigits: 1 });
 const labelCard = (card: WeeklyCard) => card.round === null ? "Round 7 (bonus)" : "Round " + card.round;
 const modes = ["net", "gross"] as const;
 type Mode = typeof modes[number];
 const modeName = { net: "Nett", gross: "Gross" };
-const scoringLabels = ["Eagle or better", "Birdies", "Pars", "Bogeys", "Double or worse"];
 
 export const CGL_WEEKLY_DEFAULT_BRAND = {
   title: "Crossodog Golf League", shortTitle: "CGL", partner: "", ink: "#0b1d38", accent: "#c4ec53", paper: "#eff2f5", tint: "#e8edf3",
@@ -36,7 +35,7 @@ export const CGL_WEEKLY_SUMMER_BRAND = {
 };
 
 export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, providerTest = false, redactSetup = false, brand = CGL_WEEKLY_SUMMER_BRAND } = {}) {
-  const { snapshot: s, player, completed, needed, courses, results, series, newCards, stats, bands, spotlight, verified } = report;
+  const { snapshot: s, player, completed, needed, courses, results, series, newCards, spotlight, verified } = report;
   const show = (key: typeof s.options.hidden[number]) => !s.options.hidden.includes(key);
   const week = String(s.issue.week).padStart(2, "0");
   const period = shortDay(s.issue.start) + " to " + weeklyDay(s.issue.end);
@@ -145,11 +144,7 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
     card.playingHandicap != null ? "Playing handicap " + card.playingHandicap : card.handicapIndex != null ? "SGT index " + card.handicapIndex : "",
   ].filter(Boolean).join(lineBreak);
   const status = (result: typeof results[number], mode: Mode) => result[mode] ? "Counts" : "Dropped";
-  const statsMeta = (stat: typeof stats[number]) => [stat.scope, stat.field && "Field avg " + stat.field,
-    stat.position && stat.sample && weeklyOrdinal(stat.position) + " of " + stat.sample + " on SGT stat board", stat.change].filter(Boolean).join(lineBreak);
-  const totalHoles = bands.reduce((sum, count) => sum + count, 0);
-  const split = totalHoles ? "Counting gross rounds: " + bands.map((value, index) => scoringLabels[index] + " " + value).join(lineBreak) +
-    " | " + number(100 * (bands[0] + bands[1] + bands[2]) / totalHoles) + "% par or better" : "";
+  const numbers = show("performance") ? weeklyNumbers(report) : null;
   const next = completed === courses.length ? "All seven courses complete. Your best four results count." : report.next;
 
   const text = textLines([
@@ -165,7 +160,7 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
     "YOUR PLAYER DETAILS", ...credentials.map(([label,value]) => label + ": " + value),
     !setup && setupNote,
     verified?.handicapAt && handicap && "CGL handicap checked " + weeklyTimestamp(verified.handicapAt), "Player profile: " + profile, "",
-    ...(show("performance") && stats.length ? ["YOUR GAME IN NUMBERS", ...stats.map((stat) => stat.label + ": " + stat.value + " | " + statsMeta(stat)), split, ""] : []),
+    numbers && weeklyNumbersText(numbers),
     ...(show("prizes") ? ["THE PERSONAL PRIZE RACE", prizeNote,
       ...prizeText.map((prize) => [prize.title, prize.award, prize.detail, prize.leader, prize.top].filter(Boolean).join(lineBreak)), ""] : []),
     ...(show("league") ? ["AROUND THE LEAGUE", news, s.options.announcement, standingsRule,
@@ -196,7 +191,7 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
     const entry = series[mode];
     return `<td width="50%" style="vertical-align:top;padding:5px 4px 9px 0">
       ${cap("Overall " + modeName[mode],brand.accent)}
-      <strong class="place" style="display:block;font-size:32px;line-height:1.25;color:#fff">${e(place(mode))}</strong>
+      <strong class="place" style="display:block;font-size:${entry ? 32 : 23}px;line-height:1.25;color:#fff">${e(place(mode))}</strong>
       ${entry ? '<strong style="font-size:19px;color:' + brand.accent + '">' + (entry.total === 0 ? "Even par" : e(total(mode)) + " to par") + '</strong>' : ""}
     </td>`;
   })));
@@ -213,8 +208,6 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
       ...modes.map((mode) => resultCell(result,mode)),
     )).join(""), false) : "";
   const venues = CGL_SUMMER_SWING_HOSTS.map((host) => row(cell(link(host.name,host.url)),cell(e(host.place) + (host.address ? "<br>" + note(host.address) : "")))).join("");
-  const bandColours = ["#92b97d","#bcdb94","#f5efd7","#ebc650","#c1936a"];
-  const statsBar = totalHoles ? table(row(...bands.flatMap((value,index) => value ? [`<td height="9" width="${Math.round(100 * value / totalHoles)}%" bgcolor="${bandColours[index]}" style="font-size:0;line-height:0">&nbsp;</td>`] : []))) : "";
   const html = `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${e(subject)}</title>
 <style>@media screen and (max-width:480px){.pad{padding-left:14px!important;padding-right:14px!important}.mast{font-size:37px!important}.place{font-size:23px!important}}</style></head>
 <body style="margin:0;background:${brand.paper};font:15px/1.48 ${font};color:#192f25">
@@ -233,10 +226,7 @@ ${section("Summer Swing results","Your best four",p(selectionRule) + p(selection
 ${section("The sim-ready strip","Your player details",table(credentials.map(([label,value]) => row(cell(e(label)),cell(`<strong style="font-size:${label === "GSPro connection number" ? 20 : 15}px;overflow-wrap:anywhere">${e(value)}</strong>`,false,"right"))).join("")) +
   (setup ? "" : p(setupNote)) +
   (verified?.handicapAt && handicap ? note("CGL handicap checked " + weeklyTimestamp(verified.handicapAt)) : "") + button("Explore your player profile",profile), "paper")}
-${show("performance") && stats.length ? section("The numbers lab","Your game in numbers",table(stats.map((stat) => row(
-  '<td style="vertical-align:top;padding:7px 2px;border-bottom:1px solid #507363"><strong>' + e(stat.label) + '</strong><br>' + note(statsMeta(stat)) + '</td>',
-  '<td align="right" style="padding:7px 2px;border-bottom:1px solid #507363;color:' + brand.accent + ';font-size:21px;font-weight:bold">' + e(stat.value) + '</td>'
-)).join("")) + (statsBar ? p(split) + statsBar : ""), "dark") : ""}
+${numbers ? section("The numbers lab","Your game in numbers",numbersHtml(numbers, brand), "dark") : ""}
 ${show("prizes") ? section("The hardware","The personal prize race",note(prizeNote) + table(prizeText.map((prize) =>
   row(cell(`<strong>${e(prize.title)}</strong><br>${note(prize.award)}${[prize.detail, prize.leader, prize.top].filter(Boolean).map((value) => "<br>" + e(value)).join("")}`))).join(""))) : ""}
 ${show("league") ? section("The wire","Around the league",p(news) + (s.options.announcement ? p(s.options.announcement) : "") +
@@ -260,4 +250,54 @@ ${section("The finish line","Your next move",p(next) + '<strong style="font-size
 <br>${link("Contact CGL","mailto:" + siteConfig.email)} &middot; ${link("Email preferences or opt-out",signupHelp)}</td></tr>
 </table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
   return { subject, preheader, html, text };
+}
+
+function numbersHtml(data: ReturnType<typeof weeklyNumbers>, { ink, tint, accent }: typeof CGL_WEEKLY_DEFAULT_BRAND) {
+  const { scores, comparisons, scoring } = data;
+  const heading = (title: string) =>
+    `<h3 style="margin:22px 0 10px;color:${accent};font:bold 21px/1.25 ${font}">${title}</h3>`;
+  const copy = (text: string) => `<p style="margin:8px 0 0;font:16px/1.45 ${font}">${e(text).replace(/(\d) (cm|m)\b/g, "$1&nbsp;$2")}</p>`;
+  const panel = (body: string) => `<table role="presentation" ${attrs}><tr><td bgcolor="#ffffff" style="padding:14px;color:${ink};font:16px/1.45 ${font}">${body}</td></tr></table>`;
+  const rule = "border-bottom:1px solid #d4e1d4";
+  const scoreTable = scores.length ? heading("Scores to par") + panel(
+    `<table ${attrs} style="color:${ink};font:16px/1.4 ${font}"><thead><tr>
+      ${["Score","Average","Best"].map((label,i) => `<th scope="col" width="${i === 1 ? 38 : 31}%" align="${i ? "right" : "left"}" style="padding:0 0 7px;font-size:15px;${rule}">${label}</th>`).join("")}
+    </tr></thead><tbody>${scores.map(score => `<tr>
+      <th scope="row" align="left" style="padding:8px 0;${rule}">${score.label}</th>
+      ${[score.average,score.best].map(n => `<td align="right" style="padding:8px 0;font-size:22px;font-weight:bold;${rule}">${e(n)}</td>`).join("")}
+    </tr>`).join("")}</tbody></table>` + copy(data.basis) + copy(data.definition)
+  ) : copy(data.empty);
+
+  const valueCell = (label: string, value: string, primary: boolean) =>
+    `<td width="50%" align="${primary ? "left" : "right"}" style="vertical-align:top;color:${ink};font:15px/1.4 ${font}">
+      ${label}<br><strong style="font-size:${primary ? 27 : 22}px;line-height:34px;white-space:nowrap">${e(value).replace(" ", "&nbsp;")}</strong>
+    </td>`;
+  const comparisonPanels = comparisons.length ? heading("How you compare") + copy(data.scope) +
+    comparisons.map(stat => `<table role="presentation" ${attrs}><tr><td style="padding-top:14px">
+      ${panel(`<h4 style="margin:0 0 10px;color:${ink};font:bold 19px/1.3 ${font}">${e(stat.title)}</h4>
+        <table role="presentation" ${attrs}><tr>${valueCell("You",stat.value,true)}${stat.field ? valueCell("Field average",stat.field,false) : ""}</tr></table>` +
+        (stat.meaning ? copy(stat.meaning) : "") + (stat.explanation ? copy(stat.explanation) : "") +
+        (stat.change ? copy(stat.change) : ""))}
+      ${stat.rank ? `<table role="presentation" ${attrs} bgcolor="${tint}" style="color:${ink};font:16px/1.4 ${font}"><tr>
+        <td style="padding:9px 0 9px 14px;white-space:nowrap">Your rank</td>
+        <td align="right" style="padding:9px 14px 9px 8px;font-size:17px"><strong>${e(stat.rank)}</strong></td>
+      </tr></table>` : ""}
+    </td></tr></table>`).join("") : "";
+
+  const holeTable = scoring ? heading("How you scored") + panel(
+    `<strong style="font-size:25px;line-height:1.25">${e(scoring.headline)}</strong>` + copy(scoring.detail) +
+    `<table ${attrs} style="color:${ink};font:16px/1.4 ${font}"><thead><tr>
+      <th scope="col" align="left" style="padding:14px 0 5px;font-size:15px;${rule}">Result</th>
+      <th scope="col" align="right" style="padding:14px 0 5px;font-size:15px;${rule}">Holes</th>
+    </tr></thead><tbody>${scoring.rows.map(({ label, count, width }) => `<tr>
+      <th scope="row" align="left" style="padding:10px 10px 10px 0;font-weight:normal">${label}
+        <table role="presentation" ${attrs} aria-hidden="true"><tr><td height="5" style="font-size:0;line-height:0">&nbsp;</td></tr>
+        <tr><td bgcolor="${tint}" height="6" style="font-size:0;line-height:0">${width ?
+          `<table role="presentation" width="${width}%" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="${ink}" height="6" style="font-size:0;line-height:0">&nbsp;</td></tr></table>`
+          : "&nbsp;"}</td></tr></table>
+      </th>
+      <td align="right" style="vertical-align:top;padding-top:8px;font-size:19px;font-weight:bold">${count}</td>
+    </tr>`).join("")}</tbody></table>`
+  ) : "";
+  return scoreTable + comparisonPanels + holeTable;
 }
