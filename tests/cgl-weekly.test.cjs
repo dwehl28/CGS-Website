@@ -345,6 +345,29 @@ test("overall position uses total to par only; round count controls eligibility 
   assert.equal(metrics[1].leaders[1].detail,undefined);
 });
 
+test("guests see the private roster handle; only one matching active tour and club owner can see a GSPro number",()=>{
+  const guest={email:"guest@example.net",playerId:"531",name:"Guest_Golf"};
+  const row={user_name:guest.name,user_email:guest.email,user_id:531,user_active:1,user_game_id:"12345678901234567"};
+  const proof=(club,tour=[row])=>identityChecks.weeklyGuestSetupEvidence(tour,club,guest);
+  assert.equal(proof([{...row,user_email:"Guest@example.net"}]),row.user_game_id);
+  for(const mismatch of [{user_id:532},{user_email:"other@example.net"},{user_name:"Other"},{user_active:0},
+    {user_game_id:"12345678901234568"},{user_game_id:12345678901234567},{user_game_id:null}]){
+    assert.equal(proof([{...row,...mismatch}]),null);
+  }
+  assert.equal(proof([]),null);
+  assert.equal(proof([row,{...row,user_id:532}]),null);
+  assert.equal(proof([row],[row,{...row,user_id:532}]),null);
+  const snap=weekly.buildWeeklySnapshot(fixture(0),now,options);
+  const guestReport=weekly.weeklyPlayerReport(snap,other,null,{sgtUsername:guest.name,setupId:proof([row])});
+  const mail=template.renderCglWeekly(guestReport);
+  assert.match(mail.text,/SGT username: Guest_Golf/);
+  assert.match(mail.html,/SGT username[^]*?Guest_Golf/);
+  assert.ok(mail.text.includes(row.user_game_id)&&mail.html.includes(row.user_game_id));
+  const preview=template.renderCglWeekly(guestReport,{redactSetup:true});
+  assert.ok(![preview.text,preview.html,mail.preheader,mail.subject].some(part=>part.includes(row.user_game_id)));
+  assert.match(preview.text,/SGT username: Guest_Golf/);
+});
+
 test("setup ownership needs exact authorised evidence; no display-name or public profile ID fallback", () => {
   const proof={recipient:"player@example.net",rosterEmail:"Player@example.net",accountEmail:"player@example.net",confirmed:true,
     rosterId:"0123456789",memberId:"0123456789",auditedLink:false};

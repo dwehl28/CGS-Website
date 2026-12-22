@@ -258,6 +258,7 @@ export function buildWeeklySnapshot(
 }
 
 export type WeeklyPrivateDetails = {
+  sgtUsername?: string;
   name?: string; setupId?: string; handicap?: string; handicapStatus?: string; handicapLabel?: string; handicapAt?: string;
   tourCustomHandicap?: number; tourHandicapIndex?: number; venue?: string;
 };

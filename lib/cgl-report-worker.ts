@@ -1,5 +1,5 @@
 
-import { checkPeriod, revision, type Candidate, type Outcome } from "./cgl-performance-queue";
+import { checkPeriod, notificationTime, revision, type Candidate, type Outcome } from "./cgl-performance-queue";
 import type { RoundReport } from "./cgl-performance";
 
 export type Job={
@@ -13,14 +13,14 @@ export type Store={
   insert(rows:Partial<Job>[]):Promise<void>;
   change(job:JobHeader,patch:Partial<Job>):Promise<Job|null>;
 };
-export type Permission={hash:string;email:string; entered:string;consent:string};
+export type Permission={hash:string;email:string; entered:string;consent:string;username?:string};
 const key=(tour:string,ref:string,round:string)=>[tour,ref,round].join("/");
 const identity=(c:Candidate)=>key(c.report.parts[0].tour,c.report.parts[0].ref,c.logical);
 
 export async function runReports(input:{
   now:number; starts:Map<string,string>; sources:Candidate[]; store:Store;
   permission:(c:Candidate)=>Promise<Permission|string>;
-  dispatch:(job:Job,address:string)=>Promise<Outcome>;
+  dispatch:(job:Job,address:string,username?:string)=>Promise<Outcome>;
   current:(c:Candidate)=>Promise<Candidate|null>;
   budget?:number;
 }) {
@@ -35,7 +35,7 @@ export async function runReports(input:{
     if(!c || originals.has(k))continue;
     const {tour,ref}=c.report.parts[0], start=starts.get(tour);
     if(!start)continue;
-    const baseline=c.report.parts.some(p=>p.played && Date.parse(p.played)<Date.parse(start));
+    const baseline=c.report.parts.some(p=>Date.parse(notificationTime(p)??"")<Date.parse(start));
     fresh.push({tour,player_ref:ref,logical_round:c.logical,payload:c.report,revision:revision(c.report),
       state:baseline?"baseline":"ready",reason:baseline?"Already played before activation":null,due:at});
   }
@@ -63,7 +63,7 @@ export async function runReports(input:{
       else await store.change(j,{due:new Date(now+600_000).toISOString()});
     };
     if(!c){await hold("Missing, incomplete or conflicting card");continue;}
-    if(!c.report.parts.every(p=>p.played&&p.card)){await hold("Verify card and play time");continue;}
+    if(!c.report.parts.every(p=>notificationTime(p)&&p.card)){await hold("Verify card and completion");continue;}
     const access=await input.permission(c);
     if(typeof access==="string"){await hold(access);continue;}
     const issue=checkPeriod(c.report.parts,starts.get(j.tour)!,access.entered,access.consent,now,!!j.authorised_by && j.backfill===true);
@@ -84,11 +84,12 @@ export async function runReports(input:{
       continue;
     }
     if(!live || revision(live.report)!==claim.revision || !check || typeof check==="string" ||
-      check.hash!==access.hash || check.consent!==access.consent || check.entered!==access.entered){
+      check.hash!==access.hash || check.consent!==access.consent || check.entered!==access.entered ||
+      checkPeriod(live.report.parts,starts.get(j.tour)!,check.entered,check.consent,now,!!j.authorised_by && j.backfill===true)){
       await store.change(claim,{state:"held",reason:"Source or consent changed during dispatch"});continue;
     }
     let outcome:Outcome;
-    try {outcome=await input.dispatch(claim,check.email);}
+    try {outcome=await input.dispatch(claim,check.email,check.username);}
     catch {outcome={state:"unknown",reason:"Check provider before retry"};}
     await store.change(claim,outcome);
     if(outcome.state==="accepted"||outcome.state==="unknown")counts[outcome.state]++;

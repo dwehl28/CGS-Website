@@ -85,6 +85,49 @@ test("no browser, two workers, restart, repeated import, changed revision and ne
  assert.equal(inbox.length,2);assert.equal(records.get(id).reason,"Correction required");
  assert.equal(records.get(id).payload.parts[0].holes[0].net,7);
 });
+test("Summer Swing completion without a finish timestamp uses the exact completed card, not a sync or a partial round",async()=>{
+ const event=structuredClone(events[2]), raw=event.scorecards[0];
+ delete raw.completed_at;
+ const key=[raw.player_ref,id,raw.card_ref].join(":");
+ const detect=(time=at)=>candidates([event],[],at,{[key]:time}).filter(c=>c.report.parts[0].ref===raw.player_ref);
+ const last=raw.holes.pop();
+ assert.equal(detect().length,0);
+ raw.holes.push(last);
+ const [complete]=detect();
+ const part=complete.report.parts[0];
+ assert.equal(part.played,null);
+ assert.equal(part.completionObservedAt,at);
+ assert.equal(checkPeriod([part],start,start,start,now),null);
+ assert.equal(checkPeriod([{...part,tour}],start,start,start,now),"Verify card and completion");
+ const before=worker();
+ await runReports({...before.options,sources:detect("2026-12-06T00:00:00Z")});
+ assert.equal(before.records.get(id).state,"baseline");
+ const {options,records,inbox}=worker();
+ await runReports({...options,sources:detect("2026-12-20T00:00:00Z")});
+ assert.equal(records.get(id).state,"held");
+ assert.equal(inbox.length,0);
+ await runReports({...options,sources:[complete]});
+ await runReports({...options,sources:[complete]});
+ assert.equal(inbox.length,1);
+ assert.equal(records.get(id).state,"accepted");
+});
+
+test("one-off report matches the approved player, card, totals and completed registration only",()=>{
+ const {trialMessage}=load("lib/cgl-report-trial");
+ const card=sample.report.parts[0];
+ const grant={playerRef:card.ref,username:card.name,cardRef:card.card,event:id,gross:93,nett:80};
+ const event={...events[2],registrations:[{player_ref:card.ref,status:"Completed"}]};
+ const check=(changes={},source=event)=>trialMessage({...grant,...changes},card.ref,card.name,{events:[source],roundList:[sample]},now);
+ const msg=check();
+ assert.ok(msg.text.includes("SGT username: "+card.name));
+ assert.match(msg.html,/One-off report/);
+ assert.doesNotMatch(msg.text,/Manage round reports/);
+ for(const different of [{playerRef:ref(1)},{username:"Not me"},{cardRef:"c_"+"z".repeat(24)},{gross:80},{nett:93},{event:"1"}])
+   assert.equal(check(different),null);
+ assert.equal(check({},{...event,registrations:[]}),null);
+ assert.equal(check({},{...event,score_check:{state:"failed",fetched:at}}),null);
+});
+
 test("post-acceptance timeout cannot auto-retry; explicit rate limit backs off",async()=>{
  const {options,records,inbox}=worker();
  options.dispatch=async j=>submitReport(j.id,1,{},"mock",async()=>{inbox.push("accepted");throw Error("lost response");});

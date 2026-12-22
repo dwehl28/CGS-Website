@@ -8,6 +8,7 @@ export type Hole = {hole:number; gross:number; net:number; par:number};
 export type Card = {
   ref:string; card:string; name:string; event:string; course:string; tour:string; round:number;
   holes:Hole[]; played:string|null; handicap:number|null;
+  completionObservedAt?:string;
 };
 
 export function feedStatus(events:SgtRow[], now:number, cadence:number, current:boolean) {

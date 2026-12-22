@@ -5,7 +5,7 @@ import { formatSgtToPar, sgtProfileHref } from "./cgl-sgt-live";
 const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 const stamp=(at:string)=>new Date(at).toLocaleString("en-AU",{timeZone:"Australia/Brisbane",dateStyle:"medium",timeStyle:"short"})+" AEST";
 
-export function renderRoundReport(report:RoundReport, preferences:string, origin="https://crossodoggolf.com", kind="original") {
+export function renderRoundReport(report:RoundReport, preferences:string|null, origin="https://crossodoggolf.com", kind="original", sgtUsername?:string) {
   const {parts,course,total,front,back,insights}=report;
   const nett=`${total.net} (${formatSgtToPar(total.nettToPar)})`;
   const gross=`${total.gross} (${formatSgtToPar(total.grossToPar)})`;
@@ -14,9 +14,11 @@ export function renderRoundReport(report:RoundReport, preferences:string, origin
   const intro=`Hi ${report.player}, here’s how you went.`;
   const status=`Provisional · ${stamp(report.at)}. Awards and credits subject to review.`;
   const links=[...parts.map((part,i)=>[parts.length===1?"View scorecard":`View card ${i+1}`,origin+cardLink(part)]),
-    ["Performance centre",origin+sgtProfileHref(parts[0].ref)],["Manage round reports",preferences],["Get help",origin+"/contact"]];
+    ["Performance centre",origin+sgtProfileHref(parts[0].ref)],...(preferences?[["Manage round reports",preferences]]:[]),["Get help",origin+"/contact"]];
   const splits=[["Nine","Par","Gross","Nett"],...[front,back,total].map((r,i)=>[i===2?"Total":parts.length===2?["A","B"][i]:["Out","In"][i],String(r.par),String(r.gross),String(r.net)])];
   const times=parts.flatMap(c=>[c.played?`${c.course} · ${stamp(c.played)}`:"",c.handicap!==null?`Playing handicap: ${c.handicap}`:""].filter(Boolean));
+  if (sgtUsername) times.unshift("SGT username: "+sgtUsername);
+  if (!preferences) times.push("One-off report requested for this scorecard. No subscription was created.");
   const text=[title,report.competition,report.label,course,intro,...times,`Nett ${nett} | Gross ${gross} | Par ${total.par}`,
     ...splits.map(s=>s.join(" / ")),...insights,status,...links.map(l=>l.join(": "))].join("\n\n");
   const html=`<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>

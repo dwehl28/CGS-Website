@@ -60,10 +60,10 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
   const profile = site + "/cgl/players/sgt/" + encodeURIComponent(player.ref);
   const setup = !redactSetup && isCglSetupId(verified?.setupId) ? verified.setupId : null;
   const setupNote = redactSetup ? "GSPro connection number is hidden in this review copy." :
-    "GSPro connection number not verified for this email. Contact CGL if you need help connecting.";
+    "We couldn't verify your connection number for this email. In SGT, open My Profile > Connect to GSPro.";
   const handicap = verified?.handicap ? verified.handicap + " (" + (verified.handicapStatus ?? "unverified") + ")" : null;
   const credentials = [
-    ["SGT username", player.name],
+    ["SGT username", verified?.sgtUsername || player.name],
     ["GSPro connection number", setup],
     [verified?.handicapLabel ?? "CGL handicap", handicap],
     ["SGT tour custom handicap", verified?.tourCustomHandicap != null ? String(verified.tourCustomHandicap) : null],

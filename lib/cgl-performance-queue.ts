@@ -1,7 +1,7 @@
 
 import { createHash,createHmac,timingSafeEqual } from "node:crypto";
 import { type Card, eventCards, roundReport, seriesCards, type RoundReport } from "./cgl-performance";
-import { CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_NAME, cglBrisbaneDay, cglSgtEventIsCurrent } from "./cgl-summer-swing";
+import { CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_NAME, CGL_SUMMER_SWING_TOUR_ID, cglBrisbaneDay, cglSgtEventIsCurrent } from "./cgl-summer-swing";
 import { CGL_CHAMPIONSHIP_SGT_TOUR, CGL_QUALIFIER_SGT_TOUR } from "./cgl-season-one";
 import { sgtRow, type SgtRow } from "./cgl-sgt-live";
 
@@ -25,10 +25,24 @@ export function revision(report:RoundReport) {
     p.holes.map(h=>[h.hole,h.par,h.gross,h.net])]))).digest("hex");
 }
 export type Candidate={logical:string;report:RoundReport; week?:SgtRow};
-export function candidates(events:SgtRow[],weeks:SgtRow[],at:string) {
+// A validated Summer Swing card can be notified when first completed. This
+// timestamp is never a play time, nor evidence of championship eligibility.
+export function notificationTime(card:Card) {
+  if (card.played) return card.played;
+  if (card.tour!==CGL_SUMMER_SWING_TOUR_ID || !CGL_SUMMER_SWING_ROUND_IDS.includes(card.event) ||
+      card.holes.length!==18 || card.holes.some((hole,index)=>hole.hole!==index+1) ||
+      !card.completionObservedAt || !Number.isFinite(Date.parse(card.completionObservedAt))) return null;
+  return card.completionObservedAt;
+}
+
+export function candidates(events:SgtRow[],weeks:SgtRow[],at:string,observations:SgtRow={}) {
   const series=seriesCards(events);
   const output:Candidate[]=[];
   for(const card of series) {
+    const observed=observations[[card.ref,card.event,card.card].join(":")];
+    if(typeof observed==="string" && /(Z|[+-]\d\d:\d\d)$/.test(observed) && Date.parse(observed)<=Date.parse(at)) {
+      card.completionObservedAt=new Date(observed).toISOString();
+    }
     const played=new Set(series.filter(c=>c.ref===card.ref).map(c=>c.event));
     const courses=events.filter(e=>CGL_SUMMER_SWING_ROUND_IDS.includes(String(e.sgt_tournament_id)) &&
       String(e.sgt_tour_id)===card.tour && !played.has(String(e.sgt_tournament_id)) && cglSgtEventIsCurrent(e,cglBrisbaneDay(Date.parse(at))));
@@ -65,8 +79,9 @@ export function checkPeriod(parts:Card[],start:string,entered:string,consent:str
   const cutoff=Date.parse(start), entry=Date.parse(entered), opted=Date.parse(consent);
   if(![cutoff,entry,opted].every(Number.isFinite))return "Missing entry or consent";
   for(const c of parts) {
-    if(!/^c_[\w-]{24}$/.test(c.card)||!c.played||!(Date.parse(c.played)<=now))return "Verify card and play time";
-    const time=Date.parse(c.played);
+    const observed=notificationTime(c);
+    if(!/^c_[\w-]{24}$/.test(c.card)||!observed||!(Date.parse(observed)<=now))return "Verify card and completion";
+    const time=Date.parse(observed);
     if(time<entry)return "Played before entry";
     if(!backfill && (time<cutoff || time<opted))return "Before reporting period";
   }

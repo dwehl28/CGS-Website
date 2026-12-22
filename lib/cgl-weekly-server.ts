@@ -8,7 +8,7 @@ import { getSgtPublicEventStats } from "./cgl-sgt-event-stats-server";
 import { CGL_SUMMER_SWING_CLUB, CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_HOSTS, CGL_SUMMER_SWING_TOUR_ID } from "./cgl-summer-swing";
 import { isCglReminderAddress } from "./cgl-round-email";
 import { sgtNumber, sgtProviderUserId, sgtRow, sgtRows } from "./cgl-sgt-live";
-import { weeklyEmail, weeklySetupEvidence, weeklySetupId } from "./cgl-weekly-identity";
+import { weeklyEmail, weeklyGuestSetupEvidence, weeklySetupEvidence, weeklySetupId } from "./cgl-weekly-identity";
 import { getCglRoundEmailConfig } from "./cgl-round-email-delivery";
 import { getSummerSwingRecapAudience } from "./cgl-summer-swing-email";
 import {
@@ -101,9 +101,9 @@ export async function getCglWeeklyEdition(options: WeeklyOptions, requested?: st
 
 type WeeklyContact = {
   ref: string; email: string; username: string; rosterEmail: string; setupId: string | null;
-  setupConflict: boolean; tourCustomHandicap?: number; tourHandicapIndex?: number;
+  setupConflict: boolean; guestSetupVerified: boolean; tourCustomHandicap?: number; tourHandicapIndex?: number;
 };
-type WeeklyPrivateResolution = { verified?: WeeklyPrivateDetails; suppress: boolean; issues: string[] };
+type WeeklyPrivateResolution = { verified?: WeeklyPrivateDetails; confirmedMember?: boolean; suppress: boolean; issues: string[] };
 
 const sourceHandicap = (value: unknown) => {
   const n = sgtNumber(value);
@@ -137,6 +137,7 @@ export async function getWeeklyContacts(): Promise<{ registered: number; contact
     const candidates = [...new Set([record, ...clubRows].map((row) => weeklySetupId(row.user_game_id)).filter((id): id is string => !!id))];
     const setupId = candidates.length === 1 ? candidates[0] : null;
     return [{ ref, email: player.email, username: player.name, rosterEmail: normalize(record.user_email), setupId,
+      guestSetupVerified: !!setupId && !club.error && weeklyGuestSetupEvidence(members,clubMembers,player) === setupId,
       setupConflict: candidates.length > 1 || !!(setupId && owners.get(setupId)?.size !== 1),
       tourCustomHandicap: sourceHandicap(record.custom_hcp), tourHandicapIndex: sourceHandicap(record.hcp_index) }];
   }) };
@@ -157,9 +158,14 @@ export async function weeklyPrivateDetails(contact: WeeklyContact): Promise<Week
   if (member?.sgt_verified_at && contact.setupId && weeklySetupId(member.sgt_id) && member.sgt_id !== contact.setupId) {
     return { suppress: true, issues: ["Conflicting setup numbers: verify the player in CGL Members before sending"] };
   }
-  const verified: WeeklyPrivateDetails = { tourCustomHandicap: contact.tourCustomHandicap, tourHandicapIndex: contact.tourHandicapIndex };
+  const verified: WeeklyPrivateDetails = { sgtUsername: contact.username, tourCustomHandicap: contact.tourCustomHandicap, tourHandicapIndex: contact.tourHandicapIndex };
   const issues: string[] = [];
-  if (!member?.account_id) return { suppress: false, verified, issues: ["No matching CGL account", "GSPro number needs verified ownership", "No confirmed preferred facility"] };
+  if (!member?.account_id) {
+    const consistent = !linked.length || (member && (!member.sgt_id || weeklySetupId(member.sgt_id) === contact.setupId));
+    if (consistent && contact.guestSetupVerified && contact.setupId) verified.setupId = contact.setupId;
+    else issues.push("GSPro number needs verified ownership");
+    return { suppress: false, verified, issues };
+  }
   const account = await Promise.race([client.auth.admin.getUserById(member.account_id), wait(3_000, null, { ref: false })]);
   const confirmed = !!account?.data.user?.email_confirmed_at && !account.error;
   if (!confirmed || normalize(account.data.user?.email) !== contact.email) {
@@ -186,7 +192,7 @@ export async function weeklyPrivateDetails(contact: WeeklyContact): Promise<Week
   verified.setupId = weeklySetupEvidence({ recipient: contact.email, rosterEmail: contact.rosterEmail, accountEmail: account.data.user?.email,
     confirmed, rosterId: contact.setupId, memberId: member.sgt_id, auditedLink }) ?? undefined;
   if (!verified.setupId) issues.push(contact.setupId ? "GSPro number needs verified ownership" : "GSPro number missing from source");
-  return { suppress: false, verified, issues };
+  return { suppress: false, verified, confirmedMember: !!member.sgt_verified_at && !!verified.setupId, issues };
 }
 
 export async function weeklyPreview(requested?: string, ref?: string) {
@@ -207,7 +213,7 @@ export async function weeklyPreview(requested?: string, ref?: string) {
   const contact = selected && audience?.contacts.find((item) => item.ref === selected.ref);
   const privateData = contact ? await weeklyPrivateDetails(contact).catch(() => ({ suppress: false, issues: ["Private account check unavailable"] } as WeeklyPrivateResolution)) : null;
   const details = privateData?.verified;
-  const safeDetails = details && { name: details.name, handicap: details.handicap, handicapStatus: details.handicapStatus,
+  const safeDetails = details && { name: details.name, sgtUsername: details.sgtUsername, handicap: details.handicap, handicapStatus: details.handicapStatus,
     handicapLabel: details.handicapLabel, handicapAt: details.handicapAt, venue: details.venue,
     tourCustomHandicap: details.tourCustomHandicap, tourHandicapIndex: details.tourHandicapIndex };
   const report = selected ? weeklyPlayerReport(archived ? snapshot : {...snapshot, options:settings.options}, selected.ref, previous, archived || privateData?.suppress ? undefined : safeDetails) : null;
