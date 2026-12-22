@@ -3,6 +3,7 @@ import { cglApiFailure,CglApiError,getCglMemberIdentity,readCglBody,verifyCglOri
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { checked,secret,entrant } from "@/lib/cgl-report-server";
 import { validGrant,recipientHash } from "@/lib/cgl-performance-queue";
+import { serviceAccess,serviceEnabled } from "@/lib/cgl-report-service";
 
 export async function POST(request:Request){
   try{
@@ -28,7 +29,7 @@ export async function POST(request:Request){
       }
       const history=checked(await client.from("cgl_round_reports").select("id,state,payload,kind,created_at").eq("player_ref",c.player_ref)
         .eq("tour",c.tour).eq("recipient_hash",c.recipient_hash).in("state",["accepted","delivered"]).order("created_at",{ascending:false}).limit(40));
-      result.push({id:c.id,tour:c.tour,enabled:!!c.opted_at&&!c.disabled_at,history});
+      result.push({id:c.id,tour:c.tour,enabled:!!serviceAccess(c,serviceEnabled(c.tour,process.env.CGL_REPORT_MODE)),history});
     }
     return Response.json({contacts:result},{headers:{"Cache-Control":"private, no-store"}});
   }catch(e){return cglApiFailure(e);}

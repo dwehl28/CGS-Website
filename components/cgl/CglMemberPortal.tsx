@@ -898,7 +898,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
       ) : null}
       {tab === "Overview" ? (
         <>
-          {session && process.env.NEXT_PUBLIC_CGL_REPORTS==="true" && <ReportHistory key={session.user.id} token={session.access_token}/>}
+          {session && (process.env.NEXT_PUBLIC_CGL_REPORTS==="true" || process.env.NEXT_PUBLIC_CGL_ROUND_SERVICE==="true") && <ReportHistory key={session.user.id} token={session.access_token}/>}
           <div className={s.miniStats}>
             {[
               [

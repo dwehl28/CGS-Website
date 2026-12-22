@@ -3,6 +3,7 @@ import { sgtCardRound, sgtPlayerName, sgtPlayerRef, sgtRows, sgtRow, formatSgtTo
 import { aggregateSummerSeries, summerVerifiedCard, SUMMER_COUNTING_ROUNDS } from "./cgl-summer-series";
 import { CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID, summerSwingCourses } from "./cgl-summer-swing";
 import { bestEightOfTen, type WeeklyPoints } from "./cgl-engine";
+import { roundCoach } from "./cgl-round-coach";
 
 export type Hole = {hole:number; gross:number; net:number; par:number};
 export type Card = {
@@ -122,6 +123,7 @@ export function roundReport(parts:Card[], field:Card[], competition:string, labe
     rival?`Rival watch: ${rival.name} shot ${totals(rival.holes).net} nett here. You matched on ${compareCards(card,rival,"net").filter(h=>h.a===h.b).length} holes.`:"",
     ...series, options.progress,options.courses?.length?`Still open: ${options.courses.join(", ")}.`:"", options.deadline,
   ].filter((s):s is string=>!!s);
-  return {parts,competition,label,at,total,front,back,insights,course:parts.map(c=>c.course).join(" / "),player:card.name};
+  const coaching=parts.length===1 ? roundCoach(card,peers) : null;
+  return {parts,competition,label,at,total,front,back,insights,coaching,course:parts.map(c=>c.course).join(" / "),player:card.name};
 }
 export type RoundReport=ReturnType<typeof roundReport>;

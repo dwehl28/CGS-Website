@@ -12,6 +12,7 @@ import { isCglReminderAddress } from "./cgl-round-email";
 import { candidates, grant, notificationTime, recipientHash, submitReport, type Candidate } from "./cgl-performance-queue";
 import { renderRoundReport } from "./cgl-performance-email";
 import { runReports, type Store, type JobHeader } from "./cgl-report-worker";
+import { matchesClubOwner, serviceEnabled, serviceEntry, serviceAccess } from "./cgl-report-service";
 
 export const secret=()=>process.env.CGL_REPORT_SECRET?.trim()||"";
 export const tours=[summer,CGL_CHAMPIONSHIP_SGT_TOUR,CGL_QUALIFIER_SGT_TOUR];
@@ -50,7 +51,7 @@ export async function reportFeed() {
   return {roundList,events};
 }
 const norm=(value:unknown)=>String(value??"").trim().toLowerCase();
-const toRef=(id:string)=>sgtPublicIdentity(process.env.CGL_SGT_PROFILE_SECRET||process.env.CGL_SGT_SYNC_SECRET||process.env.SUPABASE_SERVICE_ROLE_KEY,club)(id);
+const toRef=(id:string,kind:"card"|"player"="player")=>sgtPublicIdentity(process.env.CGL_SGT_PROFILE_SECRET||process.env.CGL_SGT_SYNC_SECRET||process.env.SUPABASE_SERVICE_ROLE_KEY,club)(id,kind);
 
 export async function entrant(tour:string,ref:string) {
   if(!tours.includes(tour)||!/^p_[\w-]{24}$/.test(ref))return null;
@@ -73,14 +74,18 @@ export async function entrant(tour:string,ref:string) {
 
 async function permission({report,week}:Candidate) {
   const {tour,ref}=report.parts[0];
-  const contact=checked(await db().from("cgl_report_contacts").select("*").eq("tour",tour).eq("player_ref",ref).maybeSingle());
-  if(!contact?.opted_at||contact.disabled_at)return "Awaiting verified opt-in";
+  const service=!week && serviceEnabled(tour,process.env.CGL_REPORT_MODE);
+  const readContact=async()=>checked(await db().from("cgl_report_contacts").select("*").eq("tour",tour).eq("player_ref",ref).maybeSingle());
+  let contact=await readContact();
+  if(contact?.disabled_at)return "Reports disabled by player";
+  if(!service && !contact?.opted_at)return "Awaiting verified opt-in";
   const owner=await entrant(tour,ref);
-  if(!owner||owner.hash!==contact.recipient_hash||contact.member_id && owner.member?.id!==contact.member_id)return "Verify recipient or suppression";
+  if(!owner||contact && (owner.hash!==contact.recipient_hash||contact.member_id && owner.member?.id!==contact.member_id))return "Verify recipient or suppression";
   if(process.env.CGL_REPORT_MODE==="internal" && owner.email!==norm(process.env.CGL_REPORT_ALLOWLIST))return "Outside internal allowlist";
   if(checked(await db().from("cgl_report_suppressions").select("reason").eq("recipient_hash",owner.hash).maybeSingle()))return "Suppressed";
   const events=checked(await db().from("cgl_sgt_tournaments").select("sgt_tournament_id,registrations,scorecards,raw,start_date,end_date,synced_at")
     .eq("club_slug",club).eq("sgt_tour_id",tour).in("sgt_tournament_id",report.parts.map(c=>c.event)))??[];
+  let registration:string|null=null;
   for(const [i,c] of report.parts.entries()){
     const e=events.find(ev=>String(ev.sgt_tournament_id)===c.event);
     const fetched=Date.parse(e?.raw?.cgl_scores?.fetched);
@@ -90,6 +95,14 @@ async function permission({report,week}:Candidate) {
       cglBrisbaneDay(Date.parse(time))<e.start_date || cglBrisbaneDay(Date.parse(time))>e.end_date)return "Confirm event dates and score sync";
     const regs=sgtRows(e.registrations).filter(r=>sgtProviderUserId(r)===owner.id);
     if(regs.length!==1 || /withdraw|cancel|disqual|suspend|kicked|dispute|^dq$/i.test(String(regs[0].status)))return "Check event registration";
+    if(service){
+      registration=serviceEntry(c,e,owner,id=>toRef(id,"card"));
+      if(!registration || report.parts.length!==1)return "Check completed SGT entry and current scorecard";
+      const roster=checked(await db().from("cgl_sgt_connections").select("members").eq("club_slug",club).single());
+      const match=matchesClubOwner(roster?.members,owner);
+      if(match==="conflict" || match==="absent" && (!owner.member?.sgt_verified_at || !owner.member.sgt_id ||
+        String(regs[0].gameUserId)!==String(owner.member.sgt_id)))return "Confirm SGT contact";
+    }
     if(!week)continue;
     const raw=sgtRows(e.scorecards).find(r=>sgtProviderUserId(r)===owner.id && Number(r.round??1)===c.round);
     const config=sgtRow(sgtRow(week.config)[i?"course_b":"course_a"]);
@@ -104,11 +117,20 @@ async function permission({report,week}:Candidate) {
     const records=checked(await db().from("cgl_results").select("state,gross,net").eq("week_id",week.id).eq("member_id",owner.member.id));
     if(records?.some(r=>r.state!=="verified"||Number(r.net)!==report.total.net||Number(r.gross)!==report.total.gross))return "Review result revisions";
   }
-  return {hash:owner.hash,email:owner.email,username:owner.name,entered:contact.entered_at,consent:contact.opted_at};
+  if(!contact && service && registration){
+    checked(await db().from("cgl_report_contacts").upsert({tour,player_ref:ref,member_id:owner.member?.id??null,
+      entered_at:registration,verified_by:"sgt:completed-entry",recipient_hash:owner.hash,service_enabled:true},
+      {onConflict:"tour,player_ref",ignoreDuplicates:true}));
+    contact=await readContact();
+  }
+  const consent=serviceAccess(contact,service);
+  if(!contact || !consent || contact.recipient_hash!==owner.hash)return "Check report preference or recipient";
+  return {hash:owner.hash,email:owner.email,username:owner.name,entered:registration??contact.entered_at,consent};
 }
 
-export async function reportRun(){
-  const enabled=(process.env.CGL_REPORT_TOURS??"").split(",").filter(t=>tours.includes(t));
+export async function reportRun(checkOnly=false){
+  const mode=process.env.CGL_REPORT_MODE;
+  const enabled=(process.env.CGL_REPORT_TOURS??"").split(",").filter(t=>tours.includes(t) && (mode!=="summer_service" || serviceEnabled(t,mode)));
   if(!enabled.length || secret().length<32 || process.env.CGL_REPORT_CAPTURE!=="true")return {state:"disabled"};
   const {events,roundList}=await reportFeed();
   const at=new Date();
@@ -127,21 +149,32 @@ export async function reportRun(){
       {onConflict:"tour,bucket",ignoreDuplicates:true}));
   }
   const config=getCglRoundEmailConfig();
-  const deliver=process.env.VERCEL_ENV==="production" && ["internal","eligible"].includes(process.env.CGL_REPORT_MODE??"") &&
+  // Summer service uses Resend team suppressions as well as local blocks.
+  // Other delivery modes still require their signed webhook configuration.
+  const service=serviceEnabled(summer,mode) && process.env.CGL_REPORT_SUPPRESSIONS==="resend_team";
+  const deliver=process.env.VERCEL_ENV==="production" && (service || ["internal","eligible"].includes(mode??"") &&
+    process.env.CGL_REPORT_WEBHOOK_SECRET?.startsWith("whsec_")) &&
     process.env.CGL_REPORT_DELIVERY==="true" && Number.isFinite(liveFrom) && liveFrom<=+at &&
-    config.apiKey.startsWith("re_") && isCglReminderAddress(config.sender) && (!config.replyTo||isCglReminderAddress(config.replyTo)) &&
-    process.env.CGL_REPORT_WEBHOOK_SECRET?.startsWith("whsec_");
-  return runReports({now:+at,starts,sources:roundList,store:ledger,budget:deliver?6:0,permission,
+    config.apiKey.startsWith("re_") && isCglReminderAddress(config.sender) && (!config.replyTo||isCglReminderAddress(config.replyTo));
+  const counts=await runReports({now:+at,starts,sources:roundList,store:ledger,budget:deliver&&!checkOnly?3:0,permission,
     async current(c){
       const fresh=(await reportFeed()).roundList.filter(r=>r.logical===c.logical && r.report.parts[0].tour===c.report.parts[0].tour && r.report.parts[0].ref===c.report.parts[0].ref);
       return fresh.length===1?fresh[0]:null;
     },
     async dispatch(job,email,username){
       const contact=checked(await db().from("cgl_report_contacts").select("*").eq("tour",job.tour).eq("player_ref",job.player_ref).single());
-      if(!contact.opted_at||contact.disabled_at||contact.recipient_hash!==job.recipient_hash)return {state:"failed",reason:"Preference changed"};
+      if(!serviceAccess(contact,serviceEnabled(job.tour,mode))||contact.recipient_hash!==job.recipient_hash)return {state:"failed",reason:"Preference changed"};
       const message=renderRoundReport(job.payload,preferenceUrl(contact),undefined,job.kind,username);
       return submitReport(job.id,job.attempts,{...message,from:`Crossodog Golf League <${config.sender}>`,reply_to:config.replyTo||undefined,to:[email]},config.apiKey,fetch);
     }});
+  if(!checkOnly)return {...counts,delivery:!!deliver};
+  const review=[];
+  for(const job of (await ledger.list()).filter(j=>j.state==="ready" && j.backfill && starts.has(j.tour)).slice(0,12)){
+    const matches=roundList.filter(c=>c.logical===job.logical_round && c.report.parts[0].ref===job.player_ref && c.report.parts[0].tour===job.tour);
+    const access=matches.length===1?await permission(matches[0]):"Verify match";
+    review.push({id:job.id,status:typeof access==="string"?access:"verified"});
+  }
+  return {...counts,delivery:!!deliver,review};
 }
 
 export function preferenceUrl(contact:SgtRow) {

@@ -1924,7 +1924,7 @@ export default function CglAdminCentre() {
           ) : null}
           {tab === "Communications" ? (
             <div className={s.vertical}>
-              {data.role==="super_admin" && process.env.NEXT_PUBLIC_CGL_REPORTS==="true" && <ReportAdmin token={token} data={data}/>}
+              {data.role==="super_admin" && (process.env.NEXT_PUBLIC_CGL_REPORTS==="true" || process.env.NEXT_PUBLIC_CGL_ROUND_SERVICE==="true") && <ReportAdmin token={token} data={data}/>}
               <CglWeeklyAdmin token={token} />
               <SummerSwingRecapPanel recap={row(data.summer_swing_recap)} />
               <RoundEmailPanel status={row(data.round_email)} />

@@ -59,17 +59,22 @@ export async function runReports(input:{
     if(!["ready","held","retry"].includes(j.state)||Date.parse(j.due)>now||!starts.has(j.tour)||remaining<=0)continue;
     const hold=async(reason:string)=>{
       counts.held++;
+      if(["Reports disabled by player","Suppressed","Before reporting period","Played before entry"].includes(reason)){
+        await store.change(j,{state:"suppressed",reason});return;
+      }
       if(j.reason!==reason||j.state!=="held")await store.change(j,{state:"held",reason});
       else await store.change(j,{due:new Date(now+600_000).toISOString()});
     };
     if(!c){await hold("Missing, incomplete or conflicting card");continue;}
     if(!c.report.parts.every(p=>notificationTime(p)&&p.card)){await hold("Verify card and completion");continue;}
-    const access=await input.permission(c);
+    let access;
+    try {access=await input.permission(c);}
+    catch {await hold("Recipient check unavailable");continue;}
     if(typeof access==="string"){await hold(access);continue;}
     const issue=checkPeriod(c.report.parts,starts.get(j.tour)!,access.entered,access.consent,now,!!j.authorised_by && j.backfill===true);
     if(issue){await hold(issue);continue;}
     if(j.recipient_hash && j.recipient_hash!==access.hash){await hold("Recipient changed");continue;}
-    if(j.kind!=="original" && j.revision!==revision(c.report)){await hold("Changed since approval");continue;}
+    if((j.kind!=="original" || j.backfill) && j.revision!==revision(c.report)){await hold("Changed since approval");continue;}
     const claim=await store.change(j,{state:"sending",attempts:j.attempts+1,payload:c.report,revision:revision(c.report),
       reason:null,recipient_hash:access.hash});
     if(!claim)continue;

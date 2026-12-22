@@ -24,7 +24,7 @@ export default function ReportHistory({token=""}:{token?:string}){
     return ()=>controller.abort();
   },[update,token]);
   return <section className={s.box}><header><span>My clubhouse</span><h2>Round reports</h2></header><div className={s.body}>
-    <p>Separate from The CGL Weekly and marketing. Reports start with new eligible rounds after confirmation.</p>
+    <p>Manage your individual scorecard emails here. Turning them off does not change The CGL Weekly or marketing preferences.</p>
     {notice&&<p role="status">{notice} <a href="/contact">Contact CGL</a></p>}
     {contacts.map(c=><section key={c.id}><h3>{c.tour===CGL_SUMMER_SWING_TOUR_ID?"Summer Swing":c.tour===CGL_QUALIFIER_SGT_TOUR?"Qualifiers":"Championship"}</h3>
       <label style={{display:"block"}}><input type="checkbox" checked={c.enabled} onChange={e=>set({id:c.id,enabled:e.target.checked})}/> Email me my report after each completed round</label>

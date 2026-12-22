@@ -112,6 +112,61 @@ test("Summer Swing completion without a finish timestamp uses the exact complete
  assert.equal(records.get(id).state,"accepted");
 });
 
+test("service reports require the active owner, completed registration and the exact 18-hole SGT result",()=>{
+ const {serviceAccess,serviceEnabled,serviceEntry,matchesClubOwner}=load("lib/cgl-report-service");
+ const card={...sample.report.parts[0],completionObservedAt:at};
+ const owner={id:"123",name:card.name,email:"test@example.invalid"};
+ const row={user_id:123,user_name:owner.name,user_active:1,user_email:owner.email};
+ assert.equal(matchesClubOwner([row],owner),"verified");
+ for(const rows of [[row,row],[{...row,user_email:"wrong@example.invalid"}],[{...row,user_active:0}]]){
+   assert.equal(matchesClubOwner(rows,owner),"conflict");
+ }
+ const reg={...row,status:"Completed",registration_date:"2026-12-08"};
+ const score={...events[2].scorecards[0],playerId:123,tournamentScorecardId:99};
+ const check=(s=score,r=reg)=>serviceEntry(card,{sgt_tournament_id:id,registrations:[r],scorecards:[s]},owner,v=>v==="99"?card.card:null);
+ assert.equal(check(),"2026-12-07T14:00:00.000Z");
+ assert.equal(check(score,{...reg,status:"Playing"}),null);
+ assert.equal(check(score,{...reg,registration_date:"2026-12-20"}),null);
+ for(const changes of [{playerId:7},{tournamentScorecardId:43},{Kicked:1},{holes:score.holes.slice(0,17)},{total_net:77}]){
+   assert.equal(check({...score,...changes}),null);
+ }
+ assert.equal(serviceEnabled(card.tour,"summer_service"),true);
+ assert.equal(serviceEnabled(tour,"summer_service"),false);
+ const contact={service_enabled:true,entered_at:start};
+ assert.equal(serviceAccess(contact,true),start);
+ assert.equal(serviceAccess(contact,false),null);
+ assert.equal(serviceAccess({...contact,disabled_at:at},true),null);
+});
+
+test("coaching matches other holes only, excludes other events and does not invent peer data",()=>{
+ const {roundCoach}=load("lib/cgl-round-coach");
+ const card=sample.report.parts[0], coach=roundCoach(card,cards);
+ assert.equal(coach.heading,"AI coaching");
+ assert.match(coach.evidence,/averaged/);
+ const small=roundCoach(card,cards.filter(p=>p.event!==id));
+ assert.equal(small.heading,"Practice plan");
+ assert.doesNotMatch(small.evidence,/averaged/);
+ const msg=renderRoundReport(sample.report,"#test");
+ assert.ok(msg.text.includes(coach.goal) && msg.html.includes(coach.drill));
+ assert.equal(roundCoach({...card,holes:card.holes.slice(0,17)},cards),null);
+});
+
+test("only approved historical cards send and a modified backfill cannot be substituted",async()=>{
+ const {options,records,inbox}=worker();
+ const initial={...options,starts:new Map([[sample.report.parts[0].tour,at]]),sources:[sample,sources[0]]};
+ await runReports(initial);
+ const j=records.get(id);
+ records.set(id,{...j,state:"ready",backfill:true,authorised_by:"operator"});
+ const changed=structuredClone(sample);
+ changed.report.parts[0].holes[0].gross++;
+ await runReports({...initial,sources:[changed,sources[0]]});
+ assert.equal(inbox.length,0);
+ assert.equal(records.get(id).reason,"Changed since approval");
+ await runReports(initial);await runReports(initial);
+ assert.equal(inbox.length,1);
+ assert.equal(records.get(sources[0].logical).state,"baseline");
+});
+
 test("one-off report matches the approved player, card, totals and completed registration only",()=>{
  const {trialMessage}=load("lib/cgl-report-trial");
  const card=sample.report.parts[0];
@@ -193,6 +248,23 @@ test("additive migration: RLS, durable unique original, atomic race and revision
  try{
  await db.exec("create role anon;create role authenticated;create role service_role;create table cgl_members(id uuid primary key);create table cgl_sgt_tournaments(club_slug text,sgt_tour_id bigint,sgt_tournament_id bigint,raw jsonb,scorecards jsonb);");
  await db.exec(fs.readFileSync("supabase/migrations/20261220190000_cgl_performance.sql","utf8"));
+ await db.exec(fs.readFileSync("supabase/migrations/20261222021500_cgl_round_service.sql","utf8"));
+ await db.exec(`
+   create schema net; create schema cron; create schema vault;
+   create table scheduler(spec text,task text);
+   create function cron.schedule(text,text,text) returns void language sql as 'insert into scheduler values ($2,$3)';
+   create table vault.decrypted_secrets (name text,decrypted_secret text);
+   insert into vault.decrypted_secrets values ('cgl_report_job_secret',repeat('x',32));
+   create function net.http_post(url text, headers jsonb, timeout_milliseconds integer) returns int language sql as 'select 1';
+   alter table cgl_sgt_tournaments add end_date date;
+   insert into cgl_report_baselines(tour) values ('4357');
+ `);
+ await db.exec(fs.readFileSync("supabase/optional/cgl_summer_report_schedule.sql","utf8"));
+ const task=(await db.query("select * from scheduler")).rows[0].task;
+ assert.equal((await db.query(task)).rows.length,0);
+ await db.exec("insert into cgl_score_revisions(club,tour,tournament,card) values ('CGSBunker','4357','1','{}')");
+ assert.equal((await db.query(task)).rows.length,1);
+ await db.exec("delete from cgl_score_revisions; alter table cgl_sgt_tournaments drop column end_date");
  await db.exec("insert into cgl_report_baselines(tour) values('1');insert into cgl_sgt_tournaments values ('fixture',1,1,'{}','[{}]'),('test',2,2,'{}','[{}]');update cgl_sgt_tournaments set scorecards=scorecards;");
  assert.equal((await db.query("select * from cgl_score_revisions")).rows.length,1);
  const insert="insert into cgl_round_reports(tour,player_ref,logical_round,revision,payload,state) values('T','p','a','v','{}','ready')";
