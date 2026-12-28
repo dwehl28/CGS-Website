@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { SgtPublicEventStats } from "@/lib/cgl-sgt-event-stats";
+import type { CourseShots, SgtPublicEventStats } from "@/lib/cgl-sgt-event-stats";
 import { CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID } from "@/lib/cgl-summer-swing";
+
+function refreshCourses(previous?: CourseShots[], incoming?: CourseShots[]) {
+  // A failed request is different from a successful empty course report.
+  return [...new Map([...(previous ?? []), ...(incoming ?? [])].map(row=>[row.tournament,row])).values()];
+}
 
 export function useSgtPublicEventStats(tournament: string, series = false) {
   const query = series ? `tour=${CGL_SUMMER_SWING_TOUR_ID}` :
@@ -18,14 +23,16 @@ export function useSgtPublicEventStats(tournament: string, series = false) {
       pending = true;
       try {
         const response = await fetch(`/api/cgl/sgt/event-stats?${query}`, {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(35_000)]),
         });
         if (!response.ok) return;
         const stats = await response.json() as SgtPublicEventStats;
         if (active) setLast((previous) => {
           const cached = previous?.query === query ? previous.stats : null;
           return { query, stats: {
-            coursePins: stats.coursePins,
+            coursePins: refreshCourses(cached?.coursePins,stats.coursePins),
+            courseDrives: refreshCourses(cached?.courseDrives,stats.courseDrives),
+            longDrives: stats.longDrives ?? cached?.longDrives ?? null,
             closest: stats.closest ?? cached?.closest ?? null,
             drivingDistance: stats.drivingDistance ?? cached?.drivingDistance ?? null,
             feetPuttsMade: stats.feetPuttsMade ?? cached?.feetPuttsMade ?? null,

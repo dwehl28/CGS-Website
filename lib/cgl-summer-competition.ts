@@ -1,10 +1,11 @@
 import {
-  buildSgtStatCategories, buildSgtTournamentLeaderboard, formatSgtStatValue, formatSgtToPar, sgtExtractRows,
+  buildSgtTournamentLeaderboard, formatSgtStatValue, formatSgtToPar, sgtExtractRows, sgtRows, sgtRow,
   sgtFirst, sgtNumber, sgtPlayerName, sgtPlayerRef, type SgtLeaderboardEntry,
   type SgtRow, type SgtScoreMode, type SgtStatCategory,
 } from "./cgl-sgt-live";
-import type { SgtPublicEventStats, SgtPublicStatLeader } from "./cgl-sgt-event-stats";
-import { SUMMER_COUNTING_ROUNDS, type aggregateSummerSeries } from "./cgl-summer-series";
+import type { CourseShots, SgtPublicEventStats, SgtPublicStatLeader } from "./cgl-sgt-event-stats";
+import { SUMMER_COUNTING_ROUNDS, summerVerifiedCard, type aggregateSummerSeries } from "./cgl-summer-series";
+import { CGL_SUMMER_SWING_TOUR_ID, CGL_SUMMER_SWING_ROUND_IDS } from "./cgl-summer-swing";
 
 type Leader = { name: string; playerRef: string | null; value: string; position: number; key: string; detail?: string; metricValue?: number };
 export type CompetitionMetric = {
@@ -44,44 +45,94 @@ export function statisticLeaders(category: SgtStatCategory | undefined): Leader[
   });
 }
 
-// Pin Hunter ranks shots, not players. Prefer the per-hole records over
-// any aggregate tour statistic in both the live centre and weekly digest.
-export function summerSeriesPrizes(stats: SgtStatCategory[], courseNames?: ReadonlyMap<string, string>, coursePins?: SgtPublicEventStats["coursePins"]) {
-  const boards: CompetitionMetric[] = [];
-  const categories = [
-    ["pin", "Pin Hunter", "Closest to the pin", ["closestToPin"]],
-    ["drive", "King of the Tee", "Driving distance", ["drivingDistance"]],
-    ["putt", "Putting Master", "Putting distance per round", ["feetPuttsMade", "puttsFtPerRND"]],
-  ] as const;
-  for (const [key, title, metric, keys] of categories) {
-    const category = stats.find((item) => keys.some((id) => item.key === id));
-    if (key === "pin" && courseNames?.size && coursePins?.length) {
-      const reports = coursePins.filter(({ tournament }) => courseNames.has(tournament));
-      const shots = reports.flatMap(({ tournament, leaders }) =>
-        leaders.map((shot, row) => ({ ...shot, tournament, row }))).sort((a, b) => a.value - b.value);
-      let position = 0;
-      boards.push({
-        key, title, metric, coverage: "shots",
-        scope: `${shots.length} ${shots.length === 1 ? "shot" : "shots"} · ${reports.length}/${courseNames.size} courses reporting`,
-        empty: "No closest-to-pin shots published for the reporting courses.",
-        leaders: shots.map((shot, index) => {
-          if (shot.value !== shots[index - 1]?.value) position = index + 1;
-          return {
-            name: shot.name, playerRef: null, key: `${shot.tournament}-${shot.row}`, position, metricValue: shot.value,
-            value: formatSgtStatValue(shot.value, { precision: 2, signed: false, unit: "ft" }),
-            detail: `${courseNames.get(shot.tournament)} · Hole ${shot.hole}`,
-          };
-        }),
-      });
-    } else if (category) boards.push({ key, title, metric, scope: "SGT series statistic", leaders: statisticLeaders(category), empty: "" });
+type Mark = { name: string; playerRef: string | null; value: number; detail: string; key: string };
+
+function uniqueByPlayer(rows: SgtRow[]) {
+  const byPlayer = new Map<string, SgtRow | null>();
+  for (const row of rows) {
+    const ref = sgtPlayerRef(row);
+    if (ref) byPlayer.set(ref, byPlayer.has(ref) ? null : row);
   }
-  return boards;
+  return byPlayer;
+}
+
+function rankMarks(marks: Mark[], kind: "pin" | "drive" | "putt"): Leader[] {
+  const closest = kind === "pin";
+  // Never collapse CTP shots. Only compare personal bests by stable SGT identity.
+  const best = new Map<string, Mark>();
+  if (!closest) for (const mark of marks) {
+    if (mark.playerRef && mark.value > (best.get(mark.playerRef)?.value ?? -1)) best.set(mark.playerRef, mark);
+  }
+  const entries = (closest ? marks : [...best.values()]).toSorted((a,b) =>
+    (closest ? a.value - b.value : b.value - a.value) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  let position = 0;
+  return entries.map((entry, i) => {
+    if (entry.value !== entries[i-1]?.value) position = i+1;
+    return { ...entry, position, metricValue: entry.value, value: formatSgtStatValue(entry.value,
+      { precision: 2, signed: false, unit: kind === "drive" ? " yd" : " ft" }) };
+  });
+}
+
+// Individual event results, never SGT's changing tour averages or a top-three preview.
+export function summerSeriesPrizes(events: SgtRow[], courseNames: ReadonlyMap<string,string> = new Map(),
+  coursePins: CourseShots[] = [], courseDrives: CourseShots[] = []): CompetitionMetric[] {
+  const pins: Mark[] = [], drives: Mark[] = [], putts: Mark[] = [];
+  let pinCourses = 0, driveCourses = 0, puttingCourses = 0;
+  const single = courseNames.size === 1;
+  for (const [id, course] of courseNames) {
+    const event = events.find(e => String(e.sgt_tournament_id) === id && String(e.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID);
+    const cards = sgtRows(event?.scorecards);
+    const refs = new Map<string, Set<string>>();
+    for (const row of [...cards, ...sgtRows(event?.registrations)]) {
+      const ref = sgtPlayerRef(row);
+      if (!ref) continue;
+      const name = sgtPlayerName(row).toLowerCase();
+      const owners = refs.get(name) ?? new Set<string>();
+      owners.add(ref);
+      refs.set(name, owners);
+    }
+    // SGT's public shot tables only contain handles. A link is safe only
+    // when this event identifies exactly one player for the handle.
+    for (const [kind, records] of [["pin",coursePins], ["drive",courseDrives]] as const) {
+      const report = records.find(r => r.tournament === id);
+      if (!report) continue;
+      if (kind === "pin") pinCourses++; else driveCourses++;
+      report.leaders.forEach((shot, i) => {
+        const owners = refs.get(shot.name.toLowerCase());
+        const playerRef = owners?.size === 1 ? [...owners][0] : null;
+        (kind === "pin" ? pins : drives).push({name:shot.name, playerRef, value:shot.value,
+          detail: (single ? "" : course + " · ") + "Hole " + shot.hole, key:kind+"-"+id+"-"+i});
+      });
+    }
+    if (!event || event.stableford === true || Number(event.number_rounds ?? 1) !== 1) continue;
+    const rows = sgtRows(sgtRow(event.stats).feetPuttsMade);
+    if (!rows.length) continue;
+    puttingCourses++;
+    const byPlayer = uniqueByPlayer(cards);
+    for (const [playerRef,row] of uniqueByPlayer(rows)) {
+      if (!row || Number(row.numrounds ?? 1) !== 1) continue;
+      const card = byPlayer.get(playerRef);
+      const value = sgtNumber(row.putts_feet_per_round ?? row.puttsftperRND);
+      if (!card || value === null || value < 0 || !summerVerifiedCard(card,18)) continue;
+      putts.push({ name:sgtPlayerName(card), playerRef, value, detail:single ? "" : course, key:"putt-"+id+"-"+playerRef });
+    }
+  }
+  const coverage = (n:number) => single ? [...courseNames.values()][0] : n + "/" + courseNames.size + " courses reporting";
+  return [
+    { key:"pin", title:"Pin Hunter", metric:"Closest to the pin", coverage:"shots",
+      scope:pins.length + (pins.length === 1 ? " shot · " : " shots · ") + coverage(pinCourses),
+      leaders:rankMarks(pins,"pin"), empty:pinCourses ? "No qualifying shots recorded." : "Waiting for SGT pin shots." },
+    { key:"drive", title:"King of the Tee", metric:"Longest single drive", scope:coverage(driveCourses),
+      leaders:rankMarks(drives,"drive"), empty:"Waiting for SGT Long Drive results." },
+    { key:"putt", title:"Putting Master", metric:single ? "Putts holed · completed round" : "Putts holed · best single round",
+      scope:coverage(puttingCourses), leaders:rankMarks(putts,"putt"), empty:"Waiting for putting totals from completed rounds." },
+  ];
 }
 
 export function buildSummerCompetitionMetrics({
-  tour, event, course, series, roundStats, publicStats, overall, courseNames,
+  tour, event, course, series, roundStats, publicStats, overall, courseNames, events,
 }: { tour: SgtRow | undefined; event: SgtRow | undefined; course: string; series: boolean; roundStats: SgtStatCategory[]; publicStats?: SgtPublicEventStats | null;
-  courseNames?: ReadonlyMap<string, string>;
+  courseNames?: ReadonlyMap<string, string>; events?: SgtRow[];
   overall?: { net: ReturnType<typeof aggregateSummerSeries>; gross: ReturnType<typeof aggregateSummerSeries> } }): CompetitionMetric[] {
   const cards = sgtExtractRows(event?.scorecards, ["scorecards", "results", "rows"]);
   const registrations = sgtExtractRows(event?.registrations, ["registrations", "results", "rows"]);
@@ -99,8 +150,16 @@ export function buildSummerCompetitionMetrics({
     return [
       scoring("net", "nett", "Overall Championship", "Handicap / Nett"),
       scoring("gross", "scratch", "Scratch Championship", "Scratch / Gross"),
-      ...summerSeriesPrizes(buildSgtStatCategories(tour?.stats), courseNames, publicStats?.coursePins),
+      ...summerSeriesPrizes(events ?? [], courseNames, publicStats?.coursePins, publicStats?.courseDrives),
     ];
+  }
+  const id = String(event?.sgt_tournament_id);
+  if (!series && event && String(event.sgt_tour_id) === CGL_SUMMER_SWING_TOUR_ID && CGL_SUMMER_SWING_ROUND_IDS.includes(id)) {
+    return [scoring("net","nett","Nett leaderboard","Handicap / Nett"),
+      scoring("gross","scratch","Gross leaderboard","Scratch / Gross"),
+      ...summerSeriesPrizes([event],new Map([[id,course]]),
+        publicStats?.closest ? [{tournament:id,leaders:publicStats.closest}] : [],
+        publicStats?.longDrives ? [{tournament:id,leaders:publicStats.longDrives}] : [])];
   }
   const pin = roundStats.find((category) => category.key === "closestToPin");
   const drive = roundStats.find((category) => category.key === "drivingDistance");

@@ -99,8 +99,8 @@ export default function CglSummerCompetitionStats({ metrics, roundStats, course,
       </div>
     </header>
     <p className={s.competitionIntro}>{series ? <>
-      <strong>Seven courses. Any order. Best four count.</strong> Nett and Gross are ranked separately by score to par.
-      Positions are provisional until four rounds are complete.
+      <strong>Seven courses. Any order.</strong> Your best four scores count for Nett and Gross.
+      Every course, including the bonus round, counts for the three skill prizes. Positions are provisional until four rounds are complete.
     </> : <>
       Results for <strong>{course}</strong> only. Round leads are provisional. Distances use metres and centimetres.
     </>}</p>
@@ -121,6 +121,8 @@ export default function CglSummerCompetitionStats({ metrics, roundStats, course,
         </header>
         <div className={s.metricListTools}>
           {shots && <p className={s.metricCoverage}>Every recorded shot ranks by distance, including multiple shots on the same hole.</p>}
+          {active.key === "drive" && <p className={s.metricCoverage}>Each golfer keeps their longest recorded drive. Average distance does not count.</p>}
+          {active.key === "putt" && <p className={s.metricCoverage}>Add the distance of every putt holed in a completed 18-hole round. Only your best round counts.</p>}
           {active.coverage === "preview" && <p className={s.metricCoverage}>
             CGL has the verified SGT preview for this stat, not the full field.{" "}
             {sgtUrl && <a href={sgtUrl} target="_blank" rel="noopener noreferrer">See the official SGT event <ArrowUpRight size={14} aria-hidden="true" /></a>}

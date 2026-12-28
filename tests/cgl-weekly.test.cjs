@@ -282,7 +282,7 @@ test("first edition does not fabricate history; comparisons and new observations
   assert.match(template.renderCglWeekly(unchanged).text,/No new results recorded/);
 });
 
-test("the weekly prize section labels CTP shots without assuming personal identity from a name", () => {
+test("weekly and live prizes keep best single drives and completed putting totals across all courses, including the bonus", () => {
   const source={closest:[{name:"Fixture_Butters",value:4.91,hole:5,round:1}],feetPuttsMade:null,drivingDistance:null};
   const feed=fixture(1,true);
   feed.tours[0].stats={drivingDistance:[{...identity(ref,"Fixture_Butters"),longest_drive:250}]};
@@ -291,13 +291,35 @@ test("the weekly prize section labels CTP shots without assuming personal identi
     ...source,closest:[{name:"Fixture_Butters",value:3,hole:7,round:1}]}};
   const report=weekly.weeklyPlayerReport(weekly.buildWeeklySnapshot(feed,now,options,undefined,prizes),ref);
   const email=template.renderCglWeekly(report);
-  assert.equal(report.prize("drive").mine.metricValue,250);
-  assert.equal(report.prize("pin").mine,null);
+  assert.equal(report.prize("drive").mine,null, "no driving average if the shot table is unavailable");
+  assert.equal(report.prize("pin").mine.metricValue,3);
   assert.match(email.text,/2 shots .*2\/7 courses reporting \| Closest to the pin \| Fixture_Butters, 91 cm \(Fixture Course 7 .*Hole 7\)/);
   assert.match(email.text,/2nd Fixture_Butters 1\.5 m \(Fixture Course 1 .*Hole 5\)/);
-  assert.match(email.text,/SGT series statistic \| Driving distance/);
+  assert.doesNotMatch(email.text,/SGT series statistic \| Driving distance/);
   assert.match(email.text,/Pin Hunter ranks individual shots by distance/);
+  assert.match(email.text,/King of the Tee is your longest single drive/);
+  const archived = weekly.weeklyPlayerReport({...report.snapshot, prizeRules:undefined},ref);
+  assert.doesNotMatch(template.renderCglWeekly(archived).text,/King of the Tee is your longest single drive/);
   assert.equal(report.net.current,null);
+
+  const [first,unfinished,,,,,bonus]=feed.tournaments;
+  const drive=(name,value)=>({name,value,hole:9,round:1});
+  prizes[first.sgt_tournament_id].longDrives=[drive("Fixture_Butters",300),drive("Fixture_Butters",280),drive("Future player",300)];
+  prizes[bonus.sgt_tournament_id].longDrives=[drive("Fixture_Butters",264)];
+  const putting=value=>({feetPuttsMade:[{...identity(ref,"Fixture_Butters"),putts_feet_per_round:value,numrounds:1}]});
+  first.stats=putting(80);bonus.stats=putting(130.50);unfinished.stats=putting(200);
+  unfinished.scorecards=[feed.card(ref,"incomplete")];delete unfinished.scorecards[0].hole18_gross;
+  const compute=()=>weekly.weeklyPlayerReport(weekly.buildWeeklySnapshot(feed,now,options,undefined,prizes),ref);
+  const verified=compute();
+  assert.equal(verified.prize("putt").mine.value,"39.78 m");
+  assert.equal(verified.prize("putt").mine.detail,"Fixture Course 7");
+  assert.equal(verified.prize("drive").mine.metricValue,300);
+  assert.deepEqual(verified.prize("drive").leaders.map(r=>r.position),[1,1]);
+  assert.match(template.renderCglWeekly(verified).text,/39.78 m \(Fixture Course 7\)/);
+  bonus.scorecards.push({...bonus.scorecards[0]});
+  assert.equal(compute().prize("putt").mine.metricValue,80);
+  first.registrations=[...first.registrations,identity(other,"Fixture_Butters")];
+  assert.equal(compute().prize("drive").mine.metricValue,264,"ambiguous handles must not merge");
 });
 
 test("reporting window is the completed Brisbane week; stale or absent data blocks an edition", () => {

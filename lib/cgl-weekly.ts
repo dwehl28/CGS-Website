@@ -83,6 +83,7 @@ export type WeeklySnapshot = {
   issue: WeeklyIssue; captured: string; synced: string; closes: string; courses: Course[];
   players: WeeklyPlayer[]; cards: WeeklyCard[]; net: Standing[]; gross: Standing[];
   prizes: CompetitionMetric[]; prizeCourse: string; seriesPrizes?: CompetitionMetric[]; options: WeeklyOptions;
+  prizeRules?: "summer-personal-bests";
   events?: WeeklyEvent[]; closesAt?: string | null; observations?: Record<string, string>;
 };
 
@@ -164,6 +165,7 @@ export function buildWeeklySnapshot(
   chosen.forEach((event) => sgtRows(event?.registrations).forEach(addPlayer));
   const cards: WeeklyCard[] = [], courses: Course[] = [], boards: WeeklyEvent[] = [];
   const coursePins: NonNullable<SgtPublicEventStats["coursePins"]> = [];
+  const courseDrives: NonNullable<SgtPublicEventStats["courseDrives"]> = [];
   let prizes: WeeklySnapshot["prizes"] = [], prizeCourse = "";
   const today = cglBrisbaneDay(now);
   for (const [i, event] of chosen.entries()) {
@@ -180,6 +182,7 @@ export function buildWeeklySnapshot(
     const expected = sgtEventHoleCount(event, scored, sgtRows(event.registrations));
     const publicStats = roundPrizeStats && ("closest" in roundPrizeStats ? i === 0 ? roundPrizeStats as SgtPublicEventStats : undefined : roundPrizeStats[tournament]);
     if (publicStats?.closest) coursePins.push({ tournament, leaders: publicStats.closest });
+    if (publicStats?.longDrives) courseDrives.push({ tournament, leaders: publicStats.longDrives });
     const measures = buildSgtStatCategories(event.stats);
     const roundPrizes = buildSummerCompetitionMetrics({ tour, event, course, series: false,
       roundStats: measures, publicStats }).filter((item) => ["pin", "drive", "putt"].includes(item.key));
@@ -248,9 +251,9 @@ export function buildWeeklySnapshot(
   const sameClose = courses.every((course) => course.closesAt === courses[0].closesAt) ? courses[0].closesAt : null;
   const closesAt = tourClose && cglBrisbaneDay(Date.parse(tourClose)) === closes && courses.every((course) => !course.closesAt || course.closesAt === tourClose)
     ? tourClose : sameClose && cglBrisbaneDay(Date.parse(sameClose)) === closes ? sameClose : null;
-  const seriesPrizes = summerSeriesPrizes(categories, new Map(courses.map((course) => [course.tournament, course.course])), coursePins);
+  const seriesPrizes = summerSeriesPrizes(events, new Map(courses.map((course) => [course.tournament, course.course])), coursePins, courseDrives);
   return { issue, captured: new Date(now).toISOString(), synced, closes, courses, players: [...roster.values()], cards, seriesPrizes,
-    net: officialLeaders(tour, "net"), gross: officialLeaders(tour, "gross"), prizes, prizeCourse, options, events: boards, closesAt,
+    net: officialLeaders(tour, "net"), gross: officialLeaders(tour, "gross"), prizes, prizeCourse, prizeRules: "summer-personal-bests", options, events: boards, closesAt,
     observations: Object.fromEntries(cards.flatMap((card) => {
       const key = weeklyCardKey(card), time = key && weeklyInstant(extra?.observations?.[key]);
       return key && time && Date.parse(time) <= now ? [[key, time]] : [];
@@ -347,7 +350,7 @@ export function weeklyPlayerReport(snapshot: WeeklySnapshot, ref: string, previo
     const race = (snapshot.seriesPrizes ?? round?.prizes ?? snapshot.prizes).find((item) => item.key === key);
     const leaders = race?.leaders ?? [];
     const matches = leaders.filter((entry) => entry.playerRef === ref);
-    const mine = matches.length === 1 ? matches[0] : null, leader = leaders[0];
+    const mine = matches.length === 1 || (key === "pin" && matches.length > 0) ? matches[0] : null, leader = leaders[0];
     const gap = mine?.metricValue !== undefined && leader?.metricValue !== undefined && mine.metricValue !== leader.metricValue ?
       formatSgtStatValue(Math.abs(mine.metricValue - leader.metricValue), { unit: key === "drive" ? " yd" : " ft", precision: 2, signed: false }) : null;
     const category = round?.measures?.find((stat) => stat.key === ({ drive: "drivingDistance", putt: "feetPuttsMade", pin: "closestToPin" }[key]));

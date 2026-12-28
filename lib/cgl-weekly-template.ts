@@ -119,7 +119,10 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
     return leader ? (rows[1]?.position === 1 ? "Live lead is tied" : "Live score leader: " + leader.name) + " | " + formatSgtToPar(leader.total) +
       (mine && mine.total > leader.total ? " | " + (mine.total - leader.total) + " strokes behind" : "") : "";
   };
-  const prizeNote = "Positions are provisional until the competition closes. Pin Hunter ranks individual shots by distance, including shots on the same hole.";
+  const prizeNote = "Positions are provisional until the competition closes. " +
+    (s.prizeRules === "summer-personal-bests" ?
+      "All seven courses count, including the bonus round. King of the Tee is your longest single drive. Putting Master is your greatest total distance of putts holed in one completed round. " : "") +
+    "Pin Hunter ranks individual shots by distance, including shots on the same hole.";
   const prizeText = [
     { title: "Overall Nett Championship", award: "1st: Odyssey TRTL putter (A$650) | 2nd: A$180 CGL voucher | 3rd: A$150 participating simulator credit", detail: champion("net"),
       leader: leaderLabel("net"), top: "" },
@@ -131,7 +134,7 @@ export function renderCglWeekly(report: WeeklyPlayerReport, { test = false, prov
       ["pin","Pin Hunter","A round at Kooralbyn"],
     ] as const).map(([key,title,award]) => {
       const race = report.prize(key);
-      const detail = race.mine ? "You: " + race.mine.value + " | " + weeklyOrdinal(race.mine.position) + " on this board" +
+      const detail = race.mine ? "You: " + race.mine.value + (race.mine.detail ? " (" + race.mine.detail + ")" : "") + " | " + weeklyOrdinal(race.mine.position) + " on this board" +
         (race.gap ? " | " + race.gap + " to the leader" : race.mine.position === 1 ? " | leading mark" : "") :
         race.measured ? "Your SGT round measurement: " + race.measured + " (no verified position on the published board)." : "";
       return { title, award, detail, leader: race.leader ? race.scope + " | " + race.metric + " | " + race.leader.name + ", " + race.leader.value +

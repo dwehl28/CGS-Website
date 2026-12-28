@@ -1,7 +1,11 @@
 export type SgtPublicStatLeader = { name: string; value: number };
-export type SgtPublicCtpLeader = SgtPublicStatLeader & { hole: number; round: number };
+export type SgtPublicShot = SgtPublicStatLeader & { hole: number; round: number };
+export type SgtPublicCtpLeader = SgtPublicShot;
+export type CourseShots = { tournament: string; leaders: SgtPublicShot[] };
 export type SgtPublicEventStats = {
-  coursePins?: { tournament: string; leaders: SgtPublicCtpLeader[] }[];
+  coursePins?: CourseShots[];
+  courseDrives?: CourseShots[];
+  longDrives?: SgtPublicShot[] | null;
   closest: SgtPublicCtpLeader[] | null;
   drivingDistance: SgtPublicStatLeader[] | null;
   feetPuttsMade: SgtPublicStatLeader[] | null;
@@ -29,7 +33,8 @@ function distanceFeet(text: string) {
   return unit?.toUpperCase() === "IN" ? Number(value) / 12 : Number(value) + Number(inches ?? 0) / 12;
 }
 
-function readShots(html: string, round: number, hole: number, table: boolean) {
+type ShotMode = "ctp" | "ld";
+function readShots(html: string, round: number, hole: number, table: boolean, mode: ShotMode) {
   const parts = table ? html.split(/<tr\b/i) : html.split(/<div\b[^>]*\bclass=["'][^"']*\bhole-leader-row\b[^"']*["']/i);
   const shots: SgtPublicCtpLeader[] = [];
   for (const part of parts.slice(1)) {
@@ -39,24 +44,29 @@ function readShots(html: string, round: number, hole: number, table: boolean) {
     const distance = table
       ? /<td\b[^>]*\bclass=["'][^"']*\btotal\b[^"']*["'][^>]*>([^<]*)<\/td>/i.exec(part)
       : /<div\b[^>]*\bclass=["'][^"']*\bhole-leader-value\b[^"']*["'][^>]*>([^<]*)<\/div>/i.exec(part);
-    const value = distance && distanceFeet(distance[1]);
+    const yards = distance && /^(\d{1,4}(?:\.\d{1,3})?)(?:\s*YDS)?$/i.exec(distance[1].trim());
+    const value = mode === "ctp" ? distance && distanceFeet(distance[1]) :
+      yards && Number(yards[1]) > 0 ? Number(yards[1]) : null;
     if (!name || value === null) return null;
     shots.push({ name, round, hole, value });
   }
   return shots;
 }
 
-type CtpHole = { round: number; hole: number; count: number; preview: SgtPublicCtpLeader[] };
+type ShotHole = { round: number; hole: number; count: number; preview: SgtPublicShot[] };
+type Expand = (round: number, hole: number, count: number) => Promise<string>;
 
-export async function parseSgtPublicCtp(
-  html: string,
-  expand: (round: number, hole: number) => Promise<string>,
-): Promise<SgtPublicCtpLeader[] | null> {
+export const parseSgtPublicCtp = (html: string, expand: Expand) => parseShots(html, expand, "ctp");
+export const parseSgtLongDrives = (html: string, expand: Expand) => parseShots(html, expand, "ld");
+
+async function parseShots(html: string, expand: Expand, mode: ShotMode): Promise<SgtPublicShot[] | null> {
   const field = allFlights(html);
   if (!field) return null;
   const rounds = field.split(/<h3\b[^>]*>\s*ROUND\s+(\d{1,2})\s*<\/h3>/i);
-  if (rounds.length === 1) return /<p\b[^>]*>\s*No shots recorded yet\.\s*<\/p>/i.test(field) ? [] : null;
-  const holes = new Map<string, CtpHole>();
+  if (rounds.length === 1) return /<p\b[^>]*>\s*No (?:shots|drives) recorded yet\.\s*<\/p>/i.test(field) ? [] : null;
+  const holes = new Map<string, ShotHole>();
+  const countPattern = mode === "ctp" ? /\b(\d+)\s+SHOTS?\b/i : /\b(\d+)\s+DRIVES?\b/i;
+  const unitPattern = mode === "ctp" ? /\bFIELD AVG\s+[\d.]+\s*FT\b/i : /\bFIELD AVG\s+[\d.]+\s*YDS\b/i;
   for (let i = 1; i < rounds.length; i += 2) {
     const round = Number(rounds[i]);
     const sections = rounds[i + 1].split(/<div\b[^>]*\bclass=["'][^"']*\bhole-section\b[^"']*["'][^>]*>/i).slice(1);
@@ -64,9 +74,9 @@ export async function parseSgtPublicCtp(
     for (const section of sections) {
       const header = section.split(/<div\b[^>]*\bhole-leader-list\b/i, 1)[0].replace(/<[^>]*>/g, " ");
       const hole = Number(/\bHOLE\s+(\d+)\b/i.exec(header)?.[1]);
-      const count = Number(/\b(\d+)\s+SHOTS?\b/i.exec(header)?.[1]);
-      if (!(hole >= 1 && hole <= 18) || !Number.isSafeInteger(count) || !/\bFIELD AVG\s+[\d.]+\s*FT\b/i.test(header)) return null;
-      const preview = readShots(section, round, hole, false);
+      const count = Number(countPattern.exec(header)?.[1]);
+      if (!(hole >= 1 && hole <= 18) || !Number.isSafeInteger(count) || !unitPattern.test(header)) return null;
+      const preview = readShots(section, round, hole, false, mode);
       if (!preview || preview.length > count) return null;
       holes.set(round + "-" + hole, { round, hole, count, preview });
     }
@@ -76,16 +86,17 @@ export async function parseSgtPublicCtp(
   // with the matching full table, and don't publish an incomplete course.
   const lists = await Promise.all([...holes.values()].map(async ({ round, hole, count, preview }) => {
     if (preview.length === count) return preview;
-    const page = await expand(round, hole);
+    const page = await expand(round, hole, count);
     if (Number(/<h5\b[^>]*>\s*ROUND\s+(\d+)\s*<\/h5>/i.exec(page)?.[1]) !== round ||
         Number(/<p\b[^>]*>\s*HOLE\s+(\d+)\s*<\/p>/i.exec(page)?.[1]) !== hole) return null;
     const table = allFlights(page)?.match(/<table\b[^>]*>[\s\S]*?<\/table>/i)?.[0];
-    if (!table || !/>\s*DTP\s*\(ft\)\s*<\/th>/i.test(table)) return null;
-    const rows = readShots(table, round, hole, true);
+    const column = mode === "ctp" ? />\s*DTP\s*\(ft\)\s*<\/th>/i : />\s*DISTANCE\s*\(yds\)\s*<\/th>/i;
+    if (!table || !column.test(table)) return null;
+    const rows = readShots(table, round, hole, true, mode);
     return rows?.length === count ? rows : null;
   }));
   if (lists.some((list) => !list)) return null;
-  return lists.flatMap((list) => list ?? []).sort((a, b) => a.value - b.value || a.round - b.round || a.hole - b.hole);
+  return lists.flatMap((list) => list ?? []).sort((a, b) => (mode === "ctp" ? a.value - b.value : b.value - a.value) || a.round - b.round || a.hole - b.hole);
 }
 
 export function parseSgtPublicDistanceStats(html: string) {

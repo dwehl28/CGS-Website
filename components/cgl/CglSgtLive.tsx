@@ -258,7 +258,7 @@ export default function CglSgtLive({
   const course = str(selectedTournament?.course_name, str(selectedTournament?.name, "Selected round"));
   const competitionMetrics = summer ? buildSummerCompetitionMetrics({
     tour: selectedTour, event: selectedTournament, course, series: seriesView, overall: seriesView ? series : undefined,
-    roundStats: tournamentStats, publicStats: publicEventStats, courseNames,
+    roundStats: tournamentStats, publicStats: publicEventStats, courseNames, events: tourTournaments,
   }) : [];
   const chooseRound = (id: string, tour = String(selectedTour?.sgt_tour_id ?? tourId)) => {
     if (tour === CGL_SUMMER_SWING_TOUR_ID || summer) {

@@ -51,7 +51,7 @@ const sgt = compileModule("lib/cgl-sgt.ts", {
 const profiles = compileModule("lib/cgl-sgt-player.ts", { "./cgl-sgt-live": live });
 const banner = compileModule("lib/cgl-sgt-banner.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
 const series = compileModule("lib/cgl-summer-series.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
-const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live, "./cgl-summer-series": series });
+const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live, "./cgl-summer-series": series, "./cgl-summer-swing": summerSwing });
 const eventStats = compileModule("lib/cgl-sgt-event-stats.ts");
 
 test("SGT backoff and score response regressions retain the previous card until recovery", () => {
@@ -443,9 +443,9 @@ test("all-course summary counts verified cards, not just counting scores, and ne
     publicStats: { closest: [{ name: "One course", value: 1, hole: 5 }] },
     tour: { stats: { feetPuttsMade: [{ user_name: "Tour player", putts_feet_per_round: 30 }] } },
   });
-  assert.deepEqual(metrics.map(({ key }) => key), ["nett", "scratch", "putt"]);
+  assert.deepEqual(metrics.map(({ key }) => key), ["nett", "scratch", "pin", "drive", "putt"]);
   assert.equal(metrics[0].leaders[0].value, "-5");
-  assert.equal(metrics[2].leaders[0].name, "Tour player");
+  assert.equal(metrics[4].leaders.length, 0, "no fallback to a tour average");
   assert.doesNotMatch(JSON.stringify(metrics), /Windaroo|One course/);
   const View = compileModule("components/cgl/CglSummerStandings.tsx", {
     "next/link": ({ href, children }) => createElement("a", { href }, children),
@@ -527,6 +527,17 @@ test("Pin Hunter replaces a five-shot preview with the full ALL table and valida
   for (const invalid of [ctpTable(rows.slice(0, 5)), table.replace("HOLE 5", "HOLE 7"),
     table.replace("ROUND 1", "ROUND 2"), table.replace("DTP (ft)", "DTP (yd)"), "<p>Sign in</p>"])
     assert.equal(await eventStats.parseSgtPublicCtp(page, async () => invalid), null);
+});
+
+test("Long Drive expands the ALL table in yards, skips other flights and ranks the longest individual shot", async () => {
+  const rows = Array.from({length:6},(_,i)=>["Driver"+i,325.84-i]);
+  const html = "<h3>ROUND 1</h3>"+ctpHole(5,rows.slice(0,5),6).replace("10 FT","273 YDS").replace("6 SHOTS","6 DRIVES");
+  const full = ctpTable(rows).replace("DTP (ft)","DISTANCE (yds)");
+  const shots=await eventStats.parseSgtLongDrives(ctpFlight("all",html)+ctpFlight("a",html),async()=>full);
+  assert.deepEqual(shots.map(s=>s.value),rows.map(r=>r[1]));
+  assert.equal(await eventStats.parseSgtLongDrives(html,async()=>ctpTable(rows)),null);
+  assert.equal(await eventStats.parseSgtLongDrives(html,async()=>full.replace("HOLE 5","HOLE 6")),null);
+  assert.equal(await eventStats.parseSgtLongDrives(html.replace("YDS","FT"),async()=>full),null);
 });
 
 test("Pin Hunter keeps true ties across players and rounds, validates distances and rejects malformed shots", async () => {

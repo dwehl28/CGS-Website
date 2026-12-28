@@ -20,7 +20,7 @@ numbers are stored in edition snapshots.
 | Overall scoring | CGL totals up to four of each player's lowest completed eligible scores to par independently for gross and nett. DPC Pebble (88190) is Round 7 and counts. Live positions compare only those totals, with ties sharing a position. Positions are provisional below four completed rounds, the minimum for prize eligibility. Duplicate identity/round combinations, disputed cards and cards that do not reconcile are excluded. SGT provides the results, not the CGL aggregate. |
 | Scorecard timing | Explicit offset-bearing SGT play/completion timestamps are preferred. Neither inspected CGS_Butters result supplied one. The regular SGT sync retains first observation of validated scorecards by stable pseudonymous player/event/card identity in the private event cache. Old results are not assigned fabricated play dates. Week 1 is cumulative. |
 | Performance | CGL averages and best scores are relative to par on the counting cards for each mode. Scoring distribution uses the gross counting cards. SGT tour metrics and field averages have their own labels and sample sizes. |
-| Prize race | New editions use the same SGT series statistics as the live centre. Putting distance per round is not a series total. Where SGT only supplies CTP course leaders, show reporting coverage and course details without inferring a personal series rank. Archived editions that only stored round references keep that scope. |
+| Prize race | The Weekly and live centre use the same seven Summer Swing courses, including the bonus, independently of the best-four scoring cut. Pin Hunter ranks every CTP shot, including multiple players on the same hole. King of the Tee retains each player's longest individual SGT Long Drive. Putting Master retains the greatest distance of putts holed in one verified 18-hole round, never the sum or average across rounds. Only link a shot to a player when the event identifies a unique SGT ID. Show reporting coverage, and keep the original scope of archived editions. |
 | Close | The stored tour end date is 24 Jan 2027. The event rows carry a timezone-less `2027-01-24 00:00:00`, not a verifiable Brisbane deadline. Exact offset-bearing timestamps are accepted only if they agree with the date and event window. Otherwise show the date and flag the exact time in admin. |
 | Hosts | The four confirmed host listings, approved logos and booking links are available. The facility rotates with an override. An approved photograph or service description must be supplied before adding it, and no player is assigned a venue without a matching record. |
 
@@ -87,8 +87,8 @@ production rollout is approved.
    Check provider logs before attempting any manual delivery outside the window;
    never remove accepted rows to requeue an edition.
 
-The first issue cannot show week-over-week movement, an actual date played
-or series prize ranks that SGT has not published. Mail clients can interpret
+The first issue cannot show week-over-week movement. Only show dates and
+prize marks supported by the source results. Mail clients can interpret
 colour and image policy differently. The template uses tables, inline styles
 and a plain-text alternative. Outlook and device inbox behaviour still deserve
 a review of the actual test message before player delivery.
