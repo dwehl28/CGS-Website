@@ -31,6 +31,7 @@ function compileModule(relative, overrides = {}) {
 const summerSwing = compileModule("lib/cgl-summer-swing.ts");
 const { sharePublicLoad } = compileModule("lib/cgl-public-load.ts");
 const live = compileModule("lib/cgl-sgt-live.ts");
+const series = compileModule("lib/cgl-summer-series.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
 const publicSgt = compileModule("lib/cgl-sgt-public.ts", { "server-only": {}, "./cgl-sgt-live": live });
 const observations = compileModule("lib/cgl-weekly-observation.ts", {
   "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing,
@@ -38,6 +39,7 @@ const observations = compileModule("lib/cgl-weekly-observation.ts", {
 const sgt = compileModule("lib/cgl-sgt.ts", {
   "server-only": {},
   "@/lib/cgl-sgt-live": live,
+  "@/lib/cgl-summer-series": series,
   "@/lib/cgl-summer-swing": summerSwing,
   "@/lib/cgl-sgt-public": publicSgt,
   "@/lib/cgl-weekly-observation": observations,
@@ -50,7 +52,6 @@ const sgt = compileModule("lib/cgl-sgt.ts", {
 
 const profiles = compileModule("lib/cgl-sgt-player.ts", { "./cgl-sgt-live": live });
 const banner = compileModule("lib/cgl-sgt-banner.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
-const series = compileModule("lib/cgl-summer-series.ts", { "./cgl-sgt-live": live, "./cgl-summer-swing": summerSwing });
 const competition = compileModule("lib/cgl-summer-competition.ts", { "./cgl-sgt-live": live, "./cgl-summer-series": series, "./cgl-summer-swing": summerSwing });
 const eventStats = compileModule("lib/cgl-sgt-event-stats.ts");
 
@@ -70,6 +71,29 @@ test("SGT backoff and score response regressions retain the previous card until 
   assert.deepEqual(sgt.checkedSgtCards({data:[card]},prev,warnings,1),prev.scorecards);
   const withdrawal={...card,holes:[],status:"withdrawn"};
   assert.deepEqual(sgt.checkedSgtCards([withdrawal],prev,warnings,1),[withdrawal]);
+});
+
+test("a restarted Summer Swing card can replace a partial ID only with one verified finish for that player and round", () => {
+  const id = 86497;
+  const card = (key, count) => ({
+    tournamentId: id, tournamentScorecardId: key, round: 1, user_id: 17,
+    total_gross: count * 4, total_net: count * 3,
+    holes: Array.from({length: count}, (_, i) => ({hole:i+1, par:4, gross:4, net:3})),
+  });
+  const partial = card(10,4), final = card(11,18);
+  const other = {...card(12,18), user_id:18};
+  const prior = {sgt_tour_id:4357, number_holes:null, scorecards:[partial, other]};
+  const check = (row, prev = prior) => sgt.checkedSgtCards([row,other],prev,[],id);
+  assert.deepEqual(check(final),[final,other]);
+  for (const invalid of [card(11,17), {...final, total_net:55}, {...final, user_id:19},
+      {...final, round:2}, {...final, tournamentId:86500}, {...final, Kicked:1},
+      {...final, status:"disputed"}, {...final, tournamentScorecardId:null}]) {
+    assert.equal(check(invalid),null);
+  }
+  assert.equal(check(final,{...prior,sgt_tour_id:4152}),null);
+  assert.equal(check(final,{...prior,scorecards:[card(10,18),other]}),null);
+  assert.equal(sgt.checkedSgtCards([final,other,card(13,18)],prior,[],id),null);
+  assert.equal(sgt.checkedSgtCards([final,{...other,total_net:null}],prior,[],id),null);
 });
 
 test("Summer Swing follows the official Brisbane playing window and expires before Season 1", () => {

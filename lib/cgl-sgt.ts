@@ -7,6 +7,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { cglBrisbaneDay, cglSgtEventIsCurrent, CGL_SUMMER_SWING_CLUB, CGL_SUMMER_SWING_ROUND_IDS, CGL_SUMMER_SWING_TOUR_ID, prioritiseCglSummerSwing } from "@/lib/cgl-summer-swing";
 import { sgtPublicIdentity } from "@/lib/cgl-sgt-public";
 import { sgtCardProgress, sgtProviderUserId } from "@/lib/cgl-sgt-live";
+import { summerVerifiedCard } from "@/lib/cgl-summer-series";
 import { observeWeeklyCards } from "@/lib/cgl-weekly-observation";
 
 type JsonRecord = Record<string, unknown>;
@@ -219,13 +220,31 @@ export function checkedSgtCards(payload: unknown, previous: JsonRecord, warnings
   const key = (card: JsonRecord) => String(card.tournamentScorecardId ?? card.scorecard_id ?? "");
   const index = new Map(incoming.map(card => [key(card),card]));
   const identified = incoming.map(key).filter(Boolean);
+  // SGT can replace an unfinished attempt with a new scorecard ID after a restart.
+  // Accept only a unique, reconciled final card for the same Summer Swing entry.
+  function replacedAttempt(card: JsonRecord) {
+    if (String(previous.sgt_tour_id) !== CGL_SUMMER_SWING_TOUR_ID ||
+        !CGL_SUMMER_SWING_ROUND_IDS.includes(String(id)) || Number(previous.number_holes ?? 18) !== 18 ||
+        sgtCardProgress(card, 18).played >= 18) return false;
+    const player = sgtProviderUserId(card);
+    if (!player) return false;
+    const samePlayer = (row: JsonRecord) => sgtProviderUserId(row) === player;
+    const matches = incoming.filter(samePlayer);
+    if (matches.length !== 1 || old.filter(samePlayer).length !== 1) return false;
+    const replacement = matches[0];
+    const sameEvent = (row: JsonRecord) => String(row.tournamentId ?? row.tournament_id) === String(id) &&
+      String(row.round ?? row.round_number) === "1";
+    return sameEvent(card) && sameEvent(replacement) && /^[1-9]\d*$/.test(key(replacement)) &&
+      !old.some(row => key(row) === key(replacement)) && Boolean(summerVerifiedCard(replacement, 18));
+  }
   const invalid = !recognised || new Set(identified).size !== identified.length ||
     incoming.length > SGT_MAX_ROWS || incoming.length < old.length ||
     incoming.some(card => !Object.keys(card).length || Number(card.tournamentId ?? card.tournament_id ?? id) !== id) ||
     old.some(card => {
       if (!key(card)) return false;
       const next = index.get(key(card));
-      if (!next || sgtProviderUserId(card) !== sgtProviderUserId(next)) return true;
+      if (!next) return !replacedAttempt(card);
+      if (sgtProviderUserId(card) !== sgtProviderUserId(next)) return true;
       if (/withdraw|kicked|disqual|disput|review|^dq$|^wd$/i.test(String(next.status))) return false;
       const expected = Number(previous.number_holes) || 18;
       const before = sgtCardProgress(card, expected), after = sgtCardProgress(next, expected);
