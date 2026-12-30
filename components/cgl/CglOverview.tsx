@@ -422,10 +422,10 @@ export default function CglOverview({ children }: { children?: ReactNode }) {
         </p>
         <div className={styles.joinChecklist}>
           <span>
-            <Check size={15} /> CGS account optional
+            <Check size={15} /> CGS account required to join
           </span>
           <span>
-            <Check size={15} /> Linked SGT player details
+            <Check size={15} /> Link SGT before competition play
           </span>
           <span>
             <Check size={15} /> One season entry

@@ -1,3 +1,4 @@
+import { createHash, createHmac } from "node:crypto";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { sharePublicLoad } from "@/lib/cgl-public-load";
@@ -39,6 +40,35 @@ const resumeInput = z
   .strict();
 
 const input = z.union([purchaseInput, resumeInput]);
+
+function checkoutIssue(message: string) {
+  if (message.includes("Current paid casual registration required"))
+    return "Purchase Casual Registration first. Once Square confirms it, you can buy your Season Pass.";
+  if (message.includes("full membership must be reconciled"))
+    return "This account already has a current or pending full membership. Check Membership in your dashboard before starting another subscription.";
+  if (message.includes("Casual registration is already current or pending"))
+    return "Your Casual Registration is current or awaiting confirmation. Check your dashboard before paying again.";
+  if (message.includes("Season entry is already current"))
+    return "This account already has a pass for this season.";
+  return "This checkout is unavailable. Check your membership, registration and season eligibility, or ask CGS to review it.";
+}
+
+async function openMemberCheckout(checkout: CglSquareCheckout & {
+  request_key?: string; guest_access_key_hash?: string; guest_access_expires_at?: string;
+}, memberId: string) {
+  if (checkout.member_id !== memberId) throw new CglSquareError("This checkout belongs to a different membership.", 409);
+  if (checkout.checkout_channel !== "guest") return createCglSquareCheckout(checkout);
+  // A claimed participant may still have an outstanding legacy Square link.
+  // Preserve its immutable return URL and original expiry; never issue a second order.
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (secret && checkout.request_key && Date.parse(checkout.guest_access_expires_at ?? "") > Date.now()) {
+    const guestAccessKey = createHmac("sha256", secret)
+      .update(`cgl-guest-access:v1:${checkout.request_key}`).digest("base64url");
+    if (createHash("sha256").update(guestAccessKey).digest("hex") === checkout.guest_access_key_hash)
+      return createCglSquareCheckout(checkout, { guestAccessKey });
+  }
+  throw new CglSquareError("A previous guest payment needs review. Contact CGS before paying again.", 409);
+}
 
 function acceptedTermsVersion(checkout: CglSquareCheckout) {
   const snapshot = checkout.terms_snapshot;
@@ -148,7 +178,11 @@ export async function POST(request: Request) {
     verifyCglOrigin(request);
     // Bearer authentication is verified by Supabase; the existing shared admin token cannot buy a membership.
     const member = await getCglMemberIdentity(request);
-    const memberId = member.memberId ?? member.id;
+    if (!member.emailConfirmed)
+      return Response.json({ error: "Confirm your CGS email before paying." }, { status: 403 });
+    const memberId = member.memberId;
+    if (!memberId)
+      return Response.json({ error: "Review your membership details before paying." }, { status: 409 });
     const readiness = await getCglSquareOperationalReadiness();
     if (!readiness.ready)
       throw new CglSquareError(
@@ -179,7 +213,7 @@ export async function POST(request: Request) {
     if ("action" in body.data) {
       const { data: saved, error: savedError } = await getSupabaseAdmin()
         .from("cgl_square_checkout_intents")
-        .select("id,member_id,membership_id,environment,plan_code,season_id,amount_cents,recurring,square_plan_variation_id,square_link_id,square_order_id,payment_link_url,state,terms_snapshot")
+        .select("id,member_id,membership_id,environment,plan_code,season_id,amount_cents,recurring,square_plan_variation_id,square_link_id,square_order_id,payment_link_url,state,terms_snapshot,checkout_channel,request_key,guest_access_key_hash,guest_access_expires_at")
         .eq("id", body.data.checkoutId)
         .eq("member_id", memberId)
         .eq("environment", readiness.environment)
@@ -213,7 +247,7 @@ export async function POST(request: Request) {
         ...saved,
         environment: readiness.environment,
       } as CglSquareCheckout;
-      const url = await createCglSquareCheckout(checkout);
+      const url = await openMemberCheckout(checkout, memberId);
       return Response.json(
         {
           url,
@@ -257,8 +291,7 @@ export async function POST(request: Request) {
     if (error)
       return Response.json(
         {
-          error:
-            "This checkout is unavailable. Check your membership, registration and season eligibility, or ask CGS to review it.",
+          error: checkoutIssue(error.message),
         },
         { status: 409 },
       );
@@ -287,7 +320,7 @@ export async function POST(request: Request) {
         "The membership price has changed. Review the current quote before confirming payment.",
         409,
       );
-    const url = await createCglSquareCheckout(checkout);
+    const url = await openMemberCheckout(checkout, memberId);
     return Response.json(
       {
         url,

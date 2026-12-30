@@ -321,9 +321,21 @@ test("approved production recurring plans prepare without a season and reconcile
   assert.equal(savedPayment.amount_cents, paymentAmount);
   assert.equal(savedPayment.metadata.prorated_first_cycle, true);
 });
-test("verified production one-off payment activates exactly one live entitlement", async () => {
-  const id = await member();
+test("confirmed CGS buyer with a conflicting typed SGT name gets exactly one entitlement after verified payment", async () => {
+  const id = randomUUID();
+  await db.query("insert into auth.users values($1)",[id]);
+  const metadata = {membership_contact:{name:"Test Buyer",sgt_username:"IsolatedSeasonGuest"}};
+  const claimed = (await db.query(
+    "select cgl_claim_or_join_account($1,$2,$3,null,null,$4) value",
+    [id,"buyer@example.test","Test Buyer",metadata],
+  )).rows[0].value;
+  assert.equal(claimed.account_id,id);
+  assert.equal(claimed.sgt_username,null);
+  assert.equal(claimed.sgt_id,null);
+  assert.deepEqual(claimed.metadata.membership_contact,metadata.membership_contact);
   const intent = await prepareLive(id, "casual_registration", null, randomUUID(), 2900);
+  assert.equal(intent.checkout_channel,"account");
+  assert.equal((await membership(intent.membership_id)).state,"pending");
   const orderId = `live-order-${intent.id}`, linkId = `live-link-${intent.id}`;
   await db.query("select cgl_attach_square_checkout($1,$2,$3,$4)", [intent.id, linkId, orderId, "https://square.link/u/live-fixture"]);
   const eventId = `live-event-${randomUUID()}`, bodyHash = `live-body-hash-${randomUUID()}`;
@@ -369,6 +381,10 @@ test("verified production one-off payment activates exactly one live entitlement
   assert.equal(updated.state, "active");
   assert.equal(new Date(updated.paid_through).toISOString(), "2027-11-11T01:00:00.000Z");
   const payment = (await db.query("select * from cgl_payments where membership_id=$1", [intent.membership_id])).rows[0];
+  assert.equal(payment.member_id,id);
+  const contact = (await db.query("select email, metadata->'membership_contact' as submitted from cgl_members where account_id=$1",[id])).rows[0];
+  assert.equal(contact.email,"buyer@example.test");
+  assert.deepEqual(contact.submitted,metadata.membership_contact);
   assert.equal(payment.external_id, `square:production:${paymentId}`);
   assert.equal(payment.state, "completed");
   assert.equal(payment.metadata.environment, "production");
@@ -989,11 +1005,13 @@ test("a verified account claims the guest participant without moving its financi
   const claimed = (
     await db.query(
       "select cgl_claim_or_join_account($1,$2,$3,$4,$5,$6) value",
-      [accountId, "guest@example.test", "Guest Golfer", "GuestGolfer", null, {}],
+      [accountId, "guest@example.test", "Guest Golfer", null, null, {membership_contact:{name:"Guest Golfer",sgt_username:"UpdatedHandle"}}],
     )
   ).rows[0].value;
   assert.equal(claimed.id, participant.id);
   assert.equal(claimed.account_id, accountId);
+  assert.equal(claimed.sgt_username,"GuestGolfer");
+  assert.equal(claimed.metadata.membership_contact.sgt_username,"UpdatedHandle");
   assert.equal(
     (await db.query("select count(*)::int n from cgl_members where account_id=$1", [accountId])).rows[0].n,
     1,

@@ -49,6 +49,84 @@ export function membershipOption(plan: CglRow): string {
   return `${str(plan.name).replace(/ membership$/i, "")} · ${price}/${unit}`;
 }
 
+export function membershipDirectory(data: CglSnapshot, now = Date.now()) {
+  const plans = new Map(rows(data.plans).map(plan => [plan.code, plan.name]));
+  const seasons = new Map(rows(data.seasons).map(season => [season.id, season.name]));
+  const intents = new Map(rows(data.square_checkout_intents)
+    .filter(intent => intent.environment === "production")
+    .map(intent => [intent.membership_id, intent]));
+  const memberships = new Map<unknown, CglRow[]>();
+  // The top-level memberships list excludes sandbox payments, unlike billing history.
+  for (const item of rows(data.memberships)) {
+    if (row(item.metadata).environment === "sandbox") continue;
+    const group = memberships.get(item.member_id) ?? [];
+    group.push(item);
+    memberships.set(item.member_id, group);
+  }
+  return rows(data.members).flatMap(member => {
+    const contact = row(row(member.metadata).membership_contact);
+    const records = memberships.get(member.id) ?? [{}];
+    return records.map(record => {
+      const intent = intents.get(record.id);
+      const price = intent?.amount_cents ?? row(record.metadata).price_cents;
+      return {
+        id: str(record.id, str(member.id)), member_id: member.id,
+        name: str(contact.name ?? member.display_name), email: str(member.email),
+        membership: str(plans.get(record.plan_code) ?? record.plan_code, "No purchase").replaceAll("_", " "),
+        status: (["active","cancel_scheduled"].includes(str(record.state)) && Date.parse(str(record.paid_through)) <= now
+          ? "expired" : str(record.state, "Profile only")).replaceAll("_", " "),
+        submitted_SGT: str(contact.sgt_username ?? (!member.sgt_verified_at ? member.sgt_username : null)),
+        verified_SGT: member.sgt_verified_at ? str(member.sgt_username) : "Not linked",
+        season: str(seasons.get(intent?.season_id)),
+        plan_price: price != null ? aud(price) : "-",
+        paid_through: record.paid_through ? date(record.paid_through) : "-",
+        next_billing: record.next_billing_at ? date(record.next_billing_at) : "-",
+        account: member.account_id ? "CGS" : "Legacy guest",
+        handicap: str(member.handicap), handicap_status: str(member.handicap_status), eligibility: str(member.eligibility),
+      };
+    });
+  });
+}
+
+// One row per player for day-to-day use. The directory retains each separate
+// agreement for receipts, export and renewals, including historical attempts.
+export function memberRoster(data: CglSnapshot, now = Date.now()) {
+  const directory = membershipDirectory(data, now);
+  const people = new Map<unknown, typeof directory>();
+  for (const entry of directory) {
+    const group = people.get(entry.member_id) ?? [];
+    group.push(entry);
+    people.set(entry.member_id, group);
+  }
+  const balances = new Map<unknown, { available: number; due: number; next: number }>();
+  for (const lot of rows(data.credit_lots)) {
+    const expiry = Date.parse(str(lot.expires_at));
+    const amount = num(lot.remaining_amount);
+    if (!(expiry > now && amount > 0)) continue;
+    const wallet = balances.get(lot.member_id) ?? { available: 0, due: 0, next: Infinity };
+    wallet.available += amount;
+    if (expiry <= now + 30 * 86400000) wallet.due += amount;
+    wallet.next = Math.min(wallet.next, expiry);
+    balances.set(lot.member_id, wallet);
+  }
+  return Array.from(people.values(), records => {
+    const contact = records[0];
+    const wallet = balances.get(contact.member_id);
+    const current = records.filter(item => ["active", "cancel scheduled"].includes(item.status));
+    const pending = records.filter(item => ["pending", "past due"].includes(item.status));
+    const visible = current.length ? current : pending;
+    return {
+      id: str(contact.member_id), name: contact.name, email: contact.email,
+      sgt: contact.verified_SGT !== "Not linked" ? contact.verified_SGT : contact.submitted_SGT,
+      membership: visible.length ? [...new Set(visible.map(item => item.membership))].join(" + ") : "No current plan",
+      status: visible.length ? [...new Set(visible.map(item => item.status))].join(", ") :
+        contact.status === "Profile only" ? "Profile only" : "Inactive",
+      credits: wallet?.available ?? 0, expiring: wallet?.due ?? 0,
+      next_expiry: wallet ? date(new Date(wallet.next).toISOString()) : "-",
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function date(value: unknown, withTime = false): string {
   if (typeof value !== "string" || !Number.isFinite(Date.parse(value)))
     return "To be confirmed";

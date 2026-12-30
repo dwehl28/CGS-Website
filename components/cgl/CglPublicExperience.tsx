@@ -47,7 +47,7 @@ const faq = [
   ],
   [
     "Do I need an SGT account?",
-    "Yes, an SGT identity is required for tournament and score matching. A CGS website account is optional: enter your exact SGT username when purchasing, or link your SGT profile from a CGS account. Never share your SGT password.",
+    "You need a CGS account to buy a membership. You can pay before linking SGT. An SGT identity is required for competition play and score matching. Never share your SGT password.",
   ],
   [
     "Which scores count towards the championship?",
@@ -825,7 +825,7 @@ function MembershipTeaser({ data }: { data: CglSnapshot }) {
         <h2>Pick your membership.</h2>
         <p>
           Join as a full member or register as a casual and buy a separate
-          Season Pass when season entries open. A CGS website account is optional.
+          Season Pass when season entries open. Sign in or create a free CGS account to pay.
         </p>
         <Link className={s.primary} href="/cgl/memberships">
           Compare memberships
@@ -890,7 +890,7 @@ function PlayerDirectory({ data }: { data: CglSnapshot }) {
   ) : (
     <CglEmpty title="The Season 1 field is forming">
       Public player profiles will appear here as registrations are approved and
-      SGT identities are linked. A CGS website account is not required to enter.
+      SGT identities are linked. Anyone can follow the results.
     </CglEmpty>
   );
 }
@@ -1138,7 +1138,7 @@ function CglHome({ data, initialClock }: { data: CglSnapshot; initialClock?: num
             </Link>
           </div>
           <div className={s.heroTrust}>
-            <span>Account optional</span>
+            <span>CGS account required to join</span>
             <span>Square checkout in AUD</span>
             <span>Tour listed on SGT</span>
           </div>
@@ -1172,7 +1172,7 @@ function CglHome({ data, initialClock }: { data: CglSnapshot; initialClock?: num
           <span>How the chase works</span>
           <h2>Simple to enter. Worth following.</h2>
           {[
-            ["Join", "Choose a membership or casual registration. A CGS account is optional."],
+            ["Join", "Sign in or create a CGS account, then choose a membership or casual registration."],
             ["Qualify", "Complete the required 18 or 54 verified holes and have your SGT handicap checked."],
             ["Compete", "Play two nine-hole courses per championship round before the published close."],
             ["Follow", "SGT results flow into CGL standings, profiles and weekly honours."],
@@ -1341,7 +1341,7 @@ export default function CglPublicExperience({
             <SectionHead
               label="Compare plans"
               title="Choose the access that fits your season."
-              text="Memberships and Casual Registration are separate from Season 1 entry. A website account is optional at checkout, and all charges are shown in AUD before payment."
+              text="Sign in or create a free CGS account to purchase. No SGT match is needed at checkout. Charges are shown in AUD before payment."
             />
             <MembershipComparison />
           </section>
@@ -1352,7 +1352,7 @@ export default function CglPublicExperience({
               and does not automatically renew. It is not tied to one season.
               Annual, monthly and weekly memberships renew automatically at the
               disclosed cadence until cancelled from the member dashboard or,
-              for an account-free purchase, by contacting CGS.
+              for a previous guest purchase, by contacting CGS.
             </p>
             <Link className={s.textLink} href="/cgl/terms">
               Review pricing and policy status
@@ -1387,8 +1387,7 @@ export default function CglPublicExperience({
             </div>
             <p>
               Profiles only use approved CGL and SGT competition information.
-              Purchase can be completed without an account; players can link an
-              optional CGS account later.
+              Public results are open to everyone. Sign in to purchase a membership.
             </p>
           </div>
           <PlayerDirectory data={data} />
@@ -1534,7 +1533,7 @@ export default function CglPublicExperience({
                 Spend credits on available CGS merchandise, equipment and
                 sponsor rewards. Each item shows its credit price. Credits stay
                 with your participant record after cancellation and expire 18
-                months from issue. A CGS account is required only to redeem them
+                months from issue. Sign in to your CGS account to redeem them
                 through the private dashboard.
               </p>
               <div className={s.actions}>
@@ -1623,7 +1622,7 @@ export default function CglPublicExperience({
               [
                 CheckCircle2,
                 "Keep track of everything",
-                "Live public standings work without a CGS account. An optional account adds a private dashboard for rounds, rewards and billing.",
+                "Public standings are open to everyone. A CGS account is required for memberships and gives you a private dashboard for rounds, rewards and billing.",
               ],
             ].map(([Icon, t, b]) => {
               const Mark = Icon as typeof Globe2;

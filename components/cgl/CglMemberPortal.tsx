@@ -229,7 +229,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
   const [session, setSession] = useState<Session | null>(null);
   const [checked, setChecked] = useState(false);
   const [data, setData] = useState<CglSnapshot>({ status: "loading" });
-  const [tab, setTab] = useState("Overview");
+  const [tab, setTab] = useState(join ? "Membership" : "Overview");
   const [mode, setMode] = useState(join ? "register" : "login");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -293,6 +293,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
     const { data: subscription } = client.auth.onAuthStateChange(
       (_event, current) => {
         if (accountId.current !== (current?.user.id ?? null)) {
+          setData({ status: "loading" });
           setCheckoutQuote(null);
           setCheckoutTermsAccepted(false);
           setCancelQuote(null);
@@ -301,7 +302,6 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
         }
         accountId.current = current?.user.id ?? null;
         ++loadSequence.current;
-        setData({ status: "loading" });
         setSession(current);
         setChecked(true);
         if (current) void load(current.access_token, controller.signal);
@@ -326,7 +326,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
         if (!cglPlanRequiresSeason(requestedPlan)) setSelectedSeason("");
         setTab("Membership");
       }, 0);
-    if (requested)
+    if (requested && !join)
       setTimeout(
         () =>
           setTab(tabs.find((t) => t.toLowerCase() === requested) ?? "Overview"),
@@ -337,7 +337,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
       controller.abort();
       subscription.subscription.unsubscribe();
     };
-  }, [load]);
+  }, [load, join]);
   useEffect(() => {
     const checkoutId = new URLSearchParams(window.location.search).get("checkout");
     if (!session || !checkoutId || !uuidPattern.test(checkoutId)) return;
@@ -438,16 +438,18 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/cgl/dashboard`,
+            emailRedirectTo: join || tab === "Membership"
+              ? `${window.location.origin}/cgl/join?plan=${encodeURIComponent(selectedPlan)}`
+              : `${window.location.origin}/cgl/dashboard`,
           },
         });
         if (error) throw error;
         if (!auth.session)
           setMessage(
-            "Check your email to verify your CGS account, then sign in here. Existing testers can use their account setup invitation.",
+            "Check your email to confirm your CGS account, then sign in to continue. If you already have an account, use Sign in.",
           );
         else
-          setMessage("Your CGS account is ready. Add your CGL profile below.");
+          setMessage("Your CGS account is ready. Check your details below.");
       } else {
         const { error } = await client.auth.signInWithPassword({
           email,
@@ -519,11 +521,33 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
       if (cglPlanRequiresSeason(planCode) && !uuidPattern.test(seasonId)) {
         throw new Error("Choose an open season for the $100 Season Pass.");
       }
-      if (checkoutQuote && checkoutQuote.purchaseEnabled !== true) {
+      if (!pendingCheckout && checkoutQuote && checkoutQuote.purchaseEnabled !== true) {
         throw new Error("Square setup or the required payment disclosures are still pending. No payment has been taken.");
       }
-      if (checkoutQuote && form.get("terms") !== "on") {
+      if (!pendingCheckout && checkoutQuote && form.get("terms") !== "on") {
         throw new Error("Review the payment details and accept the membership terms before continuing to Square.");
+      }
+      if (!checkoutQuote || pendingCheckout) {
+        const saved = await fetch("/api/cgl/member", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save_membership_details",
+            displayName: form.get("displayName"),
+            sgtUsername: form.get("sgtUsername"),
+          }),
+        });
+        if (!saved.ok) {
+          const problem = await saved.json();
+          throw new Error(str(problem.message ?? problem.error, "Your details could not be saved. Please try again."));
+        }
+        if (accountId.current !== session.user.id) return;
+        if (pendingCheckout) {
+          await resumeCheckout(str(pendingCheckout.id));
+          return;
+        }
+        // A first review can also claim an existing guest's purchase history.
+        if (!join) void load(session.access_token);
       }
       const scope = cglCheckoutStorageKey(session.user.id, planCode, seasonId);
       let storage: Storage | null = null;
@@ -556,6 +580,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
             },
       );
       const result = await response.json();
+      if (accountId.current !== session.user.id) return;
       if (!response.ok)
         throw new Error(
           str(result.message ?? result.error, "Checkout is not yet available."),
@@ -627,6 +652,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
     }
   }
   const member = row(data.member);
+  const contact = row(row(member.metadata).membership_contact);
   const billing = row(data.billing);
   const billingIsTest = str(billing.environment, "sandbox") !== "production";
   const checkoutReadiness = row(checkoutQuote?.readiness ?? billing.readiness);
@@ -634,13 +660,18 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
     checkoutReadiness.subscriptionActionsEnabled === true;
   const purchaseSeasons = rows(data.seasons).filter((season) => {
     const status = str(season.status, "");
-    return !status || ["registration", "published", "active"].includes(status);
+    const config = row(season.config);
+    if (config.regulation === "hidden-gems-2027-v1" && (config.schedule_approved !== true || !config.entry_opens_at)) return false;
+    return (!status || ["registration", "published", "active"].includes(status)) &&
+      (!season.ends_at || Date.parse(String(season.ends_at)) > Date.now()) &&
+      (!config.entry_opens_at || Date.parse(String(config.entry_opens_at)) <= Date.now());
   });
+  const seasonChoice = purchaseSeasons.length === 1 ? str(purchaseSeasons[0].id) : selectedSeason;
   const pendingCheckout = rows(billing.checkouts).find((checkout) =>
     str(checkout.state) === "pending" &&
     cglCheckoutTermsAreCurrent(checkout, checkoutReadiness) &&
     str(checkout.plan_code) === selectedPlan &&
-    (!cglPlanRequiresSeason(selectedPlan) || str(checkout.season_id) === selectedSeason),
+    (!cglPlanRequiresSeason(selectedPlan) || str(checkout.season_id) === seasonChoice),
   );
   const cancellationPolicyApproved = billing.cancellationPolicyApproved === true;
   const memberships = rows(data.memberships);
@@ -728,14 +759,15 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
           label="Your CGS account"
           title={
             join
-              ? "Your next season starts here."
+              ? "Join the league."
               : "Welcome to your clubhouse."
           }
         >
-          Use your CGS account to follow your CGL results, manage membership and
-          enjoy your rewards.
+          {join ? "Sign in or create a free CGS account to buy a membership. No SGT match is needed to pay."
+            : "Use your CGS account to follow your CGL results, manage membership and enjoy your rewards."}
         </CglHeading>
         <div className={`${s.panel} ${s.login}`}>
+          {join && <p className={s.badge}>Selected: {selectedPlan === "casual_season" ? "Season Pass" : selectedPlan.replaceAll("_", " ")}</p>}
           <div
             className={s.authToggle}
             role="tablist"
@@ -810,9 +842,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
           </form>
           {notice}
           <p className={s.fine}>
-            Trial player? Use the password you chose through your CGS setup
-            invitation. An invitation without a chosen password does not give
-            you a sign-in password.
+            Already purchased as a guest? Use the same email address to keep your previous purchases.
           </p>
           <div className={s.actions}>
             <Link className={s.textLink} href="/account/setup">
@@ -829,11 +859,11 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
     <div className={s.page}>
       <div className={s.sectionHead}>
         <CglHeading
-          label="My clubhouse"
-          title={`Welcome${member.sgt_username ? `, ${str(member.sgt_username)}` : " to CGL"}.`}
+          label={join ? "CGL membership" : "My clubhouse"}
+          title={join ? "Your membership." : `Welcome${member.sgt_username ? `, ${str(member.sgt_username)}` : " to CGL"}.`}
         >
-          Your season, your results and everything you have earned along the
-          way.
+          {join ? "Check your details, review the price in AUD and pay securely with Square." :
+            "Your season, your results and everything you have earned along the way."}
         </CglHeading>
         <button
           className={s.smallButton}
@@ -847,6 +877,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
           Sign out
         </button>
       </div>
+      {join ? <Link className={s.textLink} href="/cgl/dashboard?tab=membership">Manage current memberships</Link> :
       <div className={s.tabs} role="tablist" aria-label="Your clubhouse">
         {tabs.map((t) => (
           <button
@@ -865,7 +896,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
               : ""}
           </button>
         ))}
-      </div>
+      </div>}
       {notice}
       {!ready ? (
         <div className={s.notice} role="status">
@@ -877,7 +908,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
               )}
         </div>
       ) : null}
-      {ready && data.joined !== true ? (
+      {ready && data.joined !== true && tab !== "Membership" ? (
         <article className={s.panel}>
           <h2>Make it your clubhouse.</h2>
           <p>
@@ -1200,6 +1231,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
       ) : null}
       {tab === "Membership" ? (
         <>
+          {!join && <>
           <div className={s.grid2}>
             <article className={s.panel}>
               <CreditCard size={24} />
@@ -1309,18 +1341,15 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
             </article>
           </div>
           <CglSandboxBilling billing={billing} ready={ready} busy={busy} syncing={billingSyncing} message={billingMessage} onRefresh={() => { void refreshSquareTestPayments(); }} />
-          <section className={s.section}>
+          </>}
+          {ready && <section className={s.section}>
             <h2 style={{ fontSize: 25, fontWeight: 800, marginBottom: 20 }}>
               Choose your membership
             </h2>
             <form
+              key={session.user.id}
               className={s.panel}
-              onSubmit={pendingCheckout
-                ? (event) => {
-                    event.preventDefault();
-                    void resumeCheckout(str(pendingCheckout.id));
-                  }
-                : checkout}
+              onSubmit={checkout}
             >
               <div className={s.notice}>{billingIsTest
                 ? "Square Sandbox only. All test prices are AUD. Test payments do not activate real membership access."
@@ -1328,10 +1357,25 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
                   ? "Secure live Square checkout in AUD. Annual, monthly and weekly memberships renew automatically until cancelled; only the $100 Season Pass requires a season."
                   : "Secure live Square checkout in AUD. Recurring memberships are temporarily unavailable while their connection is checked."}</div>
               <div className={s.formGrid}>
+                <label className={s.field}>Full name
+                  <input name="displayName" autoComplete="name" required minLength={2} maxLength={120} readOnly={busy}
+                    defaultValue={str(contact.name, data.joined ? str(member.display_name, "") : str(session.user.user_metadata?.full_name, ""))}
+                    onChange={() => { setCheckoutQuote(null); setCheckoutTermsAccepted(false); }} />
+                </label>
+                <label className={s.field}>CGS account email
+                  <input type="email" readOnly value={session.user.email ?? ""} />
+                </label>
+                <label className={`${s.field} ${s.full}`}>SGT username (optional)
+                  <input name="sgtUsername" autoComplete="off" maxLength={64} readOnly={busy}
+                    defaultValue={str(contact.sgt_username ?? member.sgt_username, "")}
+                    onChange={() => { setCheckoutQuote(null); setCheckoutTermsAccepted(false); }} />
+                  <small>For the league team only. You can pay without an SGT match. Link your verified SGT profile separately for competitions.</small>
+                </label>
                 <label className={`${s.field} ${s.full}`}>
                   Plan
                   <select
                     name="plan"
+                    disabled={busy}
                     value={selectedPlan}
                     onChange={(e) => {
                       const planCode = e.target.value;
@@ -1341,7 +1385,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
                       setCheckoutTermsAccepted(false);
                     }}
                   >
-                    {rows(data.plans).map((p) => {
+                    {rows(data.plans).filter(p => p.active !== false).map((p) => {
                       const code = str(p.code);
                       const recurring = ["annual", "monthly", "weekly"].includes(code);
                       const unavailable = (recurring && !recurringCheckoutEnabled) ||
@@ -1361,7 +1405,8 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
                     <select
                       required
                       name="season"
-                      value={selectedSeason}
+                      disabled={busy}
+                      value={seasonChoice}
                       onChange={(e) => {
                         setSelectedSeason(e.target.value);
                         setCheckoutQuote(null);
@@ -1411,13 +1456,13 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
                 </div>
               ) : (
                 <p className={s.reviewHint}>
-                  Step 1 of 2: review the exact AUD charge before opening Square.
+                  Step 1 of 2: save your member details and review the AUD charge. No payment is taken at this step.
                 </p>
               )}
               <div className={s.actions}>
                 <button
                   className={s.primary}
-                  disabled={busy || billingSyncing || !ready || data.joined !== true || (!pendingCheckout && checkoutQuote ? checkoutQuote.purchaseEnabled !== true || !checkoutTermsAccepted : false)}
+                  disabled={busy || billingSyncing || !ready || (!pendingCheckout && checkoutQuote ? checkoutQuote.purchaseEnabled !== true || !checkoutTermsAccepted : false)}
                 >
                   {busy
                     ? pendingCheckout
@@ -1437,8 +1482,8 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
                 </Link>
               </div>
             </form>
-          </section>
-          <section className={s.section}>
+          </section>}
+          {!join && <section className={s.section}>
             <h2 style={{ fontSize: 24, fontWeight: 800, marginBottom: 18 }}>
               Payment history
             </h2>
@@ -1470,7 +1515,7 @@ export default function CglMemberPortal({ join = false }: { join?: boolean }) {
                 does not activate membership.
               </CglEmpty>
             )}
-          </section>
+          </section>}
         </>
       ) : null}
       {tab === "Rewards" ? (

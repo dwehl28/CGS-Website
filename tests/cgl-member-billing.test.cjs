@@ -38,6 +38,93 @@ const portal = portalModule();
 const render = (View, props) => renderToStaticMarkup(React.createElement(View, props));
 const TEST_PAYMENT = "square:sandbox-payment";
 
+const registerData = {
+  status:"ready", role:"super_admin",
+  members:[{id:"a",display_name:"Jordan Taylor",email:"jordan.taylor@example.test",sgt_username:"JT_Golf"},
+    {id:"b",display_name:"Charlie Riley",email:"charlie@example.test"}],
+  seasons:[{id:"season",name:"Hidden Gems Tour",status:"registration",config:{regulation:"hidden-gems-2027-v1",schedule_approved:true}}],
+  weeks:[{id:"w",season_id:"season",name:"Round one",phase:"championship",status:"draft",config:{event_approved:false}}],
+  plans:[{code:"casual_registration", name:"Casual Registration"},{code:"casual_season",name:"Season Pass"},{code:"weekly",name:"Weekly"}],
+  memberships:[{id:"old",member_id:"a",plan_code:"weekly",state:"cancelled"},
+    {id:"reg",member_id:"a",plan_code:"casual_registration",state:"active"},
+    {id:"pass",member_id:"a",plan_code:"casual_season",state:"active"},
+    {id:"attempt",member_id:"a",plan_code:"casual_registration",state:"pending"},
+    {id:"exp",member_id:"b",plan_code:"weekly",state:"active",paid_through:"2020-01-01"}],
+  credit_lots:[{member_id:"a",remaining_amount:10,expires_at:"2099-01-01"},
+    {member_id:"a",remaining_amount:5,expires_at:"2099-02-01"},
+    {member_id:"a",remaining_amount:20,expires_at:"2020-01-01"}],
+};
+
+test("register groups current plans, excludes expired lots and separates upcoming expiry", () => {
+  const roster=ui.memberRoster(registerData,Date.parse("2098-12-10"));
+  assert.equal(roster.length,2);
+  assert.equal(roster[0].membership,"No current plan");
+  assert.equal(roster[1].membership,"Casual Registration + Season Pass");
+  assert.equal(roster[1].credits,15);
+  assert.equal(roster[1].expiring,10);
+  assert.equal(roster[1].status,"active");
+});
+
+function renderAdmin(tab, role="super_admin") {
+  const Plain = ({children,title}) => React.createElement("div",null,title,children);
+  const shared = {
+    "./cgl-ui":ui, "@/lib/cgl-season-one":compile("lib/cgl-season-one.ts"),
+    "./Cgl2027.module.css":{default:new Proxy({}, {get:(_,name)=>String(name)})},
+    "./CglOperations.module.css":{default:new Proxy({}, {get:(_,name)=>String(name)})},
+  };
+  const state=[{...registerData,role},tab];
+  const {default:Admin}=compile("components/cgl/CglAdminCentre.tsx",{
+    ...shared, react:{...React,useEffect(){},useState(initial){return React.useState(state.length ? state.shift() : initial);}},
+    "next/link":{default:Plain}, "@/components/ClubhouseAdminLogin":{default:Plain},
+    "@/lib/supabase-browser":{}, "@/lib/cgl-engine":compile("lib/cgl-engine.ts"),
+    "@/lib/cgl-round-email":{renderCglRoundEmail:()=>({html:"",subject:"Example"})},
+    "./CglPublicExperience":{CglEmpty:Plain,CglHeading:Plain}, "./CglWeeklyAdmin":{default:Plain},
+    "./CglReportAdmin":{default:Plain},"./CglMemberRegister":compile("components/cgl/CglMemberRegister.tsx",shared),
+  });
+  return render(Admin,{});
+}
+
+test("admin views show plans, credit rules and approved schedules without a repeat approval form", () => {
+  for (const page of ["Overview","Members","Credits"]) {
+    const html=renderAdmin(page);
+    assert.match(html,/Casual Registration \+ Season Pass/);
+    if (page==="Credits") {
+      assert.match(html,/15 credits/);
+      assert.match(html,/Export ledger/);
+      assert.match(html,/Round prizes/);
+    }
+  }
+  const tour=renderAdmin("Hidden Gems");
+  assert.match(tour,/Schedule approved/);
+  assert.match(tour,/Awaiting SGT verification/);
+  assert.doesNotMatch(tour,/Approve the season schedule|Before opening|Database ID/);
+  assert.doesNotMatch(renderAdmin("Overview","results_admin"),/Manage members|Credits available|jordan.taylor/);
+});
+
+test("secondary admin tools render inside their task groups", () => {
+  for (const tab of ["Fixtures","SGT sync","Results","Rewards shop","Prizes","Gifts","Finance","Messages","Settings","Audit log"])
+    assert.match(renderAdmin(tab), /CGL administration/);
+});
+
+test("membership directory keeps submitted details separate from verified SGT and pending separate from paid", () => {
+  const directory=ui.membershipDirectory({
+    members:[{id:"1",account_id:"account",email:"member@example.test",sgt_username:"Linked",sgt_verified_at:"2026-10-01",
+      metadata:{membership_contact:{name:"Test Member",sgt_username:"New handle"}}},{id:"2",email:"legacy@example.test"}],
+    plans:[{code:"casual_season",name:"Season Pass"}],seasons:[{id:"open",name:"Hidden Gems"}],
+    memberships:[{id:"a",member_id:"1",plan_code:"casual_registration",state:"active"},
+      {id:"b",member_id:"1",plan_code:"casual_season",state:"pending"},
+      {id:"test",member_id:"2",metadata:{environment:"sandbox"}}],
+    square_checkout_intents:[{membership_id:"b",season_id:"open",amount_cents:10000,environment:"production"}],
+  });
+  assert.deepEqual(directory.map(r=>r.status),["active","pending","Profile only"]);
+  assert.equal(directory[1].submitted_SGT,"New handle");
+  assert.equal(directory[1].verified_SGT,"Linked");
+  assert.equal(directory[1].name,"Test Member");
+  assert.equal(directory[1].season,"Hidden Gems");
+  assert.equal(directory[1].membership,"Season Pass");
+  assert.equal(directory[1].plan_price,"$100");
+});
+
 test("compact membership options preserve prices and distinguish recurring from one-off billing", () => {
   for (const [interval, price, expected] of [
     ["annual", 24900, "Annual · $249/year"],
@@ -129,7 +216,29 @@ test("checkout recovery keys survive refresh but are isolated by account, plan a
   assert.notEqual(portal.getCglCheckoutRequestKey(storage, scope), "invalid");
 });
 
-test("the actual checkout form redirects to sandbox.square.link and rejects lookalike suffix hosts", async () => {
+test("join page requires a CGS account, then lets a new buyer review without an SGT link or extra profile step", () => {
+  function html(session) {
+    let i=0;
+    const state=[session,true,{status:"ready", joined:false,plans:[{code:"casual_registration",price_cents:2900}],
+      billing:{environment:"production",readiness:{subscriptionActionsEnabled:true}}}];
+    const {default:Portal}=portalModule({...React,useEffect(){},useState(initial){
+      return React.useState(i<state.length?state[i++]:initial);
+    }});
+    return render(Portal,{join:true});
+  }
+  const loggedOut=html(null);
+  assert.match(loggedOut,/Create CGS account/);
+  assert.match(loggedOut,/Sign in/);
+  assert.doesNotMatch(loggedOut,/Review payment/);
+  const signedIn=html({user:{id:"new-account",email:"buyer@example.test"}});
+  assert.match(signedIn,/buyer@example.test/);
+  assert.match(signedIn,/SGT username \(optional\)/);
+  assert.match(signedIn,/name="sgtUsername"[^>]*>/);
+  assert.doesNotMatch(signedIn,/name="sgtUsername"[^>]*required|Create my CGL profile|Request cancellation/);
+  assert.match(signedIn,/<button(?![^>]*disabled)[^>]*>Review payment/);
+});
+
+test("the actual checkout form saves buyer details before review and only redirects to approved Square hosts", async () => {
   const original = { fetch: global.fetch, window: global.window, FormData: global.FormData };
   const findCheckout = (node) => {
     if (!node || typeof node !== "object") return null;
@@ -142,6 +251,7 @@ test("the actual checkout form redirects to sandbox.square.link and rejects look
   };
   try {
     for (const [url, accepted] of [
+      [null, false],
       ["https://sandbox.square.link/u/test-only", true],
       ["https://square.link/u/test-only", true],
       ["https://sandbox.square.link.evil.example/u/test-only", false],
@@ -152,28 +262,38 @@ test("the actual checkout form redirects to sandbox.square.link and rejects look
       const redirected = [], changed = [];
       const state = [
         { user: { id: "fixture-account" }, access_token: "fixture-token" }, true,
-        { status: "ready", joined: true }, "Membership", "login", false, "", false, null,
-        { planCode: "monthly", amountCents: 2995, recurring: true, billingInterval: "monthly", purchaseEnabled: true, termsVersion: "test-terms", readiness: { ready: true } },
+        { status: "ready", joined: !!url }, "Membership", "login", false, "", false, null,
+        url && { planCode: "monthly", amountCents: 2995, recurring: true, billingInterval: "monthly", purchaseEnabled: true, termsVersion: "test-terms", readiness: { ready: true } },
       ];
       const { default: Portal } = portalModule({
         ...React, useEffect() {}, useCallback(callback) { return callback; },
-        useRef(initial) { return { current: initial }; },
+        useRef(initial) { return { current: initial ?? "fixture-account" }; },
         useState(initial) { const index = stateIndex++; return [index < state.length ? state[index] : initial, (value) => changed.push(value)]; },
       });
       const saved = new Map();
       global.window = { sessionStorage: { getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value) }, location: { assign: (value) => redirected.push(value) } };
       global.FormData = class { constructor(form) { this.values = form; } get(key) { return this.values[key] ?? null; } };
-      global.fetch = async (_url, options) => {
+      const requests = [];
+      global.fetch = async (path, options) => {
+        requests.push(path);
         assert.equal(options.headers.Authorization, "Bearer fixture-token");
+        if (path === "/api/cgl/member") {
+          assert.deepEqual(JSON.parse(options.body), {action:"save_membership_details",displayName:"New Buyer",sgtUsername:"Unmatched"});
+          return {ok:true};
+        }
+        if (!url) return {ok:true, json:async () => ({planCode:"monthly",amountCents:2995})};
         assert.equal(JSON.parse(options.body).acceptedAmountCents, 2995);
         assert.equal(JSON.parse(options.body).termsVersion, "test-terms");
         return { ok: true, json: async () => ({ url }) };
       };
-      const form = findCheckout(Portal({}));
+      const form = findCheckout(Portal({join:true}));
       assert.ok(form, "real member checkout form exists");
-      await form.props.onSubmit({ preventDefault() {}, currentTarget: { plan: "monthly", terms: "on" } });
+      await form.props.onSubmit({ preventDefault() {}, currentTarget: { plan: "monthly", terms: "on", displayName:"New Buyer", sgtUsername:"Unmatched" } });
       assert.deepEqual(redirected, accepted ? [url] : []);
-      if (!accepted) assert.ok(changed.includes("Square returned an unexpected checkout address."));
+      if (!url) {
+        assert.deepEqual(requests, ["/api/cgl/member","/api/cgl/checkout?planCode=monthly"]);
+        assert.ok(changed.some(value => value?.amountCents === 2995));
+      } else if (!accepted) assert.ok(changed.includes("Square returned an unexpected checkout address."));
     }
   } finally {
     Object.assign(global, original);

@@ -19,7 +19,7 @@ function harness(options={}) {
   const calls={rpc:[],checkout:[],retire:[],lookup:[],sync:[],receipt:[],worker:[],after:[],audit:[]};
   const platform={
     verifyCglOrigin(request){if(request.headers.get('origin')&&request.headers.get('origin')!=='https://example.test')throw new BillingError('Wrong origin',403);},
-    async getCglMemberIdentity(request){if(request.headers.get('authorization')!=='Bearer member')throw new BillingError('Sign in',401);return{id:memberId,email:'own@example.invalid'};},
+    async getCglMemberIdentity(request){if(request.headers.get('authorization')!=='Bearer member')throw new BillingError('Sign in',401);return{id:memberId,memberId:options.noProfile?undefined:memberId,emailConfirmed:!options.unconfirmed,email:'own@example.invalid'};},
     cglApiFailure(error){return Response.json({error:error.message},{status:error.status??500});},
   };
   const square={
@@ -148,30 +148,56 @@ test('a failed season query leaves ordinary plans available; pricing errors are 
   }
   assert.equal((await h.checkout.GET(request)).status,404);
 });
-test('guest checkout needs no CGS login and binds exact contact and SGT details to one protected intent',async()=>{
-  const saved=process.env.SUPABASE_SERVICE_ROLE_KEY;
-  process.env.SUPABASE_SERVICE_ROLE_KEY='test-only-service-role-secret-with-enough-entropy';
-  try {
-    const h=harness({environment:'production',intent:{id:checkoutId,member_id:memberId,membership_id:'33333333-3333-4333-8333-333333333333',checkout_channel:'guest',amount_cents:2900,recurring:false,environment:'production',terms_snapshot:{terms_version:termsVersion}}});
-    const response=await h.guest.POST(new Request('https://example.test/api/cgl/guest-checkout',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json','x-forwarded-for':'203.0.113.20'},body:JSON.stringify({displayName:'Guest Golfer',email:'Guest@Example.test',sgtUsername:'GuestGolfer',planCode:'casual_registration',requestKey:checkoutId,termsAccepted:true,termsVersion,acceptedAmountCents:2900})}));
-    assert.equal(response.status,200);
-    const body=await response.json();
-    assert.match(body.accessKey,/^[A-Za-z0-9_-]{43}$/);
-    assert.equal(h.calls.rpc[0][0],'cgl_prepare_guest_square_checkout');
-    assert.equal(h.calls.rpc[0][1].p_email,'guest@example.test');
-    assert.equal(h.calls.rpc[0][1].p_sgt_username,'GuestGolfer');
-    assert.match(h.calls.rpc[0][1].p_access_key_hash,/^[0-9a-f]{64}$/);
-    assert.match(h.calls.rpc[0][1].p_rate_fingerprint,/^[0-9a-f]{64}$/);
-    assert.equal(h.calls.checkout[0][0].member_id,memberId);
-    assert.equal(h.calls.checkout[0][1].guestAccessKey,body.accessKey);
-  } finally {
-    if(saved==null)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=saved;
+test('legacy guest purchase and unconfirmed accounts never open Square',async()=>{
+  const h=harness({environment:'production'});
+  const response=await h.guest.POST(post('/api/cgl/guest-checkout',{...purchase,email:'guest@example.test',sgtUsername:'Example'}));
+  assert.equal(response.status,401);
+  assert.equal(h.calls.rpc.length+h.calls.checkout.length,0);
+  for(const [options,status] of [[{unconfirmed:true},403],[{noProfile:true},409]]) {
+    const account=harness(options);
+    for(const body of [purchase,{action:'resume',checkoutId}]){
+      assert.equal((await account.checkout.POST(post('/api/cgl/checkout',body))).status,status);
+      assert.equal(account.calls.rpc.length+account.calls.checkout.length,0);
+    }
+  }
+});
+test('all five member checkout requests work without any SGT identity or player lookup',async()=>{
+  for(const [planCode,acceptedAmountCents] of Object.entries({annual:24900,monthly:2995,weekly:895,casual_registration:2900,casual_season:10000})){
+    const h=harness({environment:'production',subscriptionActionsEnabled:true,intent:{id:checkoutId,member_id:memberId,
+      amount_cents:acceptedAmountCents,plan_code:planCode,recurring:!planCode.startsWith('casual'),environment:'production',terms_snapshot:{terms_version:termsVersion}}});
+    const result=await h.checkout.POST(post('/api/cgl/checkout',{...purchase,acceptedAmountCents,planCode,
+      ...(planCode==='casual_season'?{seasonId:'33333333-3333-4333-8333-333333333333'}:{})}));
+    assert.equal(result.status,200);
+    assert.equal(h.calls.checkout.length,1);
+    assert.deepEqual(h.calls.lookup,[]);
+    assert.equal(h.calls.rpc[0][1].p_member_id,memberId);
   }
 });
 test('checkout rejects unauthenticated, cross-origin and client-account overrides before provider or database changes',async()=>{
   for(const [body,headers,status] of [[purchase,{authorization:'Bearer legacy-admin'},401],[purchase,{origin:'https://other.test'},403],[{...purchase,memberId:'other'}, {},400]]){
     const h=harness(); assert.equal((await h.checkout.POST(post('/api/cgl/checkout',body,headers))).status,status);
     assert.equal(h.calls.rpc.length,0);assert.equal(h.calls.checkout.length,0);
+  }
+});
+test('only a confirmed owner can reuse a claimed guest link, without extending its expiry',async()=>{
+  const {createHash,createHmac}=require('node:crypto');
+  const saved=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    process.env.SUPABASE_SERVICE_ROLE_KEY='fixture-key';
+    const key=createHmac('sha256','fixture-key').update('cgl-guest-access:v1:'+checkoutId).digest('base64url');
+    const intent={id:checkoutId,member_id:memberId,environment:'production',state:'pending',checkout_channel:'guest',
+      terms_snapshot:{terms_version:termsVersion},request_key:checkoutId,guest_access_key_hash:createHash('sha256').update(key).digest('hex'),
+      guest_access_expires_at:new Date(Date.now()+3600000).toISOString()};
+    for(const [change,code] of [[{},200],[{guest_access_key_hash:'wrong'},409],[{guest_access_expires_at:'2020-01-01'},409]]){
+      const h=harness({environment:'production',savedIntent:{...intent,...change}});
+      const response=await h.checkout.POST(post('/api/cgl/checkout',{action:'resume',checkoutId}));
+      assert.equal(response.status,code);
+      assert.equal(h.calls.checkout.length,code===200?1:0);
+      if(code===200)assert.equal(h.calls.checkout[0][1].guestAccessKey,key);
+      assert.equal((await response.text()).includes(key),false);
+    }
+  } finally {
+    if(saved==null)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=saved;
   }
 });
 test('checkout binds the verified account and confirmed price to one atomic prepare request',async()=>{

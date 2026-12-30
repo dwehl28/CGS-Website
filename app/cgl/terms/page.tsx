@@ -36,7 +36,7 @@ const documents = [
   {
     title: "Eligibility and fair use",
     status: "Participant responsibility",
-    text: "The member must provide accurate contact and SGT identity information and comply with published competition, conduct and eligibility rules. A CGS website account is optional. A purchase does not guarantee entry after a deadline, access to a full event, a prize, simulator hire or SGT services. CGS may suspend access for fraud, chargeback abuse or serious rule breaches while preserving any rights that apply under law.",
+    text: "New membership purchases require a CGS account and a confirmed email address. An SGT match is not required to pay. Members must provide accurate contact and SGT identity information for competition play and comply with published competition, conduct and eligibility rules. A purchase does not guarantee entry after a deadline, access to a full event, a prize, simulator hire or SGT services. CGS may suspend access for fraud, chargeback abuse or serious rule breaches while preserving any rights that apply under law.",
   },
   {
     title: "Changes, cancellations and refunds",

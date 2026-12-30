@@ -76,6 +76,7 @@ export interface CglIdentity {
   id: string;
   memberId?: string;
   email: string;
+  emailConfirmed: boolean;
   appMetadata: CglData;
   displayName: string;
 }
@@ -300,6 +301,7 @@ export async function getCglMemberIdentity(
     id: data.user.id,
     memberId,
     email: data.user.email,
+    emailConfirmed: Boolean(data.user.email_confirmed_at) && !data.user.is_anonymous,
     appMetadata: data.user.app_metadata ?? {},
     displayName: String(
       data.user.user_metadata?.display_name ??
@@ -1208,6 +1210,25 @@ export async function executeCglMemberAction(
 ) {
   const action = text(60).parse(body.action);
   const memberId = identity.memberId ?? identity.id;
+  if ((action === "join" || action === "save_membership_details") && !identity.emailConfirmed)
+    throw new CglApiError("Confirm your CGS email address before joining CGL.", 403);
+  if (action === "save_membership_details") {
+    const name = z.string().trim().min(2).max(120).regex(/^[^\u0000-\u001f]+$/).parse(body.displayName);
+    const handle = z.string().trim().max(64).regex(/^[^\u0000-\u001f]*$/).parse(body.sgtUsername ?? "");
+    // Only the verified account email may claim a previous purchase. A typed
+    // handle is private contact information, never proof of SGT ownership.
+    await rpc("cgl_claim_or_join_account", {
+      p_account_id: identity.id,
+      p_email: identity.email,
+      p_display_name: name,
+      p_sgt_username: null,
+      p_sgt_id: null,
+      p_metadata: {
+        membership_contact: { name, sgt_username: handle || null, updated_at: new Date().toISOString() },
+      },
+    });
+    return { saved: true };
+  }
   if (action === "join") {
     const trial =
       identity.appMetadata.cgl && typeof identity.appMetadata.cgl === "object"
@@ -1515,6 +1536,19 @@ export async function getCglAdminSnapshot(actor: CglActor) {
     names.map((name, index) => [name, values[index]]),
   );
   snapshot.sgt_connections = sgtConnections;
+  // Keep sandbox receipts available to Finance, not in the player roster.
+  // A real enrolment, purchase, score or balance always takes precedence.
+  const sandbox = new Set(snapshot.memberships.filter(isCglSandboxRecord).map(item => item.member_id));
+  const retained = new Set([
+    ...snapshot.memberships, ...snapshot.payments, ...snapshot.square_checkout_intents,
+    ...snapshot.season_entries, ...snapshot.results, ...snapshot.credit_lots, ...snapshot.prizes,
+    ...snapshot.division_assignments, ...snapshot.orders, ...snapshot.gifts,
+  ].filter(item => !isCglSandboxRecord(item)).map(item => item.member_id));
+  snapshot.members = snapshot.members.filter(member =>
+    !sandbox.has(member.id) || retained.has(member.id) || member.sgt_id || member.sgt_verified_at ||
+    !/^CGL Square Sandbox\s/i.test(String(member.display_name)) ||
+    !/@example\.(invalid|com|test)$/i.test(String(member.email))
+  );
   const managedSeason = snapshot.seasons.find(isSeasonOne);
   if (managedSeason) {
     const [reviews, disputes, cards, enrolments] = await Promise.all([
@@ -1533,7 +1567,8 @@ export async function getCglAdminSnapshot(actor: CglActor) {
         return groups;
       };
       const now = new Date().toISOString();
-      const memberships = byMember(snapshot.memberships), entries = byMember(snapshot.season_entries.filter((entry) => entry.season_id === managedSeason.id));
+      const memberships = byMember(snapshot.memberships.filter(item => !isCglSandboxRecord(item)));
+      const entries = byMember(snapshot.season_entries.filter((entry) => entry.season_id === managedSeason.id && !isCglSandboxRecord(entry)));
       const qualifications = byMember(cards), divisions = byMember(snapshot.division_assignments.filter((record) => record.season_id===managedSeason.id));
       snapshot.enrolment_queue = snapshot.weeks.filter((week) => week.season_id===managedSeason.id && ["open","published"].includes(String(week.status)) && Date.parse(String(week.closes_at))+1000>Date.parse(now)).flatMap((week) => {
         const marked = byMember(enrolments.filter((record) => record.week_id===week.id));
@@ -2872,6 +2907,15 @@ export async function executeCglAdminAction(actor: CglActor, body: CglData) {
     });
   }
   throw new CglApiError("This CGL admin action is not supported.");
+}
+
+export async function runCglCreditExpiry(request: Request) {
+  const secret = process.env.CRON_SECRET ?? "";
+  const expected = Buffer.from("Bearer " + secret);
+  const actual = Buffer.from(request.headers.get("authorization") ?? "");
+  if (secret.length < 32 || actual.length !== expected.length || !timingSafeEqual(actual, expected))
+    throw new CglApiError("Credit scheduler access denied.", 403, "forbidden");
+  return { creditsExpired: await rpc("cgl_expire_credits", {}) };
 }
 
 export async function runCglScheduledJobs(request: Request) {

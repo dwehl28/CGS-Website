@@ -22,10 +22,13 @@ import { financialScenario, CGL_DEFAULT_PLANS } from "@/lib/cgl-engine";
 import { CGL_CASH_PRIZE_CENTS, CGL_QUALIFIER_SGT_EVENTS, CGL_QUALIFIER_SGT_LISTED_SETTINGS, CGL_SEASON_ONE_RULES } from "@/lib/cgl-season-one";
 import { CglHeading, CglEmpty } from "./CglPublicExperience";
 import CglWeeklyAdmin from "./CglWeeklyAdmin";
+import CglMemberRegister from "./CglMemberRegister";
+import a from "./CglOperations.module.css";
 import ReportAdmin from "./CglReportAdmin";
 import {
   aud,
   date,
+  memberRoster,
   num,
   row,
   rows,
@@ -85,6 +88,10 @@ function OperationForm({
 }) {
   const [error, setError] = useState("");
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
+  const task = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (task.current?.open) task.current.scrollIntoView({block:"nearest"});
+  }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -127,8 +134,9 @@ function OperationForm({
     }
   }
   return (
-    <form className={s.panel} onSubmit={submit}>
-      <h3>{title}</h3>
+    <details ref={task} className={a.task} open={Boolean(record?.id || record?.code || fields.some(field => field.key === "id" && field.initial)) || undefined}>
+      <summary>{title}</summary>
+      <form className={s.panel} onSubmit={submit}>
       {description ? <p style={{ marginBottom: 20 }}>{description}</p> : null}
       <div className={s.formGrid}>
         {fields.map((field) => {
@@ -218,7 +226,8 @@ function OperationForm({
           <ArrowRight size={13} />
         </button>
       </div>
-    </form>
+      </form>
+    </details>
   );
 }
 function RecordList({
@@ -231,6 +240,7 @@ function RecordList({
   onSelect?: (r: CglRow) => void;
 }) {
   const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(200);
   const filtered = items.filter((r) =>
     columns.some((c) =>
       str(r[c], "").toLowerCase().includes(search.toLowerCase()),
@@ -238,7 +248,7 @@ function RecordList({
   );
   return (
     <>
-      <label className={s.field} style={{ maxWidth: 380, marginBottom: 17 }}>
+      {items.length > 4 && <label className={s.field} style={{ maxWidth: 380, marginBottom: 17 }}>
         Search records
         <input
           type="search"
@@ -246,7 +256,7 @@ function RecordList({
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Find a record"
         />
-      </label>
+      </label>}
       {filtered.length ? (
         <div className={s.tableWrap}>
           <table className={s.table}>
@@ -261,10 +271,10 @@ function RecordList({
               </tr>
             </thead>
             <tbody>
-              {filtered.slice(0, 200).map((r, i) => (
+              {filtered.slice(0, limit).map((r, i) => (
                 <tr key={str(r.id ?? r.code, String(i))}>
                   {columns.map((c) => (
-                    <td key={c}>{str(r[c])}</td>
+                    <td key={c}>{typeof r[c] === "boolean" ? r[c] ? "Yes" : "No" : c.endsWith("_at") && r[c] ? date(r[c], true) : str(r[c])}</td>
                   ))}
                   {onSelect ? (
                     <td>
@@ -280,11 +290,11 @@ function RecordList({
               ))}
             </tbody>
           </table>
+          {filtered.length > limit && <button type="button" className={s.smallButton}
+            onClick={() => setLimit(limit + 200)}>Show more records</button>}
         </div>
       ) : (
-        <CglEmpty title="No matching records">
-          New records will appear here after they are saved.
-        </CglEmpty>
+        <p className={s.fine}>{items.length ? "No matches." : "No records yet."}</p>
       )}
     </>
   );
@@ -361,20 +371,30 @@ function exportCsv(items: CglRow[], name: string) {
   a.click();
   URL.revokeObjectURL(url);
 }
-const sections = [
-  "Overview",
-  "Season 1 launch",
-  "SGT live sync",
-  "Members",
-  "Seasons & fixtures",
-  "Results & imports",
-  "Rewards & prizes",
-  "Merchandise",
-  "Finance",
-  "Communications",
-  "Settings",
-  "Audit log",
+const groups = [
+  ["Overview"],
+  ["Members"],
+  ["Hidden Gems", "Fixtures", "SGT sync"],
+  ["Results"],
+  ["Credits", "Rewards shop", "Prizes", "Gifts"],
+  ["Finance", "Messages", "Settings", "Audit log"],
 ];
+const guidance: Record<string, string> = {
+  Members: "See current plans and balances. Open a player for past purchases or handicap changes.",
+  "Hidden Gems": "Choose a round to check its SGT link, enrol players or review scores.",
+  Fixtures: "Edit play windows or publish verified rounds. Times are Brisbane local time.",
+  "SGT sync": "Check the last update or refresh the official club data.",
+  Results: "Import scores, verify each result and calculate points before publishing.",
+  Credits: "Check balances or open a player to add or deduct credits and see their history.",
+  "Rewards shop": "Set prices in credits, manage stock and fill player orders.",
+  Prizes: "Check winners and record fulfilment. Weekly credits are issued with final results.",
+  Gifts: "Manage seasonal gifts, allocations and pickup.",
+  Finance: "Check confirmed payments and troubleshoot Square.",
+  Messages: "Review scheduled emails or send a private clubhouse notice.",
+  Settings: "Change pricing, policies or competition rules only when needed.",
+  "Audit log": "Find out who changed a record and why.",
+};
+
 
 function SeasonOneOperations({ data, busy, send }: { data: CglSnapshot; busy: boolean; send: Send }) {
   const season = rows(data.seasons).find((item) => row(item.config).regulation === CGL_SEASON_ONE_RULES);
@@ -404,79 +424,72 @@ function SeasonOneOperations({ data, busy, send }: { data: CglSnapshot; busy: bo
   return <div className={s.vertical}>
     <article className={s.panel}>
       <h3>Hidden Gems Tour · Season 1</h3>
-      <p>Database ID: <code>{str(season.id)}</code> · {str(season.status)} · schedule {config.schedule_approved === true ? "approved" : "pending approval"}.</p>
-      <p>Brisbane (AEST): Entry {dateLine(config.entry_opens_at)} · calendar ends {dateLine(config.calendar_ends_at)} · submissions end {dateLine(season.ends_at)}. Final results have no automatic release date.</p>
-      <p>Annual A$249, monthly A$29.95, weekly A$8.95. Casual: A$29 registration plus A$100 for this season. No billing settings are changed here.</p>
+      <p>{config.schedule_approved === true ? "Schedule approved" : "Schedule not approved"} &middot; {str(season.status)} &middot; Submissions close {dateLine(season.ends_at)} AEST</p>
     </article>
-    {!readOnly && <OperationForm title="Approve the season schedule" description="Review individual windows in Seasons & fixtures before approving. This acknowledgement does not publish fixtures or switch on payment products."
+    {!readOnly && config.schedule_approved !== true && <OperationForm title="Approve the season schedule" description="Check dates under Fixtures first. This does not publish rounds or enable payments."
       action="approve_season_one_schedule" busy={busy} send={send} envelope={false} fields={[hidden("seasonId",season.id),
         time("entryOpensAt","Entry opens (Brisbane)",config.entry_opens_at),time("calendarEndsAt","Calendar ends (Brisbane)",config.calendar_ends_at),check("I approve the Season 1 schedule")]} />}
     <article className={s.panel}>
-      <label className={s.field}>Working fixture<select value={str(week?.id,"")} onChange={(e)=>setChosen(e.target.value)}>
+      <label className={s.field}>Select a round<select value={str(week?.id,"")} onChange={(e)=>setChosen(e.target.value)}>
         {fixtures.map((item) => <option key={str(item.id)} value={str(item.id)}>{str(item.name)} · {str(item.status)}</option>)}
       </select></label>
       {week && <p>{str(week.course_name)}{qualifier ? " · Holes 1–18" : ` / ${str(week.second_course_name)}`} · {dateLine(week.opens_at)} to {dateLine(week.closes_at)} AEST. {event.event_approved === true ? "SGT verification recorded." : "Awaiting SGT verification."}</p>}
       {candidateEvent && <a className={s.textLink} href={`https://simulatorgolftour.com/tournament/${candidateEvent}`} target="_blank" rel="noreferrer">Check SGT event {candidateEvent}</a>}
     </article>
-    {!readOnly && qualifier && <OperationForm title="Approve shared qualifier settings" description="Use the same supported standard/medium pins and approved handicap-eligible putting and gimmies in all three SGT events."
+    {!readOnly && qualifier && !config.qualifier_play_settings && <OperationForm title="Set shared qualifier conditions" description="Use the same supported standard/medium pins and approved handicap-eligible putting and gimmies in all three SGT events."
       action="approve_qualifier_settings" busy={busy} send={send} envelope={false} fields={[hidden("seasonId",season.id),field("pins","Supported pin setting",shared.pins ?? CGL_QUALIFIER_SGT_LISTED_SETTINGS.pins),field("putting","Approved putting setting",shared.putting ?? CGL_QUALIFIER_SGT_LISTED_SETTINGS.putting),field("gimmies","Approved gimmie setting",shared.gimmies ?? CGL_QUALIFIER_SGT_LISTED_SETTINGS.gimmies),check("Approve the shared settings")]} />}
-    {!readOnly && week?.status === "draft" && qualifier && <OperationForm key={`verify-qualifier-${str(week.id)}`} title="Verify the 18-hole SGT qualifier"
+    {!readOnly && week?.status === "draft" && event.event_approved !== true && qualifier && <OperationForm key={`verify-qualifier-${str(week.id)}`} title="Verify the 18-hole SGT qualifier"
       description="Check the official GSPro course ID and build, supported regular-equivalent tees, holes 1–18, the Brisbane window, matching conditions and one valid attempt. No event is changed at SGT."
       busy={busy} send={send} action="verify_season_one_event" envelope={false} fields={[hidden("weekId",week.id),pick("eventA","Synced SGT event",events.filter((item)=>item.value===candidateEvent),candidateEvent),
         field("courseA","Official GSPro course ID",row(event.course_a).sgtCourseId),field("courseVersion","Course build version",row(event.course_a).version),field("teeA","Actual regular-equivalent tee",row(event.course_a).tee ?? CGL_QUALIFIER_SGT_LISTED_SETTINGS.tee),
         {...field("yards","Selected tee yardage (target 6,000–6,300)",row(event.course_a).yards),type:"number"},
         {key:"teeException",label:"I documented why the verified tee is outside the target yardage",type:"checkbox"},
         {key:"handicapCounting",label:"I checked this event contributes to the eligible SGT handicap record",type:"checkbox"},check("I verified the complete event setup in SGT and GSPro")]} />}
-    {!readOnly && week?.status === "draft" && !qualifier && <OperationForm key={`verify-${str(week.id)}`} title="Verify SGT fixture mapping" description="Confirm the actual GSPro builds, selected nines, tees, official par/stroke indexes, conditions, dates and one-attempt rule in SGT. For one event covering both nines, leave Event B blank. Existing working SGT sync remains read-only."
+    {!readOnly && week?.status === "draft" && event.event_approved !== true && !qualifier && <OperationForm key={`verify-${str(week.id)}`} title="Verify SGT fixture mapping" description="Confirm the actual GSPro builds, selected nines, tees, official par/stroke indexes, conditions, dates and one-attempt rule in SGT. For one event covering both nines, leave Event B blank. Existing working SGT sync remains read-only."
       busy={busy} send={send} action="verify_season_one_event" envelope={false} fields={[hidden("weekId",week.id),
         pick("eventA","Synced SGT event A",events,week.sgt_tournament_id),{...pick("eventB","Synced SGT event B (if separate)",events,event.sgt_tournament_b_id),required:false},
         ...(["A","B"] as const).flatMap((side) => { const course=row(event[`course_${side.toLowerCase()}`]); return [
           field(`course${side}`,`Course ${side} build ID`,course.sgtCourseId),pick(`nine${side}`,`Course ${side} holes`,options(["front_9","back_9"]),course.segment),field(`tee${side}`,`Course ${side} actual tee box`,course.tee),
         ]; }), ...(week.phase === "championship" ? [field("ctpHole","Designated par-three CTP hole (e.g. B:12)",event.ctp_hole)] : []),check("I verified the event and conditions in SGT/GSPro")]} />}
-    {!readOnly && <OperationForm title="Verify a guest's SGT identity" description="For checkout without a CGS account. Confirm ownership and match the unique player ID on the official SGT profile to the submitted username. Do not ask for the golfer's password."
+    {!readOnly && qualifier && rows(data.members).some(item => !item.account_id && item.sgt_username && !item.sgt_verified_at) && <OperationForm title="Verify a guest's SGT identity" description="For previous guest purchases only. Confirm ownership and match the unique player ID on the official SGT profile to the submitted username. Do not ask for the golfer's password."
       busy={busy} send={send} action="verify_guest_sgt" envelope={false} fields={[
         pick("memberId","Guest participant",rows(data.members).filter((item)=>!item.account_id && item.sgt_username && !item.sgt_verified_at).map((item)=>({value:str(item.id),label:str(item.sgt_username)}))),
         field("username","Submitted SGT username"),field("playerId","Unique SGT player ID"),field("sourceUrl","Official SGT profile URL"),check("I checked the official ID and confirmed ownership")]} />}
     {!readOnly && qualifier && event.event_approved === true && week?.status!=="draft" && <OperationForm key={`import-qual-${str(week?.id)}`} title="Import a completed qualifier scorecard" description="Sync SGT first. Enter the official scorecard ID and completion time. CGL will match the unique player ID, confirmed enrolment and all 18 hole scores."
       busy={busy} send={send} action="import_qualifier_scorecard" envelope={false} fields={[hidden("weekId",week?.id),pick("memberId","Player",memberOptions),
         pick("path","Qualification path",options(["established","new"])),field("scorecardId","Official SGT scorecard ID"),time("playedAt","Official completion (Brisbane)"),check("I verified eligibility and the official SGT scorecard")]} />}
-    {!readOnly && qualifier && <article className={s.panel}>
+    {!readOnly && qualifier && rows(data.qualifying_cards).some(card => card.week_id === week?.id) && <article className={s.panel}>
       <h3>Verified qualifier completions</h3>
       <RecordList items={rows(data.qualifying_cards).filter((card) => card.week_id === week?.id).map((card) => ({...card,
         player:memberOptions.find((member)=>member.value===card.member_id)?.label, score_status:"Verified"}))}
         columns={["player","scorecard_id","holes","gross","played_at","path","score_status"]} />
     </article>}
-    {!readOnly && <OperationForm title="Record a verified external SGT round" description="For approved rounds outside Q1–Q3, including late entrants. Established handicap: 18 holes. New handicap: 54 holes."
+    {!readOnly && qualifier && <OperationForm title="Record a verified external SGT round" description="For approved rounds outside Q1–Q3, including late entrants. Established handicap: 18 holes. New handicap: 54 holes."
       busy={busy} send={send} action="record_qualifying_card" envelope={false} fields={[hidden("seasonId",season.id),pick("memberId","Player",memberOptions),
         pick("path","Qualification path",options(["established","new"])),field("scorecardId","Unique SGT scorecard ID"),{...field("holes","Completed holes: 9 or 18"),type:"number"},
         field("eventId","External SGT event ID"),time("playedAt","Completion (Brisbane)"),field("sourceUrl","Official SGT scorecard URL"),check("I reviewed the external SGT card and confirmed its holes are eligible")]} />}
     {!readOnly && <OperationForm title="Verify the eligible SGT handicap" description="Use the current accepted handicap from the official SGT record, not a handicap estimated from the number of holes. After approval, assign and lock the grade in Members."
       busy={busy} send={send} action="verify_qualifier_handicap" envelope={false} fields={[hidden("seasonId",season.id),pick("memberId","Player",memberOptions),
         field("playerId","Verified SGT player ID"),{...field("handicap","Accepted SGT handicap"),type:"number"},field("sourceUrl","Official SGT handicap reference"),check("I confirmed this is the accepted handicap for the linked SGT identity")]} />}
-    {!readOnly && week && <article className={s.panel}>
+    {!readOnly && week && event.event_approved === true && <article className={s.panel}>
       <h3>SGT enrolment queue</h3>
       <p>Complete enrolment in SGT, check the unique player ID in each event, then record the result here. Website-account holders receive an inbox notice; contact guest entrants directly.</p>
       <div className={s.actions}>{[week.sgt_tournament_id,event.sgt_tournament_b_id].filter((id) => /^\d+$/.test(str(id,""))).map((id) =>
         <a className={s.smallButton} key={str(id)} href={`https://simulatorgolftour.com/tournament/${str(id)}`} target="_blank" rel="noreferrer">Open SGT event {str(id)}</a>)}</div>
       <label><input type="checkbox" checked={showConfirmed} onChange={(e)=>setShowConfirmed(e.target.checked)} /> Include confirmed players</label>
-      <RecordList items={queue.filter((item)=>showConfirmed || item.state!=="confirmed")} columns={["player","member_id","sgt_player_id","division","state","reason","account_optional"]} />
+      <RecordList items={queue.filter((item)=>showConfirmed || item.state!=="confirmed")} columns={["player","sgt_player_id","division","state","reason"]} />
       {queue.length > 0 && <OperationForm key={`enrol-${str(week.id)}`} title="Record enrolment progress" busy={busy} send={send} action="save_event_enrolment" envelope={false}
         fields={[hidden("weekId",week.id),pick("memberId","Player",queue.filter((item) => item.sgt_player_id).map((item) => ({value:str(item.member_id),label:`${str(item.player)} · ${str(item.sgt_player_id)}`}))),
           pick("state","SGT progress",options(["in_progress","confirmed","failed"])),check("I checked this ID in all required SGT events (required to confirm)")]} />}
     </article>}
-    {week?.phase === "championship" && <div className={s.vertical}>
-      <article className={s.panel}><h3>Results review</h3><p>{review ? `Review ends ${dateLine(review.review_until)} AEST.` : "Review has not opened."} Use Results & imports to verify and calculate, then open review here. Final publication waits for 48 hours and any recorded disputes.</p>
-        <RecordList items={disputes} columns={["id","details","state","created_at","resolution_target_at","resolved_at"]} /></article>
-      {(["open_review","log_dispute","resolve_dispute","extend_dispute"] as const).filter((action)=>action==="open_review" || review).map((action) => <OperationForm
+    {week?.phase === "championship" && week.status !== "draft" && <div className={s.vertical}>
+      <article className={s.panel}><h3>Results review</h3><p>{review ? `Review ends ${dateLine(review.review_until)} AEST.` : "Review has not opened."} Use Results to verify and calculate, then open review here. Final publication waits for 48 hours and any recorded disputes.</p>
+        {disputes.length > 0 && <RecordList items={disputes} columns={["id","details","state","created_at","resolution_target_at","resolved_at"]} />}</article>
+      {(["open_review","log_dispute","resolve_dispute","extend_dispute"] as const).filter((action)=>action==="open_review" ? !review : review && (action==="log_dispute" || disputes.some(d => d.state==="open"))).map((action) => <OperationForm
         key={`${str(week.id)}-${action}`} title={{open_review:"Publish provisional results for review",log_dispute:"Log a scoring dispute",resolve_dispute:"Resolve a scoring dispute",extend_dispute:"Extend the resolution target by seven days"}[action]}
         busy={busy} send={send} action={action} envelope={false} fields={[hidden("weekId",week.id),...(["resolve_dispute","extend_dispute"].includes(action) ? [pick("disputeId","Open dispute",disputes.filter((item)=>item.state==="open").map((item)=>({value:str(item.id),label:str(item.details)})))] : [])]} />)}
     </div>}
-    {!readOnly && <>
-      <OperationForm title="Approve the A$1,000 seasonal cash schedule" description={`A Grade: ${aud(CGL_CASH_PRIZE_CENTS.seasonal.A.champion)} / ${aud(CGL_CASH_PRIZE_CENTS.seasonal.A.runner_up)}. B Grade: ${aud(CGL_CASH_PRIZE_CENTS.seasonal.B.champion)} / ${aud(CGL_CASH_PRIZE_CENTS.seasonal.B.runner_up)}. Approval affects only this season.`}
-        busy={busy} send={send} action="approve_season_one_prizes" envelope={false} fields={[hidden("seasonId",season.id),check("Approve these Season 1 amounts")]} />
-      <OperationForm title="Prepare final cash prizes" description="All ten championship rounds must be final. Use Rewards & prizes to verify and approve recipients, then mark awarded only after the manual bank transfer. Do not enter bank details here."
-        busy={busy} send={send} action="prepare_season_one_cash_prizes" envelope={false} fields={[hidden("seasonId",season.id),check("I have confirmed the final season standings")]} />
-    </>}
+
   </div>;
 }
 
@@ -540,15 +553,9 @@ function SgtLiveSync({
         </article>
       </div>
 
-      <div className={s.notice}>
-        SGT remains the official source. This page copies read-only club,
-        tournament, scorecard and statistics data into CGL for reliable public
-        display. CGL awards still require the existing review and publish step.
-      </div>
-
       {canConfigure ? (
+        <details className={a.task} open={!connected || undefined}><summary>{connected ? "Renew the SGT connection" : "Connect CGSBunker"}</summary>
         <form className={s.panel} onSubmit={connect}>
-          <h3>{connected ? "Renew the SGT connection" : "Connect CGSBunker"}</h3>
           <p>
             Enter the SGT club administrator login once. The password is sent
             directly to SGT to create a rotating key and is never saved by CGS.
@@ -593,7 +600,7 @@ function SgtLiveSync({
               <ArrowRight size={13} />
             </button>
           </div>
-        </form>
+        </form></details>
       ) : null}
 
       <article className={s.panel}>
@@ -748,23 +755,15 @@ function Finance({
           <strong>{aud(actual)}</strong>
           <small>Confirmed records, accounting for refunds</small>
         </article>
-        <article className={s.metric}>
-          <span>Forecast annual revenue</span>
-          <strong>{aud(forecast.forecastRevenueCents)}</strong>
-          <small>Scenario, not collected income</small>
-        </article>
-        <article className={s.metric}>
-          <span>Forecast operating surplus</span>
-          <strong>{aud(forecast.forecastSurplusCents)}</strong>
-          <small>Before tax and unbudgeted expenses</small>
-        </article>
-        <article className={s.metric}>
-          <span>Gap to surplus target</span>
-          <strong>{aud(forecast.targetGapCents)}</strong>
-          <small>Includes maximum configured reward exposure</small>
-        </article>
+        <article className={s.metric}><span>Credits outstanding</span><strong>{str(overview.credits_outstanding,"0")}</strong></article>
+        <article className={s.metric}><span>Processing fees</span><strong>{aud(overview.processing_fees_cents)}</strong></article>
       </div>
+      <div className={s.actions}><button className={s.smallButton} onClick={() => exportCsv(payments,"payments")}><Download size={13} /> Export payments</button></div>
+      <details className={a.task}><summary>Forecast and break-even calculator</summary>
       <div className={s.miniStats}>
+        <article className={s.metric}><span>Forecast revenue</span><strong>{aud(forecast.forecastRevenueCents)}</strong></article>
+        <article className={s.metric}><span>Forecast surplus</span><strong>{aud(forecast.forecastSurplusCents)}</strong></article>
+        <article className={s.metric}><span>Gap to surplus target</span><strong>{aud(forecast.targetGapCents)}</strong></article>
         {[
           ["Credits issued", str(overview.credits_issued, "0")],
           ["Credits redeemed", str(overview.credits_redeemed, "0")],
@@ -832,18 +831,13 @@ function Finance({
           >
             Save planning assumptions
           </button>
-          <button
-            className={s.smallButton}
-            onClick={() => exportCsv(payments, "payments")}
-          >
-            <Download size={13} />
-            Export payments
-          </button>
+
         </div>
       </article>
+      </details>
       <RecordList
-        items={payments}
-        columns={["created_at", "member_id", "kind", "amount_cents", "state"]}
+        items={payments.map(payment => ({...payment, player: rows(data.members).find(person => person.id === payment.member_id)?.display_name, amount: aud(payment.amount_cents)}))}
+        columns={["created_at", "player", "kind", "amount", "state"]}
       />
       <article className={s.panel}>
         <h3>{billingIsTest ? "Square Sandbox — test billing" : "Square production — live billing"}</h3>
@@ -884,12 +878,14 @@ function Finance({
             Audit Square plan prices
           </button>
         </div>
+        <details className={a.task}><summary>Square records and webhook recovery</summary>
         <h4>{billingIsTest ? "Test memberships" : "Square memberships"}</h4>
         <RecordList items={rows(testBilling.memberships)} columns={["member_id", "plan_code", "state", "paid_through", "next_billing_at"]} />
         <h4>{billingIsTest ? "Test payment history" : "Square payment history"}</h4>
         <RecordList items={rows(testBilling.payments)} columns={["created_at", "member_id", "kind", "amount_cents", "state", "external_id"]} />
         <h4>Webhook recovery queue</h4>
         <RecordList items={rows(testBilling.events).filter(event => !["reconciled", "ignored"].includes(str(event.state)))} columns={["event_id", "event_type", "state", "attempts", "next_attempt_at", "review_reason"]} />
+        </details>
       </article>
     </div>
   );
@@ -1029,6 +1025,19 @@ export default function CglAdminCentre() {
   };
   const list = (key: string) => rows(data[key]);
   const config = row(data.settings_map);
+  const hiddenGems = list("seasons").find(item => row(item.config).regulation === CGL_SEASON_ONE_RULES);
+  const fixtures = list("weeks").filter(item => hiddenGems && item.season_id === hiddenGems.id);
+  const nav = data.role === "results_admin" ? [["Overview"], ["Hidden Gems"], ["Results"]] : groups;
+  const subnav = nav.find(group => group.includes(tab)) ?? [];
+  function navigate(next: string) {
+    setTab(next);
+    setSelected({});
+    setMessage("");
+  }
+  const roster = tab === "Overview" && data.role !== "results_admin" ? memberRoster(data) : [];
+  const pointRules = row(config.points);
+  const playerNames = new Map(list("members").map(member => [member.id, member.display_name ?? member.sgt_username]));
+  const linkRequests = list("sgt_link_requests").filter(item => !["verified", "rejected"].includes(str(item.state)));
   const seasonOptions = list("seasons").map((r) => ({
     value: str(r.id),
     label: str(r.name),
@@ -1090,8 +1099,8 @@ export default function CglAdminCentre() {
   return (
     <div className={`${s.page} ${s.adminPage}`}>
       <div className={s.sectionHead}>
-        <CglHeading label="CGS operations / CGL" title="Run the league.">
-          Manage the season, verify results and look after your players.
+        <CglHeading label="CGL administration" title={tab}>
+          {guidance[tab] ?? "Check the season and jump to the work that needs attention."}
         </CglHeading>
         <button className={s.smallButton} onClick={() => void load(token)}>
           <RefreshCw size={13} />
@@ -1107,13 +1116,9 @@ export default function CglAdminCentre() {
           Public clubhouse
           <ArrowRight size={13} />
         </Link>
-        <Link className={s.textLink} href="/cgl/preview/season-1">
-          Review Season 1 design
-          <ArrowRight size={13} />
-        </Link>
-        <span className={s.badge}>{billingIsTest
-          ? "Square Sandbox · Live billing disabled"
-          : `Square production · ${billing.recurringEnabled === true ? "All memberships enabled" : billing.livePaymentsEnabled === true ? "One-off payments enabled" : "Launch disabled"}`}</span>
+        {data.role !== "results_admin" && data.status === "ready" && <span className={s.badge}>{billingIsTest
+          ? "Square Sandbox"
+          : billing.livePaymentsEnabled === true ? "Square production" : "Checkout paused"}</span>}
       </div>
       {data.status !== "ready" ? (
         <div className={s.notice} role="status">
@@ -1125,26 +1130,18 @@ export default function CglAdminCentre() {
       ) : null}
       {notice}
       <div className={s.adminLayout}>
-        <nav className={s.adminNav} aria-label="CGL administration">
-          {(data.role === "results_admin"
-            ? ["Overview", "Season 1 launch", "Results & imports"]
-            : sections
-          ).map((section) => (
-            <button
-              key={section}
-              aria-current={section === tab ? "page" : undefined}
-              onClick={() => {
-                setTab(section);
-                setSelected({});
-                setMessage("");
-              }}
-            >
-              {section}
-            </button>
+        <nav className={s.adminNav + " " + a.primaryNav} aria-label="CGL administration">
+          {nav.map(group => (
+            <button key={group[0]} aria-current={group.includes(tab) ? "page" : undefined}
+              onClick={() => navigate(group[0])}>{group[0] === "Finance" ? "Operations" : group[0]}</button>
           ))}
         </nav>
         <div className={s.adminContent}>
-          {tab === "Season 1 launch" ? <SeasonOneOperations data={data} busy={busy} send={send} /> : null}
+          {subnav.length > 1 && <nav className={a.subnav} aria-label="Related tasks">
+            {subnav.map(item => <button type="button" key={item} aria-current={item === tab ? "page" : undefined}
+              onClick={() => navigate(item)}>{item}</button>)}
+          </nav>}
+          {tab === "Hidden Gems" ? <SeasonOneOperations data={data} busy={busy} send={send} /> : null}
           {tab === "Overview" && data.role === "results_admin" ? (
             <article className={s.panel}>
               <h2>Results administration</h2>
@@ -1156,7 +1153,7 @@ export default function CglAdminCentre() {
               <div className={s.actions}>
                 <button
                   className={s.primary}
-                  onClick={() => setTab("Results & imports")}
+                  onClick={() => navigate("Results")}
                 >
                   Review results
                   <ArrowRight size={13} />
@@ -1164,109 +1161,52 @@ export default function CglAdminCentre() {
               </div>
             </article>
           ) : null}
-          {tab === "Overview" && data.role !== "results_admin" ? (
-            <>
-              <div className={s.miniStats}>
+          {tab === "Overview" && data.role !== "results_admin" && data.status === "ready" && (
+            <div className={s.vertical}>
+              <div className={a.summary}>
                 {[
-                  ["Registered players", list("members").length],
-                  [
-                    "Active memberships",
-                    list("memberships").filter((m) => m.state === "active")
-                      .length,
-                  ],
-                  [
-                    "Failed payments",
-                    list("payments").filter((p) => p.state === "failed").length,
-                  ],
-                  [
-                    "Pending prizes",
-                    list("prizes").filter((p) => p.state === "pending").length,
-                  ],
-                ].map(([title, value]) => (
-                  <article className={s.metric} key={String(title)}>
-                    <span>{title}</span>
-                    <strong>
-                      {data.status === "ready" ? String(value) : "—"}
-                    </strong>
-                  </article>
+                  ["Members", roster.length, "Members"],
+                  ["Scores to review", list("results").filter(r => ["pending","review"].includes(str(r.state))).length, "Results"],
+                  ["Credits available", row(data.overview).credits_outstanding ?? 0, "Credits"],
+                  ["Orders to fill", list("orders").filter(o => o.state === "pending").length, "Rewards shop"],
+                ].map(([title, value, target]) => (
+                  <button type="button" key={str(title)} onClick={() => navigate(str(target))}>
+                    <strong>{str(value)}</strong>{str(title)} <ArrowRight size={15} />
+                  </button>
                 ))}
               </div>
-              <div className={s.grid2}>
-                <article className={s.panel}>
-                  <h2>Season readiness</h2>
-                  <ul>
-                    <li>{list("seasons").length} seasons configured</li>
-                    <li>
-                      {
-                        list("weeks").filter(
-                          (w) =>
-                            w.status === "published" || w.status === "open",
-                        ).length
-                      }{" "}
-                      published events
-                    </li>
-                    <li>
-                      {
-                        list("results").filter(
-                          (r) => r.state === "pending" || r.state === "review",
-                        ).length
-                      }{" "}
-                      results awaiting review
-                    </li>
-                    <li>
-                      {
-                        list("orders").filter((o) => o.state === "pending")
-                          .length
-                      }{" "}
-                      reward orders to fulfil
-                    </li>
-                  </ul>
-                  <div className={s.actions}>
-                    <button
-                      className={s.smallButton}
-                      onClick={() => setTab("Seasons & fixtures")}
-                    >
-                      Manage fixtures
-                    </button>
-                  </div>
-                </article>
-                <article className={s.panel}>
-                  <h2>Before opening the season</h2>
-                  <p>
-                    Approve competition and membership terms, complete the
-                    controlled Square launch, verify the SGT import process, and publish
-                    confirmed dates. Annual rankings and C Grade remain inactive
-                    until explicitly configured.
-                  </p>
-                  <div className={s.actions}>
-                    <button
-                      className={s.smallButton}
-                      onClick={() => setTab("Settings")}
-                    >
-                      Review settings
-                    </button>
-                    <Link className={s.textLink} href="/cgl/terms">
-                      Draft policies
-                    </Link>
-                  </div>
-                </article>
-              </div>
-            </>
-          ) : null}
-          {tab === "SGT live sync" ? (
-            <SgtLiveSync data={data} send={send} busy={busy} />
-          ) : null}
-          {tab === "Members" ? (
-            <div className={s.vertical}>
-              <h3 style={{ fontSize: 22, fontWeight: 800 }}>
-                SGT connection reviews
-              </h3>
+              <article className={s.panel}>
+                <h2>Hidden Gems Tour</h2>
+                <p>{row(hiddenGems?.config).schedule_approved === true ? "Schedule approved" : "Schedule not approved"}
+                  {" | "}{fixtures.filter(item => row(item.config).event_approved === true).length} of {fixtures.length} SGT events verified</p>
+                <div className={s.actions}>
+                  <button className={s.primary} onClick={() => navigate("Hidden Gems")}>Manage rounds</button>
+                  <button className={s.smallButton} onClick={() => navigate("SGT sync")}>SGT sync</button>
+                </div>
+              </article>
+              <h3>Memberships</h3>
+              <RecordList items={roster} columns={["name","membership","status","credits"]} />
+              <div className={s.actions}><button className={s.smallButton} onClick={() => navigate("Members")}>Manage members</button>
+                <button className={s.smallButton} onClick={() => navigate("Messages")}>Emails and notices</button></div>
+            </div>
+          )}
+          {tab === "SGT sync" ? <SgtLiveSync data={data} send={send} busy={busy} /> : null}
+          {(tab === "Members" || tab === "Credits") && data.role !== "results_admin" && <div className={s.vertical}>
+            <CglMemberRegister key={tab} data={data} credits={tab === "Credits"} busy={busy} send={send} exportCsv={exportCsv}
+              select={id => setSelected(list("members").find(person => person.id === id) ?? {})} />
+            {tab === "Credits" && <div className={s.actions}>
+              <button className={s.smallButton} onClick={() => navigate("Rewards shop")}>Set up rewards</button>
+              <button className={s.smallButton} onClick={() => navigate("Results")}>Review round points</button>
+            </div>}
+            {tab === "Members" && <>
+              {linkRequests.length > 0 && <>
+              <h3>SGT connection requests</h3>
               <RecordList
-                items={list("sgt_link_requests")}
-                columns={["sgt_username", "sgt_id", "state"]}
+                items={linkRequests.map(link => ({...link, player:playerNames.get(link.member_id)}))}
+                columns={["player","sgt_username", "sgt_id", "state"]}
                 onSelect={(r) => setSelected({ ...r, _sgt: true })}
               />
-              <OperationForm
+              {!!selected._sgt && <OperationForm
                 key={`sgt-${selected._sgt ? str(selected.id) : "new"}`}
                 title="Verify an SGT identity"
                 description="Compare the requested username and long ID with the official SGT profile. This does not verify a handicap automatically."
@@ -1277,7 +1217,7 @@ export default function CglAdminCentre() {
                 fields={[
                   {
                     key: "id",
-                    label: "Link request ID",
+                    label: "Link request ID", type: "hidden",
                     initial: selected._sgt ? str(selected.id, "") : "",
                     required: true,
                   },
@@ -1289,19 +1229,8 @@ export default function CglAdminCentre() {
                     required: true,
                   },
                 ]}
-              />
-              <RecordList
-                items={list("members")}
-                columns={[
-                  "sgt_username",
-                  "email",
-                  "handicap",
-                  "handicap_status",
-                  "eligibility",
-                ]}
-                onSelect={reasonRecord}
-              />
-              <OperationForm
+              />}</>}
+              {!!selected.id && !selected._sgt && <OperationForm
                 key={`member-${str(selected.id, "")}`}
                 title={
                   selected.id
@@ -1314,7 +1243,7 @@ export default function CglAdminCentre() {
                 record={selected}
                 busy={busy}
                 fields={[
-                  { key: "id", label: "Member ID", required: true },
+                  { key: "id", label: "Member ID", type: "hidden" },
                   {
                     key: "handicap",
                     label: "Verified handicap",
@@ -1348,7 +1277,7 @@ export default function CglAdminCentre() {
                     type: "textarea",
                   },
                 ]}
-              />
+              />}
               <OperationForm
                 title="Assign or override a division"
                 description="The division locks for a championship. Every override needs a recorded reason."
@@ -1367,9 +1296,9 @@ export default function CglAdminCentre() {
                   },
                 ]}
               />
-            </div>
-          ) : null}
-          {tab === "Seasons & fixtures" ? (
+            </>}
+          </div>}
+          {tab === "Fixtures" ? (
             <div className={s.vertical}>
               <OperationForm
                 title="Generate a complete season fixture"
@@ -1380,7 +1309,7 @@ export default function CglAdminCentre() {
                 send={send}
                 fields={[idField("seasonId", "Season", seasonOptions)]}
               />
-              <PublishBlock weeks={list("weeks")} busy={busy} send={send} />
+              <details className={a.task}><summary>Publish rounds</summary><PublishBlock weeks={list("weeks")} busy={busy} send={send} /></details>
               <RecordList
                 items={list("seasons")}
                 columns={["name", "year", "format", "starts_at", "status"]}
@@ -1532,14 +1461,23 @@ export default function CglAdminCentre() {
               />
             </div>
           ) : null}
-          {tab === "Results & imports" ? (
+          {tab === "Results" ? (
             <div className={s.vertical}>
-              <div className={s.notice}>
-                The official SGT Club API is available in SGT live sync. Its
-                read-only scorecards and statistics can assist review, but CGL
-                results remain unpublished until an administrator verifies and
-                publishes them. Do not invent scorecard details to resolve ties.
-              </div>
+              {data.role !== "results_admin" && Array.isArray(pointRules.table) && (
+                <details className={a.task}>
+                  <summary>Championship points &middot; {pointRules.approved ? "Approved" : "Review before final publication"}</summary>
+                  <div className={s.panel}>
+                    <p>{str(pointRules.version)} | {str(pointRules.source)}</p>
+                    <p>{pointRules.table.map((points,index) => (index + 1) + ": " + str(points)).join("  /  ")}</p>
+                    {!pointRules.approved && <button type="button" disabled={busy} className={s.primary} onClick={() => {
+                      if (window.confirm("Approve this placement table for CGL championship results? This will not publish any scores.")) {
+                        void send("save_settings", {record: {key: "points", value: {...pointRules, approved:true}}, reason:"Reviewed championship points table for publication"});
+                      }
+                    }}>Approve placement table</button>}
+                  </div>
+                </details>
+              )}
+              <h3>Round scores</h3>
               <RecordList
                 items={list("results")}
                 columns={[
@@ -1579,7 +1517,7 @@ export default function CglAdminCentre() {
                   },
                 ]}
               />
-              <OperationForm
+              {!!selected.id && <OperationForm
                 key={`review-${str(selected.id, "")}`}
                 title="Review a result"
                 action="review_result"
@@ -1589,7 +1527,7 @@ export default function CglAdminCentre() {
                 fields={[
                   {
                     key: "id",
-                    label: "Result ID",
+                    label: "Result ID", type:"hidden",
                     initial: str(selected.id, ""),
                     required: true,
                   },
@@ -1601,8 +1539,8 @@ export default function CglAdminCentre() {
                     required: true,
                   },
                 ]}
-              />
-              <div className={s.grid2}>
+              />}
+              <div className={s.vertical}>
                 {[
                   ["recalculate", "Recalculate points"],
                   ["publish_results", "Verify & publish results"],
@@ -1631,17 +1569,23 @@ export default function CglAdminCentre() {
               />
             </div>
           ) : null}
-          {tab === "Rewards & prizes" ? (
+          {tab === "Prizes" ? (
             <div className={s.vertical}>
-              <OperationForm
+    {hiddenGems && <>
+      {!row(hiddenGems.config).prize_cents && <OperationForm title="Approve the A$1,000 seasonal cash schedule" description={`A Grade: ${aud(CGL_CASH_PRIZE_CENTS.seasonal.A.champion)} / ${aud(CGL_CASH_PRIZE_CENTS.seasonal.A.runner_up)}. B Grade: ${aud(CGL_CASH_PRIZE_CENTS.seasonal.B.champion)} / ${aud(CGL_CASH_PRIZE_CENTS.seasonal.B.runner_up)}. Approval affects only this season.`}
+        busy={busy} send={send} action="approve_season_one_prizes" envelope={false} fields={[{key:"seasonId", label:"Season", type:"hidden", initial:str(hiddenGems.id)},{key:"approved",type:"checkbox",label:"Approve these Season 1 amounts"}]} />}
+      {!!row(hiddenGems.config).prize_cents && fixtures.filter(f => f.phase === "championship" && f.results_published).length === 10 && <OperationForm title="Prepare final cash prizes" description="All ten championship rounds must be final. Use Prizes to verify and approve recipients, then mark awarded only after the manual bank transfer. Do not enter bank details here."
+        busy={busy} send={send} action="prepare_season_one_cash_prizes" envelope={false} fields={[{key:"seasonId", label:"Season", type:"hidden", initial:str(hiddenGems.id)},{key:"approved",type:"checkbox",label:"I have confirmed the final season standings"}]} />}
+    </>}
+              {list("prizes").some(prize => prize.kind === "credits" && ["awarded","claimed"].includes(str(prize.state))) && <OperationForm
                 title="Reverse an awarded credit prize"
                 description="Records an authorised reversal against remaining credits. A spent balance cannot be forced negative. Recalculate and republish corrected results after review."
                 action="reverse_prize"
                 envelope={false}
                 busy={busy}
                 send={send}
-                fields={[{ key: "id", label: "Prize ID", required: true }]}
-              />
+                fields={[idField("id","Award",list("prizes").filter(p => ["awarded","claimed"].includes(str(p.state)) && p.kind === "credits").map(p => ({value:str(p.id), label:str(playerNames.get(p.member_id)) + " | " + str(p.category) + " | " + str(p.amount)})))]}
+              />}
               <OperationForm
                 title="Create a championship or manual prize"
                 description="Record the proposed award, then review and approve it. Cash values use cents; credit values use credits. Physical prizes need a claim deadline."
@@ -1679,11 +1623,11 @@ export default function CglAdminCentre() {
                 ]}
               />
               <RecordList
-                items={list("prizes")}
-                columns={["category", "member_id", "amount", "state"]}
+                items={list("prizes").map(prize => ({...prize, player:playerNames.get(prize.member_id)}))}
+                columns={["category", "player", "kind", "amount", "state"]}
                 onSelect={reasonRecord}
               />
-              <OperationForm
+              {!!selected.id && <OperationForm
                 key={`prize-${str(selected.id, "")}`}
                 title="Review / approve a prize"
                 description="An approved credit prize is issued once. Cash and physical prizes require tracked fulfilment."
@@ -1694,7 +1638,7 @@ export default function CglAdminCentre() {
                 fields={[
                   {
                     key: "id",
-                    label: "Prize ID",
+                    label: "Prize ID", type:"hidden",
                     initial: str(selected.id, ""),
                     required: true,
                   },
@@ -1711,27 +1655,12 @@ export default function CglAdminCentre() {
                     required: true,
                   },
                 ]}
-              />
-              <OperationForm
-                title="Authorised credit adjustment"
-                description="Use a positive value to issue credits or a negative value for a documented adjustment. Credits cannot become negative."
-                action="adjust_credits"
-                envelope={false}
-                busy={busy}
-                send={send}
-                fields={[
-                  idField("memberId", "Player", memberOptions),
-                  {
-                    key: "amount",
-                    label: "Credit adjustment",
-                    type: "number",
-                    required: true,
-                  },
-                ]}
-              />
-              <h3 style={{ fontSize: 23, fontWeight: 800 }}>
-                Rewards catalogue
-              </h3>
+              />}
+            </div>
+          ) : null}
+          {tab === "Rewards shop" && <div className={s.vertical}>
+              <h3>Rewards catalogue</h3>
+              {!list("catalogue").length && <p>Add an item with a credit price, stock and pickup or dispatch. Make it available when members can redeem it.</p>}
               <RecordList
                 items={list("catalogue")}
                 columns={["name", "credit_price", "stock", "active"]}
@@ -1799,16 +1728,16 @@ export default function CglAdminCentre() {
               />
               <h3 style={{ fontSize: 23, fontWeight: 800 }}>Orders</h3>
               <RecordList
-                items={list("orders")}
+                items={list("orders").map(order => ({...order, player:playerNames.get(order.member_id), reward:list("catalogue").find(item => item.id === order.catalogue_id)?.name}))}
                 columns={[
-                  "member_id",
-                  "catalogue_id",
+                  "player",
+                  "reward",
                   "credits_spent",
                   "state",
                 ]}
                 onSelect={(r) => setSelected({ ...r, _order: true })}
               />
-              <OperationForm
+              {!!selected._order && <OperationForm
                 key={`order-${str(selected.id, "")}`}
                 title="Fulfil a reward order"
                 action="fulfil_order"
@@ -1818,7 +1747,7 @@ export default function CglAdminCentre() {
                 fields={[
                   {
                     key: "id",
-                    label: "Order ID",
+                    label: "Order ID", type:"hidden",
                     initial: selected._order ? str(selected.id, "") : "",
                     required: true,
                   },
@@ -1830,10 +1759,9 @@ export default function CglAdminCentre() {
                     required: true,
                   },
                 ]}
-              />
-            </div>
-          ) : null}
-          {tab === "Merchandise" ? (
+              />}
+            </div>}
+          {tab === "Gifts" ? (
             <div className={s.vertical}>
               <RecordList
                 items={list("gift_items")}
@@ -1844,7 +1772,7 @@ export default function CglAdminCentre() {
                 key={`giftitem-${str(selected.id, "")}`}
                 title="Seasonal gift catalogue"
                 action="save_gift_item"
-                record={selected}
+                record={selected._gift ? undefined : selected}
                 busy={busy}
                 send={send}
                 fields={[
@@ -1890,11 +1818,11 @@ export default function CglAdminCentre() {
                 ]}
               />
               <RecordList
-                items={list("gifts")}
-                columns={["member_id", "gift_item_id", "state", "created_at"]}
+                items={list("gifts").map(gift => ({...gift, player:playerNames.get(gift.member_id),gift:list("gift_items").find(item => item.id === gift.gift_item_id)?.name}))}
+                columns={["player", "gift", "state", "created_at"]}
                 onSelect={(r) => setSelected({ ...r, _gift: true })}
               />
-              <OperationForm
+              {!!selected._gift && <OperationForm
                 key={`gift-${str(selected.id, "")}`}
                 title="Gift pickup / dispatch"
                 action="fulfil_gift"
@@ -1904,7 +1832,7 @@ export default function CglAdminCentre() {
                 fields={[
                   {
                     key: "id",
-                    label: "Gift allocation ID",
+                    label: "Gift allocation ID", type:"hidden",
                     initial: selected._gift ? str(selected.id, "") : "",
                     required: true,
                   },
@@ -1916,18 +1844,19 @@ export default function CglAdminCentre() {
                     required: true,
                   },
                 ]}
-              />
+              />}
             </div>
           ) : null}
           {tab === "Finance" ? (
             <Finance data={data} send={send} busy={busy} />
           ) : null}
-          {tab === "Communications" ? (
+          {tab === "Messages" ? (
             <div className={s.vertical}>
-              {data.role==="super_admin" && (process.env.NEXT_PUBLIC_CGL_REPORTS==="true" || process.env.NEXT_PUBLIC_CGL_ROUND_SERVICE==="true") && <ReportAdmin token={token} data={data}/>}
-              <CglWeeklyAdmin token={token} />
-              <SummerSwingRecapPanel recap={row(data.summer_swing_recap)} />
-              <RoundEmailPanel status={row(data.round_email)} />
+              <details className={a.task}><summary>Monday weekly email</summary><CglWeeklyAdmin token={token} /></details>
+              {data.role==="super_admin" && (process.env.NEXT_PUBLIC_CGL_REPORTS==="true" || process.env.NEXT_PUBLIC_CGL_ROUND_SERVICE==="true") &&
+                <details className={a.task}><summary>Post-round reports</summary><ReportAdmin token={token} data={data}/></details>}
+              <details className={a.task}><summary>Round reminders</summary><RoundEmailPanel status={row(data.round_email)} /></details>
+              <details className={a.task}><summary>Archive: Summer Swing recap</summary><SummerSwingRecapPanel recap={row(data.summer_swing_recap)} /></details>
               <OperationForm
                 title="Publish a member notification"
                 description="Preview the text here before adding it to a player's private clubhouse."
@@ -1969,26 +1898,7 @@ export default function CglAdminCentre() {
                   },
                 ]}
               />
-              <article className={s.panel}>
-                <h3>Communication templates</h3>
-                <p>
-                  Welcome: “Welcome to CGL. Connect your SGT identity and check
-                  your handicap status in your clubhouse.”
-                </p>
-                <p>
-                  Payment reminder: “A membership payment needs attention. Open
-                  Membership to review your confirmed billing record.”
-                </p>
-                <p>
-                  Expiry reminder: “You have CGS Credits nearing their
-                  individual expiry dates. Open Rewards to review your available
-                  balance.”
-                </p>
-                <p>
-                  Gift available: “Your seasonal gift is ready. Check the pickup
-                  or dispatch details in Rewards.”
-                </p>
-              </article>
+
             </div>
           ) : null}
           {tab === "Settings" ? (
@@ -2088,11 +1998,11 @@ export default function CglAdminCentre() {
                 ]}
               />
               <RecordList
-                items={list("plans")}
+                items={list("plans").map(plan => ({...plan, price:aud(plan.price_cents)}))}
                 columns={[
                   "code",
                   "name",
-                  "price_cents",
+                  "price",
                   "billing_interval",
                   "active",
                 ]}
@@ -2157,6 +2067,7 @@ export default function CglAdminCentre() {
                   },
                 ]}
               />
+              <details className={a.task}><summary>Advanced settings</summary>
               <OperationForm
                 key={`settings-${selected._setting ? str(selected.key) : "new"}`}
                 title="League settings"
@@ -2207,12 +2118,8 @@ export default function CglAdminCentre() {
                   {JSON.stringify(selected.value, null, 2)}
                 </pre>
               ) : null}
-              <div className={s.notice}>
-                Do not enable C Grade or an annual aggregation formula without
-                CGS approval. Live recurring charges are card-funded through
-                Square; fully credit-funded subscription invoices remain
-                disabled.
-              </div>
+
+              </details>
             </div>
           ) : null}
           {tab === "Audit log" ? (

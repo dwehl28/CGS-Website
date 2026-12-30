@@ -452,6 +452,7 @@ test("member commands bind account ownership to the verified identity rather tha
   const identity = {
     id: MEMBER,
     email: "member@example.invalid",
+    emailConfirmed: true,
     displayName: "Fixture member",
     appMetadata: {},
   };
@@ -465,6 +466,27 @@ test("member commands bind account ownership to the verified identity rather tha
   assert.equal(calls.rpc[0][1].p_account_id, MEMBER);
   assert.equal(calls.rpc[0][1].p_email, identity.email);
   assert.equal(calls.rpc[0][1].p_display_name, identity.displayName);
+});
+
+test("payment details use confirmed account email, never a submitted or trial SGT identity for ownership", async () => {
+  const { platform, calls } = platformHarness();
+  const identity = { id: MEMBER, email: "buyer@example.invalid", emailConfirmed: true,
+    appMetadata: { cgl: {sgt_username:"Conflicting",sgt_id:"12345678"} } };
+  const input = {action:"save_membership_details", member_id:OTHER, email:"other@example.invalid",
+    displayName:" Alex Golf ",sgtUsername:" Other Golfer ",sgt_id:"87654321",sgt_verified_at:"2026-01-01"};
+  await assert.rejects(platform.executeCglMemberAction({...identity,emailConfirmed:false},input),{status:403});
+  assert.equal(calls.rpc.length,0);
+  for(const handle of [input.sgtUsername,"",undefined]){
+    await platform.executeCglMemberAction(identity,{...input,sgtUsername:handle});
+    const [name,params]=calls.rpc.at(-1);
+    assert.equal(name,"cgl_claim_or_join_account");
+    assert.equal(params.p_account_id,MEMBER);
+    assert.equal(params.p_email,identity.email);
+    assert.equal(params.p_sgt_username,null);
+    assert.equal(params.p_sgt_id,null);
+    assert.equal(params.p_metadata.membership_contact.name,"Alex Golf");
+    assert.equal(params.p_metadata.membership_contact.sgt_username,handle?.trim()||null);
+  }
 });
 
 test("member SGT links preserve long numeric IDs as strings and reject unsafe links or numeric truncation", async () => {
@@ -893,6 +915,49 @@ test("suspended members are blocked server-side while accepted qualifying play d
     ).eligible,
     true,
   );
+});
+
+test("daily credit job fails closed and runs only credit expiry, never billing", async () => {
+  const prior = process.env.CRON_SECRET;
+  const { platform, calls } = platformHarness();
+  try {
+    delete process.env.CRON_SECRET;
+    await assert.rejects(platform.runCglCreditExpiry(request()), {status:403});
+    process.env.CRON_SECRET = "isolated-scheduler-credential-for-testing-only";
+    await assert.rejects(platform.runCglCreditExpiry(request("incorrect")), {status:403});
+    assert.equal(calls.rpc.length, 0);
+    await platform.runCglCreditExpiry(request(process.env.CRON_SECRET));
+    assert.deepEqual(calls.rpc, [["cgl_expire_credits", {}]]);
+  } finally {
+    if (prior === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = prior;
+  }
+});
+
+test("admin roster excludes only confirmed Square test profiles, never mixed, real or verified players", async () => {
+  const ids = ["annual","monthly","weekly","casual","mixed","verified","real","credits","score"];
+  const tables = {
+    cgl_members: ids.map(id => ({id, display_name:"CGL Square Sandbox "+id, email:id+"@example.com",
+      sgt_id:id==="verified"?"123456789":null})),
+    cgl_memberships: [
+      ...ids.filter(id => id !== "real").map(member_id => ({member_id, metadata:{environment:"sandbox"}})),
+      {member_id:"mixed", metadata:{environment:"production"}},
+    ],
+    cgl_credit_lots:[{member_id:"credits",remaining_amount:1,expires_at:"2099-01-01"}],
+    cgl_results:[{member_id:"score"}],
+  };
+  const { platform } = platformHarness(tables);
+  for (const role of ["super_admin","results_admin"]) {
+    const result = await platform.getCglAdminSnapshot({id:"staff",role});
+    assert.deepEqual(result.members.map(item => item.id).sort(), ids.slice(4).sort());
+    if (role === "super_admin") {
+      assert.equal(result.overview.registered_players,5);
+      assert.equal(result.billing.memberships.length,8);
+    } else {
+      assert.equal(result.members[0].email, undefined);
+      assert.equal(result.credit_lots, undefined);
+    }
+  }
 });
 
 test("scheduler refuses missing or wrong secrets without invoking expiry RPCs", async () => {
